@@ -36,7 +36,7 @@ xpdf.set_pdf_to_text(xpdf.pdf_to_text_pdftotext)
 # of a campus network.
 # username/password if the proxy requires authentication
 #www.proxy_user = 'your_user_name'
-#www.proxy_password = 'youSee5d'
+#www.proxy_password = 'your_password'
 # proxy hostname and port
 #www.proxy_address = 'proxy.example.com'
 #www.proxy_port = 8080
@@ -52,7 +52,7 @@ def format_filename(article):
 
     if len(article.authors)==1:
         filename="%s-%s-%s-%s"%(sn,abbrev,year,doi)
-    elif (article.authors)==2:
+    elif len(article.authors)==2:
         author2=article.authors[1]
         sn2=author2.surname.replace(' ','_')
         filename="%s,%s-%s-%s-%s"%(sn,sn2,abbrev,year,doi)
