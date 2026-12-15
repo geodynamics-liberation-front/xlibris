@@ -35,59 +35,62 @@ def get_doi_xml(doi_number):
     return doi_xml
 
 def parse_doi_xml(doi_xml):
-    # Process the Journal
-    #   <journal_metadata language="en">
-    #       <full_title>Brain Cell Biology</full_title>
-    #       <abbrev_title>Brain Cell Bio</abbrev_title>
-    #       <issn media_type="print">1559-7105</issn>
-    #       <issn media_type="electronic">1559-7113</issn>
-    #   </journal_metadata>
-    journal_xml=doi_xml.doi_record.crossref.journal.journal_metadata
-    journal_title=tostr(journal_xml.full_title)
-    journal=Journal(journal_title,'')
-    for issn in journal_xml.findAll('issn'):
-        media_type=''
-        if 'media_type' in issn.attrs:
-            media_type=issn.attrs['media_type']
-        journal.issn[media_type]=tostr(issn)
+    journal_xml=doi_xml.doi_record.crossref.journal
+    if journal_xml != None:
+        # Process the Journal
+        #   <journal_metadata language="en">
+        #       <full_title>Brain Cell Biology</full_title>
+        #       <abbrev_title>Brain Cell Bio</abbrev_title>
+        #       <issn media_type="print">1559-7105</issn>
+        #       <issn media_type="electronic">1559-7113</issn>
+        #   </journal_metadata>
+        journal=Journal('','')
+        journal_metadata_xml=journal_xml.journal_metadata
+        if journal_metadata_xml!=None:
+            journal.title=tostr(journal_xml.full_title)
+            for issn in journal_metadata_xml.findAll('issn'):
+                media_type=''
+                if 'media_type' in issn.attrs:
+                    media_type=issn.attrs['media_type']
+                journal.issn[media_type]=tostr(issn)
 
-    # Get the journal issue
-    #   <journal_issue>
-    #       <publication_date media_type="print">
-    #           <month>8</month>
-    #           <year>2008</year>
-    #       </publication_date>
-    #       <journal_volume>
-    #           <volume>36</volume>
-    #       </journal_volume>
-    #       <issue>1-4</issue>
-    #   </journal_issue>
-    issue_xml=doi_xml.doi_record.crossref.journal.journal_issue
+        # Get the journal issue
+        #   <journal_issue>
+        #       <publication_date media_type="print">
+        #           <month>8</month>
+        #           <year>2008</year>
+        #       </publication_date>
+        #       <journal_volume>
+        #           <volume>36</volume>
+        #       </journal_volume>
+        #       <issue>1-4</issue>
+        #   </journal_issue>
+            issue_xml=doi_xml.doi_record.crossref.journal.journal_issue
 
-    vol_xml=issue_xml.journal_volume.volume
-    if vol_xml!=None:
-        volume=tostr(issue_xml.journal_volume.volume)
-    else:
-        volume=''
+        vol_xml=issue_xml.journal_volume.volume
+        if vol_xml!=None:
+            volume=tostr(issue_xml.journal_volume.volume)
+        else:
+            volume=''
 
-    issue_number_xml=issue_xml.issue
-    if issue_number_xml!=None:
-        issue_number=tostr(issue_number_xml)
-    else:
-        issue_number=''
+        issue_number_xml=issue_xml.issue
+        if issue_number_xml!=None:
+            issue_number=tostr(issue_number_xml)
+        else:
+            issue_number=''
 
-    issue=Issue(volume,issue_number)
-    issue.journal=journal
+        issue=Issue(volume,issue_number)
+        issue.journal=journal
 
-    for pub_date in issue_xml.findAll('publication_date'):
-        media_type=''
-        if 'media_type' in pub_date.attrs:
-            media_type=pub_date.attrs['media_type']
-        pub=Publication(media_type,
-                        tostr(pub_date.year),
-                        tostr(pub_date.month),
-                        tostr(pub_date.day))
-        issue.add_publication(pub)
+        for pub_date in issue_xml.findAll('publication_date'):
+            media_type=''
+            if 'media_type' in pub_date.attrs:
+                media_type=pub_date.attrs['media_type']
+            pub=Publication(media_type,
+                            tostr(pub_date.year),
+                            tostr(pub_date.month),
+                            tostr(pub_date.day))
+            issue.add_publication(pub)
 
     # Get the journal article
     #   <journal_article publication_type="full_text">
@@ -137,9 +140,12 @@ def parse_doi_xml(doi_xml):
     #     </doi_data>
     #   </journal_article>
     document_xml=get_document_xml(doi_xml)
-    doi_number=tostr(document_xml.doi_data.doi,False)
-    title=tostr(document_xml.titles.title)
-    url=tostr(document_xml.doi_data.resource,False)
+    doi_number=''
+    title=''
+    url=''
+    if document_xml.doi_data: doi_number=tostr(document_xml.doi_data.doi,False)
+    if document_xml.titles: title=tostr(document_xml.titles.title)
+    if document_xml.doi_data: url=tostr(document_xml.doi_data.resource,False)
     first_page=None
     try:
         first_page=int(tostr(document_xml.pages.first_page))
@@ -151,7 +157,12 @@ def parse_doi_xml(doi_xml):
     except:
         pass
     article=Article(doi_number,title,url,u'',first_page,last_page)
-    article.issue=issue
+
+    try:
+        article.issue=issue
+    except:
+        pass
+
     for pub_date in document_xml.findAll('publication_date'):
         media_type='' 
         if pub_date.has_attr('media_type'):
@@ -161,6 +172,7 @@ def parse_doi_xml(doi_xml):
                         tostr(pub_date.month),
                         tostr(pub_date.day))
         article.add_publication(pub)
+
     for author_xml in document_xml.contributors.findAll('person_name'):
         given_name=tostr(author_xml.given_name)
         surname=tostr(author_xml.surname)
