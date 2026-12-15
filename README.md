@@ -19,7 +19,21 @@ Install
 Tests
 -----
 
-The import test looks up articles on CrossRef, so it needs network access.
+The tests run offline: CrossRef is answered from XML captured in
+`test/fixtures/unixref`.
 
-    cd test
-    python3 test.py
+    python3 test/test.py
+
+To check that live CrossRef still returns the format the captures have
+(this needs the network):
+
+    XLIBRIS_LIVE_TESTS=1 python3 test/test.py
+
+It compares which fields xlibris can read, not their values, so CrossRef
+correcting a name or page does not fail it. If it fails, refresh the
+captures and see what changed:
+
+    python3 test/update_fixtures.py
+    git diff test/fixtures
+
+`update_fixtures.py` also takes DOIs to capture for new tests.

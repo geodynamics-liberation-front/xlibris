@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1016" timestamp="2025-09-25 07:53:53">
+    <crossref>
+      <book book_type="edited_book">
+        <book_series_metadata language="en">
+          <series_metadata>
+            <titles>
+              <title>Methods in Cell Biology</title>
+            </titles>
+            <issn media_type="print">0091679X</issn>
+          </series_metadata>
+          <titles>
+            <title>Fluorescent Proteins</title>
+          </titles>
+          <volume>85</volume>
+          <publication_date media_type="print">
+            <year>2008</year>
+          </publication_date>
+          <isbn media_type="print">9780123725585</isbn>
+          <publisher>
+            <publisher_name>Elsevier</publisher_name>
+          </publisher>
+        </book_series_metadata>
+        <content_item component_type="chapter" level_sequence_number="1" publication_type="full_text" language="en">
+          <titles>
+            <title>Engineering FRET Constructs Using CFP and YFP</title>
+          </titles>
+          <publication_date media_type="print">
+            <year>2008</year>
+          </publication_date>
+          <pages>
+            <first_page>381</first_page>
+            <last_page>393</last_page>
+          </pages>
+          <publisher_item>
+            <item_number item_number_type="sequence-number">S0091679X08850169</item_number>
+          </publisher_item>
+          <program name="fundref">
+            <assertion name="fundgroup">
+              <assertion name="funder_name">
+                <assertion name="funder_identifier">http://dx.doi.org/10.13039/501100001863</assertion>
+                New Energy and Industrial Technology Development Organization
+              </assertion>
+            </assertion>
+            <assertion name="fundgroup">
+              <assertion name="funder_name">
+                <assertion name="funder_identifier">http://dx.doi.org/10.13039/501100002241</assertion>
+                Japan Science and Technology Agency
+              </assertion>
+            </assertion>
+            <assertion name="fundgroup">
+              <assertion name="funder_name">
+                <assertion name="funder_identifier">http://dx.doi.org/10.13039/501100000854</assertion>
+                Human Frontier Science Program
+              </assertion>
+            </assertion>
+            <assertion name="fundgroup">
+              <assertion name="funder_name">
+                <assertion name="funder_identifier">http://dx.doi.org/10.13039/501100001700</assertion>
+                Ministry of Education, Culture, Sports, Science and Technology
+              </assertion>
+            </assertion>
+            <assertion name="fundgroup">
+              <assertion name="funder_name">
+                <assertion name="funder_identifier">http://dx.doi.org/10.13039/501100006264</assertion>
+                RIKEN
+              </assertion>
+            </assertion>
+          </program>
+          <program name="AccessIndicators">
+            <license_ref applies_to="tdm">https://www.elsevier.com/tdm/userlicense/1.0/</license_ref>
+            <license_ref applies_to="tdm">https://www.elsevier.com/legal/tdmrep-license</license_ref>
+          </program>
+          <doi_data>
+            <doi>10.1016/S0091-679X(08)85016-9</doi>
+            <resource>https://linkinghub.elsevier.com/retrieve/pii/S0091679X08850169</resource>
+            <collection property="text-mining">
+              <item>
+                <resource mime_type="text/xml">https://api.elsevier.com/content/article/PII:S0091679X08850169?httpAccept=text/xml</resource>
+              </item>
+              <item>
+                <resource mime_type="text/plain">https://api.elsevier.com/content/article/PII:S0091679X08850169?httpAccept=text/plain</resource>
+              </item>
+            </collection>
+            <collection property="link-header">
+              <item link_header_relationship="dul">
+                <resource>https://dul.usage.elsevier.com/doi/</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </content_item>
+      </book>
+    </crossref>
+  </doi_record>
+</doi_records>

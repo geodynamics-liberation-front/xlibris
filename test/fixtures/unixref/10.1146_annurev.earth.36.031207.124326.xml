@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1146" timestamp="2021-10-08 10:37:04">
+    <crossref>
+      <journal>
+        <journal_metadata language="en">
+          <full_title>Annual Review of Earth and Planetary Sciences</full_title>
+          <abbrev_title>Annu. Rev. Earth Planet. Sci.</abbrev_title>
+          <issn media_type="print">0084-6597</issn>
+          <issn media_type="electronic">1545-4495</issn>
+        </journal_metadata>
+        <journal_issue>
+          <publication_date media_type="print">
+            <month>05</month>
+            <day>01</day>
+            <year>2008</year>
+          </publication_date>
+          <journal_volume>
+            <volume>36</volume>
+          </journal_volume>
+          <issue>1</issue>
+          <doi_data>
+            <doi>10.1146/earth.2008.36.issue-1</doi>
+            <resource>https://www.annualreviews.org/toc/earth/36/1</resource>
+          </doi_data>
+        </journal_issue>
+        <journal_article publication_type="full_text">
+          <titles>
+            <title>Rheology of the Lower Crust and Upper Mantle: Evidence from Rock Mechanics, Geodesy, and Field Observations</title>
+          </titles>
+          <contributors>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>Roland</given_name>
+              <surname>Bürgmann</surname>
+              <affiliation>Department of Earth and Planetary Science, University of California, Berkeley, California 94720;</affiliation>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Georg</given_name>
+              <surname>Dresen</surname>
+              <affiliation>GeoForschungsZentrum Potsdam, D-14473 Potsdam, Germany;</affiliation>
+            </person_name>
+          </contributors>
+          <abstract>
+            <p>Rock-mechanics experiments, geodetic observations of postloading strain transients, and micro- and macrostructural studies of exhumed ductile shear zones provide complementary views of the style and rheology of deformation deep in Earth's crust and upper mantle. Overall, results obtained in small-scale laboratory experiments provide robust constraints on deformation mechanisms and viscosities at the natural laboratory conditions. Geodetic inferences of the viscous strength of the upper mantle are consistent with flow of mantle rocks at temperatures and water contents determined from surface heat-flow, seismic, and mantle xenolith studies. Laboratory results show that deformation mechanisms and rheology strongly vary as a function of stress, grain size, and fluids. Field studies reveal a strong tendency for deformation in the lower crust and uppermost mantle in and adjacent to fault zones to localize into systems of discrete shear zones with strongly reduced grain size and strength. Deformation mechanisms and rheology may vary over short spatial (shear zone) and temporal (earthquake cycle) scales.</p>
+          </abstract>
+          <publication_date media_type="print">
+            <month>05</month>
+            <day>01</day>
+            <year>2008</year>
+          </publication_date>
+          <pages>
+            <first_page>531</first_page>
+            <last_page>567</last_page>
+          </pages>
+          <publisher_item>
+            <identifier id_type="doi">10.1146/annurev.earth.36.031207.124326</identifier>
+          </publisher_item>
+          <doi_data>
+            <doi>10.1146/annurev.earth.36.031207.124326</doi>
+            <resource>https://www.annualreviews.org/doi/10.1146/annurev.earth.36.031207.124326</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>https://www.annualreviews.org/doi/pdf/10.1146/annurev.earth.36.031207.124326</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </journal_article>
+      </journal>
+    </crossref>
+  </doi_record>
+</doi_records>

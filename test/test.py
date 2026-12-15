@@ -1,27 +1,17 @@
 #!/usr/bin/env python3
 """
-Runs the test suite.  Run from the test directory: python3 test.py
-The import test looks articles up on CrossRef, so it needs the network.
+Runs the test suite, offline.  From anywhere: python3 test/test.py
+
+CrossRef is answered from the XML captured in fixtures/unixref.  To also
+check that live CrossRef still matches that format, set XLIBRIS_LIVE_TESTS=1.
 """
 import os
 import sys
 import unittest
 
-source = os.path.abspath("../src")
-sys.path = [source] + sys.path
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 if __name__ == '__main__':
-    import xlibris as xl
-    xl.debug_on()
-
-    import xlibris.settings as xlsettings
-    import cases
-    cases.settings = xlsettings.get_settings("settings.py")
-    cases.settings.source = source
-
-    from cases import test_lazy_collections
-    from cases import test_import
-    alltests = unittest.TestSuite([test_lazy_collections.get_suite(),
-                                   test_import.get_suite()])
-    result = unittest.TextTestRunner().run(alltests)
+    suite = unittest.defaultTestLoader.discover(os.path.join(HERE, 'cases'), top_level_dir=HERE)
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
     sys.exit(0 if result.wasSuccessful() else 1)

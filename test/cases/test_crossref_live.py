@@ -1,0 +1,61 @@
+"""
+Checks CrossRef's live responses against the captured XML.  Skipped unless
+XLIBRIS_LIVE_TESTS=1, since it needs the network.
+
+Values may change upstream (a name spelled out, a corrected page), so they
+are not compared.  What must not change is the format: every field xlibris
+reads from a captured response it must still read from the live one.  When
+this fails, refresh the captures with test/update_fixtures.py and look at
+`git diff test/fixtures` to see what moved.
+"""
+import os
+import unittest
+
+from . import fixtures
+import xlibris.crossref as crossref
+
+LIVE = os.environ.get('XLIBRIS_LIVE_TESTS') == '1'
+
+
+def fields(text):
+    """Which fields xlibris reads from unixref text: name -> True if read."""
+    try:
+        a = crossref.parse_doi_xml(crossref.parse_unixref(text))
+    except Exception as e:
+        return {'parses': False, 'error': '%s: %s' % (type(e).__name__, e)}
+    checks = {
+        'doi': lambda: a.doi,
+        'title': lambda: a.title,
+        'url': lambda: a.url,
+        'authors': lambda: [au for au in a.authors if au.surname],
+        'first_page': lambda: a.first_page,
+        'last_page': lambda: a.last_page,
+        'publication_dates': lambda: a.publications,
+        'journal': lambda: a.issue.journal.title,
+        'issn': lambda: a.issue.journal.issn,
+        'volume': lambda: a.issue.volume,
+        'issue': lambda: a.issue.issue,
+        'issue_dates': lambda: a.issue.publications,
+    }
+    found = {'parses': True}
+    for name, get in checks.items():
+        try:
+            found[name] = bool(get())
+        except Exception:
+            found[name] = False
+    return found
+
+
+@unittest.skipUnless(LIVE, 'set XLIBRIS_LIVE_TESTS=1 to check against live CrossRef')
+class LiveFormatTests(unittest.TestCase):
+    def test_live_responses_keep_the_captured_format(self):
+        for doi in fixtures.captured_dois():
+            with self.subTest(doi=doi):
+                live = crossref.fetch_unixref(doi)
+                self.assertIsNotNone(live, 'CrossRef no longer knows this DOI')
+                captured = fields(fixtures.read_fixture(doi))
+                current = fields(live)
+                missing = [name for name, read in current.items()
+                           if name != 'error' and captured.get(name) and not read]
+                self.assertEqual(missing, [], 'read from the capture but not from live CrossRef. %s'
+                                 % current.get('error', ''))

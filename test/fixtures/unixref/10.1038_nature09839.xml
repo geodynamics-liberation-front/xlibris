@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1038" timestamp="2023-05-18 13:50:45">
+    <crossref>
+      <journal>
+        <journal_metadata language="en">
+          <full_title>Nature</full_title>
+          <abbrev_title>Nature</abbrev_title>
+          <issn media_type="print">0028-0836</issn>
+          <issn media_type="electronic">1476-4687</issn>
+        </journal_metadata>
+        <journal_issue>
+          <publication_date media_type="print">
+            <month>02</month>
+            <day>24</day>
+            <year>2011</year>
+          </publication_date>
+          <journal_volume>
+            <volume>470</volume>
+          </journal_volume>
+          <issue>7335</issue>
+        </journal_issue>
+        <journal_article publication_type="full_text">
+          <titles>
+            <title>Extended megadroughts in the southwestern United States during Pleistocene interglacials</title>
+          </titles>
+          <contributors>
+            <person_name contributor_role="author" sequence="first">
+              <given_name>Peter J.</given_name>
+              <surname>Fawcett</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Josef P.</given_name>
+              <surname>Werne</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>R. Scott</given_name>
+              <surname>Anderson</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Jeffrey M.</given_name>
+              <surname>Heikoop</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Erik T.</given_name>
+              <surname>Brown</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Melissa A.</given_name>
+              <surname>Berke</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Susan J.</given_name>
+              <surname>Smith</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Fraser</given_name>
+              <surname>Goff</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Linda</given_name>
+              <surname>Donohoo-Hurley</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Luz M.</given_name>
+              <surname>Cisneros-Dozal</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Stefan</given_name>
+              <surname>Schouten</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Jaap S.</given_name>
+              <surname>Sinninghe Damsté</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Yongsong</given_name>
+              <surname>Huang</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Jaime</given_name>
+              <surname>Toney</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Julianna</given_name>
+              <surname>Fessenden</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Giday</given_name>
+              <surname>WoldeGabriel</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Viorel</given_name>
+              <surname>Atudorei</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>John W.</given_name>
+              <surname>Geissman</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Craig D.</given_name>
+              <surname>Allen</surname>
+            </person_name>
+          </contributors>
+          <publication_date media_type="online">
+            <month>02</month>
+            <day>23</day>
+            <year>2011</year>
+          </publication_date>
+          <publication_date media_type="print">
+            <month>02</month>
+            <day>24</day>
+            <year>2011</year>
+          </publication_date>
+          <pages>
+            <first_page>518</first_page>
+            <last_page>521</last_page>
+          </pages>
+          <publisher_item>
+            <identifier id_type="pii">BFnature09839</identifier>
+          </publisher_item>
+          <crossmark>
+            <crossmark_version>1</crossmark_version>
+            <crossmark_policy>10.1007/springer_crossmark_policy</crossmark_policy>
+            <crossmark_domains>
+              <crossmark_domain>
+                <domain>link.springer.com</domain>
+              </crossmark_domain>
+            </crossmark_domains>
+            <crossmark_domain_exclusive>false</crossmark_domain_exclusive>
+            <custom_metadata>
+              <assertion group_label="Article History" group_name="ArticleHistory" order="1" label="Received" name="received">11 June 2010</assertion>
+              <assertion group_label="Article History" group_name="ArticleHistory" order="2" label="Accepted" name="accepted">12 January 2011</assertion>
+              <assertion group_label="Article History" group_name="ArticleHistory" order="3" label="First Online" name="first_online">23 February 2011</assertion>
+              <assertion group_label="Competing interests" group_name="EthicsHeading" name="Ethics" order="1">The authors declare no competing financial interests.</assertion>
+              <program name="AccessIndicators">
+                <license_ref applies_to="tdm">http://www.springer.com/tdm</license_ref>
+                <license_ref applies_to="vor">http://www.springer.com/tdm</license_ref>
+              </program>
+            </custom_metadata>
+          </crossmark>
+          <doi_data>
+            <doi>10.1038/nature09839</doi>
+            <timestamp>20200916145627829</timestamp>
+            <resource content_version="vor">https://www.nature.com/articles/nature09839</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource mime_type="application/pdf">http://www.nature.com/articles/nature09839.pdf</resource>
+              </item>
+            </collection>
+            <collection property="text-mining">
+              <item>
+                <resource mime_type="application/pdf">http://www.nature.com/articles/nature09839.pdf</resource>
+              </item>
+              <item>
+                <resource mime_type="text/html">http://www.nature.com/articles/nature09839</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </journal_article>
+      </journal>
+    </crossref>
+  </doi_record>
+</doi_records>

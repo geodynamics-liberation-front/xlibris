@@ -1,0 +1,108 @@
+"""
+Shared test helpers: captured CrossRef XML, an offline CrossRef, and a
+throwaway xlibris library.
+"""
+import contextlib
+import io
+import os
+import shutil
+import sys
+import tempfile
+from unittest import mock
+
+TEST_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC_DIR = os.path.join(os.path.dirname(TEST_DIR), 'src')
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+import xlibris.command as cmd  # noqa: E402
+import xlibris.crossref as crossref  # noqa: E402
+import xlibris.default_settings as default_settings  # noqa: E402
+import xlibris.interaction as interaction  # noqa: E402
+import xlibris.settings as xlsettings  # noqa: E402
+import xlibris.xlibris_db as xldb  # noqa: E402
+import xlibris.xlibris_store as xlstore  # noqa: E402
+
+PDF_DIR = os.path.join(TEST_DIR, 'pdf')
+UNIXREF_DIR = os.path.join(TEST_DIR, 'fixtures', 'unixref')
+
+
+def fixture_path(doi):
+    """Captured XML files are named after the DOI with '/' replaced by '_'."""
+    return os.path.join(UNIXREF_DIR, doi.replace('/', '_') + '.xml')
+
+
+def captured_dois():
+    """The DOIs that have captured XML.  A DOI prefix never contains '_'."""
+    return sorted(f[:-len('.xml')].replace('_', '/', 1)
+                  for f in os.listdir(UNIXREF_DIR) if f.endswith('.xml'))
+
+
+def read_fixture(doi):
+    with open(fixture_path(doi), encoding='utf-8') as f:
+        return f.read()
+
+
+def captured_unixref(doi):
+    """Stands in for crossref.fetch_unixref.  Never touches the network."""
+    path = fixture_path(doi)
+    if not os.path.exists(path):
+        raise AssertionError('No captured CrossRef XML for %s; capture it with '
+                             'test/update_fixtures.py %s' % (doi, doi))
+    return read_fixture(doi)
+
+
+def offline_crossref():
+    """Patches CrossRef lookups to read the captured XML."""
+    return mock.patch.object(crossref, 'fetch_unixref', captured_unixref)
+
+
+def parse_fixture(doi):
+    return crossref.parse_doi_xml(crossref.parse_unixref(read_fixture(doi)))
+
+
+class QuietInteraction(interaction.TerminalInteraction):
+    """
+    Answers every prompt without asking: DOI prompts are skipped and journal
+    abbreviations are 'J'.  Output is collected rather than printed.
+    """
+    def __init__(self):
+        self.out = io.StringIO()
+        interaction.TerminalInteraction.__init__(self, out=self.out, err=self.out)
+
+    def read(self, s=''):
+        return '' if s.startswith('DOI') else 'J'
+
+    def event(self, event):
+        self.out.write('%s\n' % event)
+        return interaction.NullProgress()
+
+
+@contextlib.contextmanager
+def temporary_library():
+    """
+    A fresh xlibris library in a temporary directory, installed as the
+    current settings.  Yields the settings.
+    """
+    root = tempfile.mkdtemp(prefix='xlibris-test-')
+    saved = (xlsettings.settings, cmd._interaction)
+    try:
+        settings = xlsettings.Bunch(
+            xlibris_dir=root,
+            doc_dir=os.path.join(root, 'docs'),
+            download_dir=os.path.join(root, 'downloads'),
+            db_file=os.path.join(root, 'xlibris.sql3'),
+            move_file=False,
+            prompt_doi=False,
+            prompt_pdf=False,
+            format_filename=default_settings.format_filename)
+        os.makedirs(settings.doc_dir)
+        os.makedirs(settings.download_dir)
+        settings.db = xldb.XLibrisDB(settings.db_file)
+        settings.store = xlstore.XLibrisStore(settings.db)
+        xlsettings.settings = settings
+        cmd._interaction = QuietInteraction()
+        yield settings
+    finally:
+        xlsettings.settings, cmd._interaction = saved
+        shutil.rmtree(root)
