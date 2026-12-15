@@ -11,6 +11,7 @@ import shutil
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from unittest import mock
 
 from . import fixtures
@@ -144,6 +145,28 @@ class UnpaywallTests(NetworkTest):
         self.http.add(unpaywall_url(JELLINEK), record(PUBLISHER_PDF))
         self.assertIsNone(unpaywall.get_pdf(JELLINEK, self.dir))
         self.assertEqual(os.listdir(self.dir), [])
+
+
+class CapturedRecordTests(unittest.TestCase):
+    """
+    A real Unpaywall record, captured once: Ioannidis 2005 in PLOS
+    Medicine.  Its best location has no PDF; a later one does.
+    """
+    DOI = '10.1371/journal.pmed.0020124'
+    PDF = ('https://journals.plos.org/plosmedicine/article/file'
+           '?id=10.1371/journal.pmed.0020124&type=printable')
+
+    def captured(self, doi):
+        path = os.path.join(fixtures.TEST_DIR, 'fixtures', 'unpaywall',
+                            urllib.parse.quote(doi, safe='') + '.json')
+        with open(path, encoding='utf-8') as f:
+            return f.read()
+
+    def test_the_pdf_from_a_later_location(self):
+        text = self.captured(self.DOI)
+        self.assertIsNone(json.loads(text)['best_oa_location']['url_for_pdf'])
+        with mock.patch.object(unpaywall, 'fetch', self.captured):
+            self.assertEqual(unpaywall.pdf_urls(self.DOI), [self.PDF])
 
 
 class ImportTests(LibraryTest):
