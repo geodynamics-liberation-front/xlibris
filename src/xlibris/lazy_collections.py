@@ -1,11 +1,11 @@
 # vim: set fileencoding=utf-8 :
-import collections
+import collections.abc
 
-class LazyMap(collections.MutableMapping):
+class LazyMap(collections.abc.MutableMapping):
 	def __init__(self,get,keys={}):
 		self._keys=keys
 		self._map={}
-		self._map.update([ (k,None) for k in keys.keys()])
+		self._map.update([ (k,None) for k in list(keys.keys())])
 		self._get=get
 
 	def __getitem__(self,key):
@@ -28,7 +28,7 @@ class LazyMap(collections.MutableMapping):
 	def __len__(self):
 		return self._map.__len__()
 
-class LazyList(collections.MutableSequence):
+class LazyList(collections.abc.MutableSequence):
 	def __init__(self,get,keys=[]):
 		self._keys=keys
 		self._sequence=[None]*len(keys)

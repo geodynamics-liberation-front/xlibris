@@ -1,9 +1,10 @@
-#! /usr/bin/env python
+#!/usr/bin/env python3
 # vim: set fileencoding=utf-8 :
-import imp
+import importlib.util
+from importlib import resources
 import os
 import shutil
-import pdf as xpdf
+from . import pdf as xpdf
 from . import LOG
 
 class Bunch:
@@ -19,8 +20,7 @@ class SettingsException(Exception):
         return repr(self.value)
 
 def get_default():
-    import pkg_resources
-    return pkg_resources.resource_string(__name__,"default_settings.py")
+    return resources.files(__package__).joinpath("default_settings.py").read_text(encoding='utf-8')
 
 def write_default(dotrc):
     if os.path.exists(dotrc):
@@ -41,7 +41,7 @@ def create_dirs(settings):
         raise ValueError("Argument must be a str, xlibris.settings.Bunch or dict")
 
     # Make sure the directories exist
-    for dir_key in [k for k in settings.keys() if k.endswith('dir')]:
+    for dir_key in [k for k in list(settings.keys()) if k.endswith('dir')]:
         d=settings[dir_key]
         if not os.path.exists(d):
             LOG.debug("Creating %s at %s"%(dir_key,d))
@@ -51,7 +51,6 @@ def create_dirs(settings):
             raise IOError("%s exists but is not a directory"%d)
 
 def check(dotrc):
-    import pkg_resources
     import tempfile
     import traceback
     problems=[]
@@ -62,15 +61,15 @@ def check(dotrc):
         # Check that the current settings file has at lease the same 
         # variables as the default
         defaults={}
-        exec get_default() in {},defaults
+        exec(get_default(), {},defaults)
         settings=read_settings(dotrc)
         LOG.debug('Checking if setup file has the necessary variables set')
-        for key in [k for k in defaults.keys() if k not in settings]:
+        for key in [k for k in list(defaults.keys()) if k not in settings]:
             problems.append("Setting file missing '%s'"%key)
 
         # Make sure the directories exist and are not regular file
         LOG.debug('Checking if the directories exist as directories')
-        for dir_key in [k for k in settings.keys() if k.endswith('dir')]:
+        for dir_key in [k for k in list(settings.keys()) if k.endswith('dir')]:
             d=settings[dir_key]
             if not os.path.exists(d):
                 problems.append("%s set to '%s' does not exist"%(dir_key,d))
@@ -82,7 +81,7 @@ def check(dotrc):
         with tempfile.NamedTemporaryFile(mode='w+b',delete=False,suffix='.pdf') as tmp_file:
             tmp_name=tmp_file.name
             LOG.debug('Created temporary file %s',tmp_name)
-            tmp_file.write(pkg_resources.resource_string(__name__,"hello_world.pdf"))
+            tmp_file.write(resources.files(__package__).joinpath("hello_world.pdf").read_bytes())
         try:
             contents=xpdf.pdf_to_text(tmp_name)
             if contents.strip() != 'hello world':
@@ -95,9 +94,7 @@ def check(dotrc):
     modules=['bs4','fuse','unidecode'] 
     LOG.debug('Checking installed modules %s' % modules)
     for module in modules:
-        try:
-            imp.find_module(module)
-        except ImportError:
+        if importlib.util.find_spec(module) is None:
             problems.append("Required module '%s' is not installed"%module)
 
     if len(problems)>0:
@@ -113,8 +110,8 @@ def get_settings(dotrc=None):
     return settings
 
 def read_settings(dotrc):
-    rcfile=open(dotrc)
+    with open(dotrc,encoding='utf-8') as rcfile:
+        source=rcfile.read()
     settings={}
-    exec rcfile in {},settings
-    rcfile.close()
+    exec(compile(source,dotrc,'exec'), {},settings)
     return settings

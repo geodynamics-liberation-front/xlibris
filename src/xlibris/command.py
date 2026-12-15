@@ -1,20 +1,20 @@
 from . import LOG
-import crossref
+from . import crossref
 import os
 import shutil
 import sys
-import settings
+from . import settings
 import stat
 import traceback
-import urllib
-import www
+import urllib.parse
+from . import www
 import xlibris.tex as xtex
-import pdf as xpdf
-import xlibris_fs as xlfs
-import xlibris_store as xlstore
-from cStringIO import StringIO
+from . import pdf as xpdf
+from . import xlibris_fs as xlfs
+from . import xlibris_store as xlstore
+from io import StringIO
 from collections import defaultdict
-from interaction import PROXY
+from .interaction import PROXY
 
 
 _interaction = None
@@ -62,7 +62,7 @@ def get_article(pdf):
         if article==None:
             return None              
         LOG.debug("Using DOI: %s"%article.doi)
-        _interaction.write(u"Importing %s as '%s' (doi:%s)\n" %
+        _interaction.write("Importing %s as '%s' (doi:%s)\n" %
             (pdf,article.title,article.doi) )
     except:
         LOG.exception("Exception processing %s",pdf)
@@ -70,7 +70,7 @@ def get_article(pdf):
 
 def import_doi(doi_number):
     LOG.debug("Importing DOI '%s'", doi_number)
-    url="http://dx.doi.org/%s" % urllib.quote_plus(doi_number)
+    url="https://doi.org/%s" % urllib.parse.quote(doi_number,safe='/')
     import_url(url,doi_number)
 
 def import_url(url,doi_number=None):
@@ -137,8 +137,8 @@ def import_article(article,f):
     store=settings.settings.store
     
     # Check for journal abbreviation
-    LOG.debug("Looking for journal using ISSNs %s"%article.issue.journal.issn.values())
-    store_journal=store.get_journal_from_issn(article.issue.journal.issn.values())
+    LOG.debug("Looking for journal using ISSNs %s"%list(article.issue.journal.issn.values()))
+    store_journal=store.get_journal_from_issn(list(article.issue.journal.issn.values()))
     if store_journal: 
         LOG.debug('Found journal "%s"'%store_journal.title)
         article.issue.journal=store_journal
@@ -175,14 +175,14 @@ def alias(source,dest):
         for src_surname,src_given_name in source:
             LOG.debug('Aliasing "%s, %s" to "%s, %s"',src_surname,src_given_name,dest_surname,dest_given_name)
             src_author=store.get_author_by_name(src_given_name, src_surname)
-            if dest_author != None:
+            if src_author != None:
                 store.alias_author(src_author, dest_author)
             else:
                 _interaction.error('Unable to find author %s (surname: "%s", given_name: "%s")'
                     % (source, src_given_name, src_surname))
     else:
         _interaction.error('Unable to find author (surname: "%s", given_name: "%s")'
-            % (src_given_name, src_surname))
+            % (dest_surname, dest_given_name))
         
 def bibtex(filenames,bibtex_key):
     LOG.debug("Generate BIBTex")

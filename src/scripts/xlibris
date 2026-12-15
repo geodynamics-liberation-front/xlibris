@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # vim: set fileencoding=utf-8 :
 # vim: tabstop=8 expandtab shiftwidth=4 softtabstop=4
 import argparse
@@ -43,7 +43,6 @@ def import_document(args):
     LOG.debug("Method: %s", args.method)
     LOG.debug("Source(s): %s", args.source)
     for s in args.source:
-        s=unicode(s,'utf-8')
         LOG.debug("Source: %s"%s)
         if args.method=="file":
             cmd.import_file(s)
@@ -69,42 +68,42 @@ def import_document(args):
 
 def remove(args):
     LOG.debug("Remove documents")
-    cmd.remove([unicode(os.path.basename(pdf),'utf-8') for pdf in args.source])
+    cmd.remove([os.path.basename(pdf) for pdf in args.source])
 
 def alias(args):
-    dest_name=(unicode(n.strip(),'utf-8') for n in args.dest.split(','))
+    dest_name=tuple(n.strip() for n in args.dest.split(','))
     source_names=[]
     for source in args.source:
-        source_names.append((unicode(n.strip(),'utf-8') for n in source.split(',')))
+        source_names.append(tuple(n.strip() for n in source.split(',')))
     cmd.alias(source_names,dest_name)
 
 def bibtex(args):
     LOG.debug("Generate BibTeX")
     bibtexkey=settings.bibtex_key
     if args.bibtexkey:
-        bibtexkey=unicode(args.bibtexkey,'utf-8')
-    b=cmd.bibtex([unicode(os.path.basename(pdf),'utf-8') for pdf in args.source],bibtexkey)
+        bibtexkey=args.bibtexkey
+    b=cmd.bibtex([os.path.basename(pdf) for pdf in args.source],bibtexkey)
     sys.stdout.write(b)
     sys.stdout.write('\n')
 
 def tag(args):
-    filenames=[unicode(os.path.basename(args.source),'utf-8')]
+    filenames=[os.path.basename(args.source)]
     tags=[]
     for tag in args.tag:
         if os.path.isfile(tag):
-            filenames.append(unicode(os.path.basename(tag),'utf-8'))
+            filenames.append(os.path.basename(tag))
         else:
-            tags.append(unicode(tag,'utf-8'))
+            tags.append(tag)
     cmd.tag(filenames,tags)
 
 def untag(args):
-    filenames=[unicode(os.path.basename(args.source),'utf-8')]
+    filenames=[os.path.basename(args.source)]
     tags=[]
     for tag in args.tag:
         if os.path.isfile(tag):
-            filenames.append(unicode(os.path.basename(tag),'utf-8'))
+            filenames.append(os.path.basename(tag))
         else:
-            tags.append(unicode(tag,'utf-8'))
+            tags.append(tag)
     cmd.untag(filenames,tags)
 
 def mount(args):

@@ -32,7 +32,7 @@ log_dir=os.path.join(xlibris_dir,'log')
 xpdf.set_pdf_to_text(xpdf.pdf_to_text_pdftotext)
 
 # The format of the bibTex key
-bibtex_key=u'{article.authors[0].surname}{article.issue.journal.abbreviation}{article.earliest_publication.year:04d}{iter}'
+bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{article.earliest_publication.year:04d}{iter}'
 
 # Proxy information.  This can be used to access
 # journal websites behind a paywall when off
@@ -65,4 +65,4 @@ def format_filename(article):
 
 if __name__=='__main__':
     import sys
-    print(locals()[sys.argv[1]])
+    print((locals()[sys.argv[1]]))

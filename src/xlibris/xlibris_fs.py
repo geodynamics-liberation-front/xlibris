@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # vim: set fileencoding=utf-8 :
 import fuse
 
@@ -6,7 +6,7 @@ import stat # for file properties
 import os     # for filesystem modes (O_RDONLY, etc)
 import errno   # for error number codes (ENOENT, etc)
                # - note: these must be returned as negatives
-from xlibris_store import Tag
+from .xlibris_store import Tag
 from . import LOG
 
 fuse.fuse_python_api = (0, 2)
@@ -51,7 +51,7 @@ class DelegatedFS(fuse.Fuse):
         """
         LOG.debug("getattr: %s", path)
         #TODO: revisit this last replacement
-        path=unicode(path,"utf-8").replace("\ ", " ").replace('\\\\', '\\')
+        path=path.replace("\\ "," ").replace('\\\\', '\\')
         parts=get_path_parts(path)
         depth=len(parts)
 
@@ -60,10 +60,10 @@ class DelegatedFS(fuse.Fuse):
         st.st_gid = self.gid
 
         if depth==0:
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
         elif depth==1 and parts[0] in self.paths:
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
         elif depth>1 and parts[0] in self.paths:
             LOG.debug("Delegated FS object: %s",self.paths[parts[0]])
@@ -80,7 +80,7 @@ class DelegatedFS(fuse.Fuse):
     def readdir(self,path,offset):
         LOG.debug("readdir: %s (%d)",path,offset)
         #TODO: revisit this last replacement
-        path=unicode(path,"utf-8").replace("\ "," ").replace('\\\\','\\')
+        path=path.replace("\\ "," ").replace('\\\\','\\')
         parts=get_path_parts(path)
         depth=len(parts)
         # The root directory
@@ -88,7 +88,7 @@ class DelegatedFS(fuse.Fuse):
             dirlist=self.root
         # The directories just under root
         elif parts[0] in self.paths:
-            dirlist=[u'.',u'..']
+            dirlist=['.','..']
             try:
                 self.paths[parts[0]].readdir(path,parts,depth,dirlist)
             except:
@@ -96,11 +96,11 @@ class DelegatedFS(fuse.Fuse):
 
         LOG.debug(dirlist)
         for d in dirlist:
-            yield fuse.Direntry(d.encode("utf-8"))
+            yield fuse.Direntry(d)
 
     def read ( self, path, length, offset ):
         LOG.debug("read: %s (%d,%d)"%(path, length, offset))
-        path=unicode(path,"utf-8").replace("\ "," ").replace('\\\\','\\')
+        path=path.replace("\\ "," ").replace('\\\\','\\')
         parts=get_path_parts(path)
         depth=len(parts)
         if depth>0 and parts[0] in self.paths:
@@ -111,7 +111,7 @@ class DelegatedFS(fuse.Fuse):
                     LOG.exception("read(%s, length: %d, offset: %d)",path,length,offset)
 
     def mkdir ( self, path, mode ):
-        path=unicode(path,"utf-8").replace("\ "," ").replace('\\\\','\\')
+        path=path.replace("\\ "," ").replace('\\\\','\\')
         parts=get_path_parts(path)
         depth=len(parts)
         LOG.debug("mkdir: %s %s", path, oct(mode))
@@ -144,12 +144,12 @@ class XLDelegateFS(object):
 
     def _read(self,filename,length,offset):
         filename=os.path.join(self.doc_dir,filename)
-        with open(filename) as f:
+        with open(filename,'rb') as f:
             f.seek(offset)
             return f.read(length)
 
     def mkdir(self, path, parts, depth, mode):
-        print '*** mkdir', path, oct(mode)
+        print('*** mkdir', path, oct(mode))
         return -errno.ENOSYS
 
 #
@@ -157,7 +157,7 @@ class XLDelegateFS(object):
 #
 class AuthorFS(XLDelegateFS):
     def _author_to_dir(self,author):
-        return u'%s, %s'%(author.surname, author.given_name)
+        return '%s, %s'%(author.surname, author.given_name)
 
     def _dir_to_author(self,dirname):
         surname,given_name=[ n.strip() for n in dirname.split(',') ] if ',' in dirname else [dirname,'']
@@ -166,7 +166,7 @@ class AuthorFS(XLDelegateFS):
     def getattr(self, path, parts, depth, st):
         if depth==2:
             # /author/[author]
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
             author=self._dir_to_author(parts[1])
             if author==None:
@@ -179,7 +179,7 @@ class AuthorFS(XLDelegateFS):
             filename=os.path.join(self.doc_dir,a.filename)
             file_st=os.stat(filename)
 
-            st.st_mode = stat.S_IFREG | 0444
+            st.st_mode = stat.S_IFREG | 0o444
             st.st_nlink = 1 
             st.st_size = file_st.st_size
             st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
@@ -216,7 +216,7 @@ class AllArticleFS(XLDelegateFS):
             filename=os.path.join(self.doc_dir,a.filename)
             file_st=os.stat(filename)
 
-            st.st_mode = stat.S_IFREG | 0444
+            st.st_mode = stat.S_IFREG | 0o444
             st.st_nlink = 1 
             st.st_size = file_st.st_size
             st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
@@ -247,7 +247,7 @@ class JournalFS(XLDelegateFS):
     def getattr(self, path,parts,depth,st):
         if depth==2:
             # /journal/[journal.title]
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
             journal=self._dir_to_journal(parts[1])
             if journal==None:
@@ -260,7 +260,7 @@ class JournalFS(XLDelegateFS):
             filename=os.path.join(self.doc_dir,a.filename)
             file_st=os.stat(filename)
 
-            st.st_mode = stat.S_IFREG | 0444
+            st.st_mode = stat.S_IFREG | 0o444
             st.st_nlink = 1 
             st.st_size = file_st.st_size
             st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
@@ -293,7 +293,7 @@ class PubYearFS(XLDelegateFS):
             # /publication_year/[year]
             if int(parts[1]) not in self.store.get_publication_years():
                 return False
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
         elif depth==3:
             # /publication_year/[year]/[article.filename]
@@ -302,7 +302,7 @@ class PubYearFS(XLDelegateFS):
                 return False
             filename=os.path.join(self.doc_dir,a.filename)
             file_st=os.stat(filename)
-            st.st_mode = stat.S_IFREG | 0444
+            st.st_mode = stat.S_IFREG | 0o444
             st.st_nlink = 1 
             st.st_size = file_st.st_size
             st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
@@ -329,7 +329,7 @@ class PubYearFS(XLDelegateFS):
 class TitleFS(XLDelegateFS):
     def getattr(self, path,parts,depth,st):
         if depth==1:
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
         return True
 
@@ -352,7 +352,7 @@ class TagFS(XLDelegateFS):
     def getattr(self, path,parts,depth,st):
         if depth==2:
             # /tag/[tag.name]
-            st.st_mode = stat.S_IFDIR | 0555
+            st.st_mode = stat.S_IFDIR | 0o555
             st.st_nlink = 2 
             tag=self._dir_to_tag(parts[1])
             if tag==None:
@@ -366,7 +366,7 @@ class TagFS(XLDelegateFS):
             filename=os.path.join(self.doc_dir,a.filename)
             file_st=os.stat(filename)
 
-            st.st_mode = stat.S_IFREG | 0444
+            st.st_mode = stat.S_IFREG | 0o444
             st.st_nlink = 1 
             st.st_size = file_st.st_size
             st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
@@ -507,28 +507,28 @@ class XLibrisFS(DelegatedFS):
         """
         return: [[('file1', 0), ('file2', 0), ... ]]
         """
-        print('*** getdir : %s'%path)
+        print(('*** getdir : %s'%path))
         return [('file1', 0), ('file2', 0)]
         #return -errno.ENOSYS
 
     def mythread ( self ):
-        print '*** mythread'
+        print('*** mythread')
         return -errno.ENOSYS
 
     def chmod ( self, path, mode ):
-        print '*** chmod', path, oct(mode)
+        print('*** chmod', path, oct(mode))
         return -errno.ENOSYS
 
     def chown ( self, path, uid, gid ):
-        print '*** chown', path, uid, gid
+        print('*** chown', path, uid, gid)
         return -errno.ENOSYS
 
     def fsync ( self, path, isFsyncFile ):
-        print '*** fsync', path, isFsyncFile
+        print('*** fsync', path, isFsyncFile)
         return -errno.ENOSYS
 
     def link ( self, targetPath, linkPath ):
-        print '*** link', targetPath, linkPath
+        print('*** link', targetPath, linkPath)
         return -errno.ENOSYS
 
 #    def mkdir ( self, path, mode ):
@@ -536,45 +536,45 @@ class XLibrisFS(DelegatedFS):
 #        return -errno.ENOSYS
 
     def mknod ( self, path, mode, dev ):
-        print '*** mknod', path, oct(mode), dev
+        print('*** mknod', path, oct(mode), dev)
         return -errno.ENOSYS
 
     def readlink ( self, path ):
-        print '*** readlink', path
+        print('*** readlink', path)
         return -errno.ENOSYS
 
     def release ( self, path, flags ):
-        print '*** release', path, flags
+        print('*** release', path, flags)
         return -errno.ENOSYS
 
     def rename ( self, oldPath, newPath ):
-        print '*** rename', oldPath, newPath
+        print('*** rename', oldPath, newPath)
         return -errno.ENOSYS
 
     def rmdir ( self, path ):
-        print '*** rmdir', path
+        print('*** rmdir', path)
         return -errno.ENOSYS
 
     def statfs ( self ):
-        print '*** statfs'
+        print('*** statfs')
         return -errno.ENOSYS
 
     def symlink ( self, targetPath, linkPath ):
-        print '*** symlink', targetPath, linkPath
+        print('*** symlink', targetPath, linkPath)
         return -errno.ENOSYS
 
     def truncate ( self, path, size ):
-        print '*** truncate', path, size
+        print('*** truncate', path, size)
         return -errno.ENOSYS
 
     def unlink ( self, path ):
-        print '*** unlink', path
+        print('*** unlink', path)
         return -errno.ENOSYS
 
     def utime ( self, path, times ):
-        print '*** utime', path, times
+        print('*** utime', path, times)
         return -errno.ENOSYS
 
     def write ( self, path, buf, offset ):
-        print '*** write', path, buf, offset
+        print('*** write', path, buf, offset)
         return -errno.ENOSYS

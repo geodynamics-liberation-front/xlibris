@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 import unittest
 from xlibris.lazy_collections import LazyMap,LazyList
 

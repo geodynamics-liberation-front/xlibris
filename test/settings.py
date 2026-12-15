@@ -32,13 +32,13 @@ def pdf_to_text_pdftotext(pdf):
     import os
     import subprocess
     with open(os.devnull) as nul:
-        return subprocess.check_output(["pdftotext",pdf,'-'],stderr=nul)
+        return subprocess.check_output(["pdftotext",pdf,'-'],stderr=nul).decode('utf-8','replace')
 
 def pdf_to_text_ps2ascii(pdf):
     import os
     import subprocess
     with open(os.devnull) as nul:
-        return subprocess.check_output(["ps2ascii",pdf],stderr=nul)
+        return subprocess.check_output(["ps2ascii",pdf],stderr=nul).decode('utf-8','replace')
 
 pdf_to_text=pdf_to_text_pdftotext
 
@@ -53,11 +53,11 @@ def format_filename(article):
 	if 'print' in article.issue.publications:
 		year=article.issue.publications['print'].year
 	else:
-		year=article.issue.publications.values()[0].year
+		year=list(article.issue.publications.values())[0].year
 
 	if len(article.authors)==1:
 		filename="%s-%s-%s-%s"%(sn,abbrev,year,doi)
-	elif (article.authors)==2:
+	elif len(article.authors)==2:
 		author2=article.authors[1]
 		sn2=author2.surname.replace(' ','_')
 		filename="%s,%s-%s-%s-%s"%(sn,sn2,abbrev,year,doi)

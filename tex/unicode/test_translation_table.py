@@ -1,10 +1,9 @@
 # vim: set fileencoding=utf-8 :
-import re
-import cPickle
+import pickle
 
 translation_table = {}
 
-with open('../../src/xlibris/unicode_to_latex','r') as f:
-    translation_table=cPickle.load(f)
-print u"été à l'eau".translate(translation_table)
-print u"Mühlhaus, H.-B.".translate(translation_table)
+with open('../../src/xlibris/utl.p','rb') as f:
+    translation_table=pickle.load(f)
+print("été à l'eau".translate(translation_table))
+print("Mühlhaus, H.-B.".translate(translation_table))

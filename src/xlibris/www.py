@@ -1,15 +1,16 @@
-import cookielib
-import doi
-import urllib2
-import urlparse
+import http.cookiejar
+from . import doi
+import urllib.error
+import urllib.parse
+import urllib.request
 import zlib
-import settings as xlsettings
+from . import settings as xlsettings
 import tempfile
 from . import LOG
 from bs4 import BeautifulSoup
 from collections import defaultdict
-from cStringIO import StringIO
-from interaction import NullProgress
+from io import BytesIO
+from .interaction import NullProgress
 
 BS4_PARSER="html.parser"
 try:
@@ -19,7 +20,7 @@ try:
 except:
     pass
 
-DX_URL="http://dx.doi.org/%s"
+DX_URL="https://doi.org/%s"
 #def download_paper(article):
 #    try:
 #        url=DX_URL % urllib.quote_plus(article.doi) 
@@ -62,17 +63,17 @@ class WebPage(object):
     def __init__(self,url,progress=NullProgress()):
         self.response=get_response(url)
         try:
-            buffer=StringIO()
+            buffer=BytesIO()
             download(self.response,buffer,progress)
             self.source=buffer.getvalue()
-        except urllib2.HTTPError as e: 
+        except urllib.error.HTTPError as e: 
             # Some journals (hmm, Nature, hmm) return a 401 if the article needs to be purchased 
             # but still provides the metadata necessary to extract the DOI
             if e.code==401:
-                buffer=StringIO()
+                buffer=BytesIO()
                 download(e,buffer,progress)
                 # Check if it is gzipped
-                if e.info().getheader('Content-Encoding')=='gzip':
+                if e.headers.get('Content-Encoding')=='gzip':
                     self.source=zlib.decompress(buffer.getvalue(),16+zlib.MAX_WBITS)
                 else:
                     self.source=buffer.getvalue()
@@ -132,7 +133,7 @@ class QueryStringExtractor(object):
         self._f=filter
 
     def __call__(self,page,progress=NullProgress()):
-        qs=urlparse.parse_qs(urlparse.urlparse(page.url).query)
+        qs=urllib.parse.parse_qs(urllib.parse.urlparse(page.url).query)
         url=[qs[self._f(self._v)]]
         progress.progress()
         return url
@@ -160,7 +161,7 @@ class ChainedPDFExtractor(object):
             url=[]
             for p in pages:
                 progress.progress()
-                url.extend([urlparse.urljoin(p.url,u) for u in e(p,progress)])
+                url.extend([urllib.parse.urljoin(p.url,u) for u in e(p,progress)])
             LOG.debug("Intermediate url : %s",url)
             pages=[WebPage(u,progress) for u in url]
         return url
@@ -197,7 +198,7 @@ def extract_pdf_url(url,progress=NullProgress()):
     LOG.debug("Extracting PDF url for %s",url)
     page=WebPage(url)
     LOG.debug("%s resolved to %s",page.original_url,page.url)
-    host_parts=urlparse.urlparse(page.url).netloc.split('.')
+    host_parts=urllib.parse.urlparse(page.url).netloc.split('.')
     extractor = None
     while len(host_parts)>0 and extractor == None:
         try:
@@ -212,7 +213,7 @@ def extract_pdf_url(url,progress=NullProgress()):
 
     pdf_url=extractor(page,progress)
     LOG.debug("Extraction resulted in : %s",pdf_url)
-    urls=[urlparse.urljoin(page.url,url) for url in pdf_url]
+    urls=[urllib.parse.urljoin(page.url,url) for url in pdf_url]
     # Make the list unique
     unique_urls=unique(urls)
     LOG.debug("Reduced to unique set: %s",unique_urls)
@@ -230,7 +231,7 @@ def download_pdf(url,progress=NullProgress()):
     pdf = None
     try:
         response=get_response(url)
-        content_type=response.info().getheader('content-type').split(';')[0]
+        content_type=response.headers.get('content-type','').split(';')[0]
         if content_type == 'application/pdf':
             f=tempfile.NamedTemporaryFile(suffix='.pdf',dir=xlsettings.settings.download_dir,delete=False)
             download(response,f,progress)
@@ -238,7 +239,7 @@ def download_pdf(url,progress=NullProgress()):
             pdf=f.name
         else:
             LOG.error('%s returned a resource of type %s, was expecting application/pdf, skipping',url,content_type)
-    except urllib2.HTTPError:
+    except urllib.error.HTTPError:
         LOG.exception('Problem downloading %s',url)
     return pdf
 
@@ -365,7 +366,8 @@ def get_metadata(url,progress=NullProgress()):
     meta['authors']=unique([parse_author(name) for name in names if name.strip()!=''])
     # Parse the doi data
     d=[]
-    map(d.extend,[doi.doi_from_string(doi_number) for doi_number in meta['doi']])
+    for doi_number in meta['doi']:
+        d.extend(doi.doi_from_string(doi_number))
     meta['doi']=unique(d)
     if len(meta['doi'])==0:
         #TODO: extract the doi from the URL if it is present
@@ -416,15 +418,15 @@ def get_response(url):
             proxy_auth="%s:%s@"%(proxy_user,proxy_password)
         else:
             proxy_auth=''
-        handlers.append(urllib2.ProxyHandler(
+        handlers.append(urllib.request.ProxyHandler(
             {'http': 'http://%s%s:%d' % (proxy_auth,proxy_address,proxy_port) }))
     # Authorization Handler
-    handlers.append(urllib2.HTTPBasicAuthHandler())
+    handlers.append(urllib.request.HTTPBasicAuthHandler())
     # Some sites like cookies
-    handlers.append(urllib2.HTTPCookieProcessor(cookielib.CookieJar()))
+    handlers.append(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     # Build the opener
-    opener = urllib2.build_opener(*handlers)
+    opener = urllib.request.build_opener(*handlers)
     # F Elsivier for making me put in a fake agent-header
-    req=urllib2.Request(url)
+    req=urllib.request.Request(url)
     req.add_header('User-Agent','Mozilla/5.0 (Macintosh; Intel Mac OS X 10.8; rv:24.0) Gecko/20100101 Firefox/24.0')
     return opener.open(req)

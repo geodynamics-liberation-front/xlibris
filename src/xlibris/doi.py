@@ -1,11 +1,11 @@
 import re
 
 # DOI regular expressions
-doiurl_re=re.compile("doi:\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi:(10. ... )
-doispace_re=re.compile("doi\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi (10. ... )
-dx_re=re.compile("dx.doi.org/(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Matches dx.doi.org/(10. ...)
-doi_re=re.compile("(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Mathces (10. ... )
-#doi_re=re.compile("(?:\s|^)(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Mathces (10. ... )
+doiurl_re=re.compile(r"doi:\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi:(10. ... )
+doispace_re=re.compile(r"doi\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi (10. ... )
+dx_re=re.compile(r"dx.doi.org/(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Matches dx.doi.org/(10. ...)
+doi_re=re.compile(r"(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Mathces (10. ... )
+#doi_re=re.compile(r"(?:\s|^)(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Mathces (10. ... )
 
 def doi_from_string(s):
     doi_numbers=[]

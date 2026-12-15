@@ -1,6 +1,6 @@
-import crossref
+from . import crossref
 import os
-import settings
+from . import settings
 import sys
 from subprocess import call,Popen
 from . import LOG
@@ -71,7 +71,7 @@ class TerminalInteraction(object):
         self.err.flush()
 
     def read(self,s=''):
-        return raw_input(s)
+        return input(s)
 
     def event(self,event):
         self.output.write("%s\n" % event )
@@ -195,12 +195,15 @@ class TerminalInteraction(object):
 
     def _get_input_article(self,doi_number):
         doi_number=doi_number.strip()
-        if doi_number.lower().startswith('http') and not doi_number.lower().startswith('http://dx.doi.org/'): # a url
+        if doi_number.lower().startswith('http') and not doi_number.lower().startswith(('http://dx.doi.org/','https://doi.org/','https://dx.doi.org/')): # a url
             pass
-        else: 
-            # stip any prefix doi: "doi " dx.doi.org/  http://dx.doi.org
-            doi_number[doi_number.index('10.'):]
-        
+        elif '10.' in doi_number:
+            # strip any prefix doi: "doi " dx.doi.org/  http://dx.doi.org
+            doi_number=doi_number[doi_number.index('10.'):]
+        else:
+            self.error("'%s' is not a DOI\n"%doi_number)
+            return None
+
         article=crossref.get_article_from_doi(doi_number)
         if article==None:
             self.error("Unable to get metadata for DOI: %s\n"%doi_number)

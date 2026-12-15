@@ -22,7 +22,7 @@ class Database(object):
         """Creates all the database tables if necessary"""
         conn = self._get_db()
         cur = conn.cursor()
-        for name, cols in self._tables.iteritems():
+        for name, cols in self._tables.items():
             col_def = ', '.join([ "%s %s"%col for col in cols ])
             create_sql = 'CREATE TABLE IF NOT EXISTS %s ( %s )' % (name, col_def)
             LOG.debug('create table : SQL =%s' % create_sql)
@@ -170,18 +170,18 @@ ORDER BY TableC.date ASC
         LOG.debug(sql)
         LOG.debug(values)
         cur.execute(sql, values)
-        id = cur.execute('SELECT last_insert_rowid()').next()[0]
+        id = cur.lastrowid
         conn.commit()
         conn.close()
         return id
 
     def _update(self, table, set_dic, where_dic):
         # The SET clause
-        set_clause = 'SET '+(','.join(["%s =?"%k for k in set_dic.keys()]))
-        values = set_dic.values()
+        set_clause = 'SET '+(','.join(["%s =?"%k for k in list(set_dic.keys())]))
+        values = list(set_dic.values())
         # The WHERE clause
-        where = 'WHERE '+(' AND '.join(["%s =?"%k for k in where_dic.keys()]))
-        values.extend(where_dic.values())
+        where = 'WHERE '+(' AND '.join(["%s =?"%k for k in list(where_dic.keys())]))
+        values.extend(list(where_dic.values()))
 
         sql = 'UPDATE %s %s %s' % (table, set_clause, where)
 
@@ -203,10 +203,11 @@ ORDER BY TableC.date ASC
 
     def _delete(self, table, where_dic):
         if len(where_dic)>0:
-            where = 'WHERE '+(' AND '.join(["%s =?"%k for k in where_dic.keys()]))
+            where = 'WHERE '+(' AND '.join(["%s =?"%k for k in list(where_dic.keys())]))
             values = tuple(where_dic.values())
         else:
             where = ''
+            values = ()
         conn = self._get_db()
         cur = conn.cursor()
         sql = 'DELETE FROM %s %s' % (table, where)
@@ -221,10 +222,11 @@ ORDER BY TableC.date ASC
 
     def _count(self, table, where_dic):
         if len(where_dic)>0:
-            where = 'WHERE '+(' AND '.join(["%s =?"%k for k in where_dic.keys()]))
+            where = 'WHERE '+(' AND '.join(["%s =?"%k for k in list(where_dic.keys())]))
             values = tuple(where_dic.values())
         else:
             where = ''
+            values = ()
         conn = self._get_db()
         cur = conn.cursor()
         sql = 'SELECT COUNT(*) FROM %s %s' % (table, where)

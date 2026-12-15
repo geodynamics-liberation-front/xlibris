@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xlibris"
+description = "A DOI based PDF management system."
+readme = "README.md"
+authors = [{ name = "Robert I. Petersen", email = "rpetersen@ucsd.edu" }]
+license = "GPL-2.0-only"
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4",
+    "fuse-python>=1.0",
+    "lxml",
+    "unidecode",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: System :: Filesystems",
+]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+html5lib = ["html5lib"]
+
+[tool.setuptools]
+packages = ["xlibris"]
+package-dir = { xlibris = "src/xlibris" }
+script-files = ["src/scripts/xlibris"]
+
+[tool.setuptools.package-data]
+xlibris = ["hello_world.pdf", "utl.p"]

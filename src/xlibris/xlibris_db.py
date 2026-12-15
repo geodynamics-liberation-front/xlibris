@@ -1,5 +1,5 @@
 # vim: set fileencoding=utf-8 :
-from database import Database
+from .database import Database
 #from . import LOG
 
 """

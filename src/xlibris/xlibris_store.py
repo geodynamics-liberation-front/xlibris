@@ -1,7 +1,7 @@
 # vim: set fileencoding=utf-8 :
 import sqlite3
 import time
-from lazy_collections import LazyMap,LazyList
+from .lazy_collections import LazyMap,LazyList
 from . import LOG
 
 """
@@ -31,7 +31,7 @@ Class Diagram : http://yuml.me/edit/173cefd2
 class ISSNDict(dict):
     def __init__(self, *args, **kw):
         d=dict(*args, **kw)
-        for k,v in d.iteritems():
+        for k,v in d.items():
             self[k]=v
 
     def __setitem__(self,key,value):
@@ -148,14 +148,14 @@ class Article(object):
         elif 'print' in self.issue.publications:
             year=self.issue.publications['print'].year
         else:
-            year=sorted([p.year for p in self.issue.publications.values()]+
-                        [p.year for p in self.publications.values()])[0]
+            year=sorted([p.year for p in list(self.issue.publications.values())]+
+                        [p.year for p in list(self.publications.values())])[0]
         return year
 
     def get_earliest_publication(self):
         if not self._publications:
             self._load_publications()
-        sorted_pub=sorted(self._publications.values(),key=lambda p: p.time())
+        sorted_pub=sorted(list(self._publications.values()),key=lambda p: p.time())
         return sorted_pub[0]
 
     def _load_publications(self):
@@ -225,8 +225,8 @@ class Author(object):
     def __ne__(self,other):
         return self.__hash__()!=other.__hash__()
 
-    def __cmp__(self,other):
-        return self.__hash__()-other.__hash__()
+    def __lt__(self,other):
+        return self.__hash__()<other.__hash__()
 
     def __str__(self):
         return "XLibrisAuthor(%s, %s)" % (self.surname, self.given_name)
@@ -305,7 +305,7 @@ class XLibrisStore(object):
             issue._store=self
         # Update the publications
         if issue._publications:
-            for media_type,pub in issue._publications.iteritems():
+            for media_type,pub in issue._publications.items():
                 if pub.id == None:
                     LOG.debug('Looking for existing Publication (issue_id:%s,media_type:%s)',issue.id,media_type)
                     pub_row=self.db.get_issue_publication_from_issue_by_media_type(issue.id,media_type)
@@ -347,7 +347,7 @@ class XLibrisStore(object):
         # Update the journal
         if journal.id == None:
             if journal._issn:
-                journal_row=self.db.get_journal_from_issn(journal._issn.values())
+                journal_row=self.db.get_journal_from_issn(list(journal._issn.values()))
                 if journal_row:
                     journal.id=journal_row['id']
                     journal._store=self
@@ -359,7 +359,7 @@ class XLibrisStore(object):
         # Update the issn
         if journal._issn:
             self.db.del_issn_from_journal(journal.id)
-            for media_type,number in journal._issn.iteritems():
+            for media_type,number in journal._issn.items():
                 self.db.add_issn(number,media_type,journal.id)
         return journal.id
 
@@ -419,7 +419,7 @@ class XLibrisStore(object):
             article._store=self
         # Update the publications
         if article._publications:
-            for media_type,pub in article._publications.iteritems():
+            for media_type,pub in article._publications.items():
                 if pub.id == None:
                     LOG.debug('Looking for existing Publication (article_id:%s,media_type:%s)',article.id,media_type)
                     pub_row=self.db.get_article_publication_from_article_by_media_type(article.id,media_type)

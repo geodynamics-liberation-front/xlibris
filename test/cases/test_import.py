@@ -1,7 +1,9 @@
 # vim: set fileencoding=utf-8 :
-import imp
 import os
 import unittest
+import xlibris.command as cmd
+import xlibris.interaction as interaction
+import xlibris.pdf as xpdf
 import xlibris.settings as xlsettings
 import xlibris.xlibris_db as xldb
 import xlibris.xlibris_store as xlstore
@@ -17,50 +19,57 @@ pdfs=['article_10.prefix.pdf',
       'duplicate_issue.pdf',
       'duplicate_journal.pdf']
 
-AUTHORS=[ (u'Allen', u'Craig D.'),
-    (u'Anderson', u'R. Scott'),
-    (u'Atudorei', u'Viorel'),
-    (u'Bercovici', u'D.'),
-    (u'Bercovici', u'David'),
-    (u'Berke', u'Melissa A.'),
-    (u'Brown', u'Erik T.'),
-    (u'Bürgmann', u'Roland'),
-    (u'Cisneros-Dozal', u'Luz M.'),
-    (u'Donohoo-Hurley', u'Linda'),
-    (u'Dresen', u'Georg'),
-    (u'Fawcett', u'Peter J.'),
-    (u'Fessenden', u'Julianna'),
-    (u'Fukano', u'Takashi'),
-    (u'Geissman', u'John W.'),
-    (u'Glatzmaier', u'G. A.'),
-    (u'Goff', u'Fraser'),
-    (u'Heikoop', u'Jeffrey M.'),
-    (u'Higashijima', u'Shin-ichi'),
-    (u'Huang', u'Yongsong'),
-    (u'Iimura', u'Tadahiro'),
-    (u'Jellinek', u'A. Mark'),
-    (u'Kitaguchi', u'Tetsuya'),
-    (u'Miyawaki', u'Atsushi'),
-    (u'Schouten', u'Stefan'),
-    (u'Schubert', u'G.'),
-    (u'Shimozono', u'Satoshi'),
-    (u'Sinninghe Damsté', u'Jaap S.'),
-    (u'Smith', u'Susan J.'),
-    (u'Toney', u'Jaime'),
-    (u'Werne', u'Josef P.'),
-    (u'WoldeGabriel', u'Giday')]
+AUTHORS=[ ('Allen', 'Craig D.'),
+    ('Anderson', 'R. Scott'),
+    ('Atudorei', 'Viorel'),
+    ('Bercovici', 'D.'),
+    ('Bercovici', 'David'),
+    ('Berke', 'Melissa A.'),
+    ('Brown', 'Erik T.'),
+    ('Bürgmann', 'Roland'),
+    ('Cisneros-Dozal', 'Luz M.'),
+    ('Donohoo-Hurley', 'Linda'),
+    ('Dresen', 'Georg'),
+    ('Fawcett', 'Peter J.'),
+    ('Fessenden', 'Julianna'),
+    ('Fukano', 'Takashi'),
+    ('Geissman', 'John W.'),
+    ('Glatzmaier', 'G. A.'),
+    ('Goff', 'Fraser'),
+    ('Heikoop', 'Jeffrey M.'),
+    ('Higashijima', 'Shin-ichi'),
+    ('Huang', 'Yongsong'),
+    ('Iimura', 'Tadahiro'),
+    ('Jellinek', 'A. Mark'),
+    ('Kitaguchi', 'Tetsuya'),
+    ('Miyawaki', 'Atsushi'),
+    ('Schouten', 'Stefan'),
+    ('Schubert', 'G.'),
+    ('Shimozono', 'Satoshi'),
+    ('Sinninghe Damsté', 'Jaap S.'),
+    ('Smith', 'Susan J.'),
+    ('Toney', 'Jaime'),
+    ('Werne', 'Josef P.'),
+    ('WoldeGabriel', 'Giday')]
+class TestInteraction(interaction.TerminalInteraction):
+    """Answers every prompt without asking: skips DOI prompts and abbreviates journals as 'J'"""
+    def read(self,s=''):
+        return '' if s.startswith('DOI') else 'J'
+
 class Tests(unittest.TestCase):
 
         def test_import_file(self):
-            script=imp.load_source('script',os.path.join(settings.source,'scripts/xlibris'))
-            script.settings=settings
-            xlsettings.create_dirs(settings)
+            xlsettings.create_dirs(settings.__dict__)
+            xpdf.set_pdf_to_text(settings.pdf_to_text)
+            settings.prompt_pdf=False
+            settings.doc_dir=os.path.abspath(settings.doc_dir)
 
             settings.db=xldb.XLibrisDB(settings.db_file)
             settings.store=xlstore.XLibrisStore(settings.db)
+            cmd._interaction=TestInteraction()
 
             for pdf in pdfs:
-                script.import_file(os.path.join('pdf',pdf),settings)
+                cmd.import_file(os.path.join('pdf',pdf))
             # Check the Authors table
             conn=sqlite3.connect(settings.db_file)
             cur=conn.cursor()

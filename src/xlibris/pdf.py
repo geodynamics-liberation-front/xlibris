@@ -1,4 +1,4 @@
-import doi
+from . import doi
 import os
 import subprocess
 import tempfile
@@ -14,11 +14,11 @@ def set_pdf_to_text(f):
 
 def pdf_to_text_pdftotext(pdf):
     with open(os.devnull) as nul:
-        return subprocess.check_output(["pdftotext",pdf,'-'],stderr=nul)
+        return subprocess.check_output(["pdftotext",pdf,'-'],stderr=nul).decode('utf-8','replace')
 
 def pdf_to_text_ps2ascii(pdf):
     with open(os.devnull) as nul:
-        return subprocess.check_output(["ps2ascii",pdf],stderr=nul)
+        return subprocess.check_output(["ps2ascii",pdf],stderr=nul).decode('utf-8','replace')
 
 def pdf_to_text_pdfminer(pdf):
     pass
@@ -31,7 +31,7 @@ def get_proxy(article):
     """
     lines=['Proxy for an article whose PDF was not available','']
     for s in (article.title,'doi:%s'%article.doi,article.url):
-        lines.extend(textwrap.wrap(unidecode(u'%s'%(s or '')),80))
+        lines.extend(textwrap.wrap(unidecode('%s'%(s or '')),80))
     text=''.join(['(%s) Tj T*\n'%l.replace('\\','\\\\').replace('(','\\(').replace(')','\\)')
         for l in lines])
     stream='BT /F1 11 Tf 14 TL 72 720 Td\n%sET'%text
