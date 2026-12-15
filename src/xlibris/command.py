@@ -10,7 +10,6 @@ import urllib.parse
 from . import www
 import xlibris.tex as xtex
 from . import pdf as xpdf
-from . import xlibris_fs as xlfs
 from . import xlibris_store as xlstore
 from io import StringIO
 from collections import defaultdict
@@ -243,6 +242,8 @@ def remove(filenames):
                 % os.path.basename(filename))
 
 def mount(mountpoint,fuse_args):
+    # Imported here so that only mounting needs FUSE installed
+    from . import xlibris_fs as xlfs
     LOG.debug("Mount filesystem")
     LOG.debug("mountpoint: %s",mountpoint)
     LOG.debug("original sys.argv: %s",sys.argv)

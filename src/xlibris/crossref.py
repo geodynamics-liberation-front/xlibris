@@ -15,7 +15,12 @@ def get_article_from_doi(doi_number):
     return article
 
 CROSSREF_URL="https://api.crossref.org/works/%s/transform/application/vnd.crossref.unixref+xml"
-def get_doi_xml(doi_number):
+
+def fetch_unixref(doi_number):
+    """
+    Downloads the CrossRef unixref XML for a DOI.  Returns the XML text,
+    or None if CrossRef does not know the DOI.
+    """
     url=CROSSREF_URL % urllib.parse.quote(doi_number,safe='/')
     LOG.debug("Fetching CrossRef data from: %s",url)
     try:
@@ -23,20 +28,31 @@ def get_doi_xml(doi_number):
     except urllib.error.HTTPError as e:
         LOG.debug('Lookup for %s failed: %s',doi_number,e)
         return None
-    html=page.read().decode('utf-8')
-    xml_start=html.find("<?xml")
-    xml_end=html.find("</doi_records>",xml_start)+14
-    xml=html[xml_start:xml_end]
+    return page.read().decode('utf-8')
+
+def parse_unixref(text):
+    """
+    Parses unixref XML text.  Returns the <doi_records> element, or None if
+    the text holds an error or no records.
+    """
+    xml_start=text.find("<?xml")
+    xml_end=text.find("</doi_records>",xml_start)+14
+    xml=text[xml_start:xml_end]
     page_tree=BeautifulSoup(xml,"xml")
     error=page_tree.find('error')
     if error!=None:
-        LOG.debug('Lookup for %s resulted in error: %s',doi_number,error.string)
+        LOG.debug('Lookup resulted in error: %s',error.string)
         return None
     doi_xml=page_tree.find("doi_records")
     if doi_xml==None:
-        LOG.debug("No doi records found in :\n%s"%html)
-        LOG.debug("No doi records found in :\n%s"%xml)
+        LOG.debug("No doi records found in :\n%s"%text)
     return doi_xml
+
+def get_doi_xml(doi_number):
+    text=fetch_unixref(doi_number)
+    if text==None:
+        return None
+    return parse_unixref(text)
 
 def parse_doi_xml(doi_xml):
     journal_xml=doi_xml.doi_record.crossref.journal
