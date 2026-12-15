@@ -31,6 +31,9 @@ log_dir=os.path.join(xlibris_dir,'log')
 # Set the PDF to Text function
 xpdf.set_pdf_to_text(xpdf.pdf_to_text_pdftotext)
 
+# The format of the bibTex key
+bibtex_key=u'{article.authors[0].surname}{article.issue.journal.abbreviation}{article.earliest_publication.year:04d}{iter}'
+
 # Proxy information.  This can be used to access
 # journal websites behind a paywall when off
 # of a campus network.

@@ -7,8 +7,8 @@ U_T_L=pickle.load(pkg_resources.resource_stream(__name__,"utl.p"))
 MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 
 BIBTEX_KEY=u'{article.authors[0].surname}{article.earliest_publication.year:04d}{iter}'
-def bibkey(article,iter=''):
-    return unidecode(BIBTEX_KEY.format(article=article,iter=iter)).lower().replace(' ','')
+def bibkey(article,bibtex_key=BIBTEX_KEY,iter=''):
+    return unidecode(bibtex_key.format(article=article,iter=iter)).lower().replace(' ','')
 
 """
 @article{ribe1995,
@@ -23,19 +23,20 @@ def bibkey(article,iter=''):
   doi={10.1016/0012-821X(95)00116-T}
 }
 """
-def article_to_bibtex(articles):
+def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
     try:
         iterator = iter(articles)
     except TypeError:
         iterator = iter([articles])
     references={}
     for article in iterator:
+        LOG.debug('Adding entry for article %s',article.title)
         pub=article.get_earliest_publication()
-        bibtexKey=bibkey(article)
+        bibtexKey=bibkey(article,bibtex_key)
         i=ord('a')-1    
         while bibtexKey in references:
             i+=1
-            bibtexKey=bibkey(article,chr(i))
+            bibtexKey=bibkey(article,bibtex_key,chr(i))
         ref_items=[]
         ref_items.append(u"  title={{%s}}" % article.title)
 
