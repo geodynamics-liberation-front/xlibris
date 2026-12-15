@@ -8,6 +8,7 @@ from . import lookup
 from .lookup import dois_for_pii, dois_for_title
 import os
 import shutil
+import tempfile
 from . import settings
 import stat
 import traceback
@@ -247,25 +248,46 @@ def import_article(article,f):
         _interaction.write('Abbreviated "%s" as %s (xlibris edit FILE abbreviation=... changes it)\n'
                            %(journal.title,journal.abbreviation))
     
-    # Copy/move the PDF file 
     ext=os.path.splitext(f)[1]
     filename=settings.settings.format_filename(article)+ext
     LOG.debug("Formated filename: %s",filename)
     dest=os.path.abspath(os.path.join(settings.settings.doc_dir,filename))
     LOG.debug("Destination: %s",dest)
     article.filename=filename
-    if settings.settings.move_file:
-        LOG.debug("Moving %s to %s",f,dest)
-        shutil.move(f,dest)
-    else:
-        LOG.debug("Copying %s to %s",f,dest)
-        shutil.copy(f,dest)
-    # Set the permissions of the destination
-    os.chmod(dest,stat.S_IRUSR|stat.S_IWUSR|stat.S_IRGRP|stat.S_IROTH)
-
-    # Save the article metadata
-    store.store_article(article)
+    store_with_pdf(store,article,f,dest,settings.settings.move_file)
     _interaction.write("Import complete.\n\n\n")
+
+def store_with_pdf(store,article,f,dest,move_file=False):
+    """
+    Saves the article and puts its PDF in the library, both or neither:
+    an import that fails leaves no PDF, journal or author behind.  The
+    original is only removed, for move_file, once both are done.
+    """
+    existed=os.path.exists(dest)
+    # Copied beside its final name first, so that a failed copy, or a
+    # failure to save, never touches a PDF already there
+    tmp=tempfile.NamedTemporaryFile(dir=os.path.dirname(dest),prefix='.importing-',
+                                    suffix=os.path.splitext(dest)[1],delete=False)
+    tmp.close()
+    placed=False
+    try:
+        shutil.copyfile(f,tmp.name)
+        os.chmod(tmp.name,stat.S_IRUSR|stat.S_IWUSR|stat.S_IRGRP|stat.S_IROTH)
+        with store.db.transaction():
+            store.store_article(article)
+            LOG.debug("Placing %s at %s",f,dest)
+            os.replace(tmp.name,dest)
+            placed=True
+    except BaseException:
+        if os.path.exists(tmp.name):
+            os.remove(tmp.name)
+        # Saving failed after the PDF was put in place
+        if placed and not existed and os.path.exists(dest):
+            os.remove(dest)
+        raise
+    if move_file and os.path.abspath(f)!=dest:
+        LOG.debug("Removing the original %s",f)
+        os.remove(f)
 
 def alias(source,dest):
     store=settings.settings.store
@@ -335,7 +357,8 @@ def remove(filenames):
         if article != None:
             filename=os.path.abspath(os.path.join(settings.settings.doc_dir,article.filename))
             # remove the article from the database
-            settings.settings.store.remove_article(article)
+            with settings.settings.store.db.transaction():
+                settings.settings.store.remove_article(article)
             # remove the article from the filesystem
             os.remove(filename)
         else:

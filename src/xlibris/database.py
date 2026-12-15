@@ -1,17 +1,61 @@
+import contextlib
 import sqlite3
 from . import LOG
+
+
+class _TransactionConnection(object):
+    """
+    The connection of an open transaction.  Each query still commits and
+    closes its connection; here those wait for the transaction to end.
+    """
+    def __init__(self, conn):
+        self._conn = conn
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
 
 class Database(object):
     """Abstract Database object"""
     def __init__(self, db, tables):
         self._db = db
         self._tables = tables
+        self._transaction = None
         self._create_tables()
     
     def _get_db(self):
         """Returns a database connection"""
+        if self._transaction is not None:
+            return self._transaction
         conn = sqlite3.connect(self._db)
         return conn
+
+    @contextlib.contextmanager
+    def transaction(self):
+        """
+        Groups the writes in the block: all of them are saved when it ends,
+        or, if it raises, none.  A transaction inside another is part of it.
+        """
+        if self._transaction is not None:
+            yield
+            return
+        conn = sqlite3.connect(self._db)
+        self._transaction = _TransactionConnection(conn)
+        try:
+            yield
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            self._transaction = None
+            conn.close()
 
     def _get_columns(self, table):
         """Get a list of columns for a given table"""

@@ -201,6 +201,27 @@ def apply(store, settings, article, changed):
     if 'year' in changed:
         set_year(article, changed['year'])
 
+    journal = article.issue.journal
+    with store.db.transaction():
+        _store_changes(store, article, changed, messages)
+    messages.append('Changed %s' % ', '.join(n for n in NAMES if n in changed))
+
+    # Names come from authors, year and the journal's abbreviation
+    if any(f in changed for f in JOURNAL_FIELDS):
+        renamed = [a for i in store.get_issue_from_journal(journal) for a in store.get_article_from_issue(i)]
+    elif any(f in changed for f in FILENAME_FIELDS):
+        renamed = [article]
+    else:
+        renamed = []
+    for a in renamed:
+        message = rename(store, settings, a)
+        if message:
+            messages.append(message)
+    return messages
+
+
+def _store_changes(store, article, changed, messages):
+    """Saves the changes: all of them, or, if any fails, none"""
     old_issue = article.issue
     journal = old_issue.journal
     if any(f in changed for f in JOURNAL_FIELDS):
@@ -219,20 +240,6 @@ def apply(store, settings, article, changed):
     # The old issue may now be empty, and edited people unused
     store.db.del_orphan_issue()
     store.db.del_orphan_author()
-    messages.append('Changed %s' % ', '.join(n for n in NAMES if n in changed))
-
-    # Names come from authors, year and the journal's abbreviation
-    if any(f in changed for f in JOURNAL_FIELDS):
-        renamed = [a for i in store.get_issue_from_journal(journal) for a in store.get_article_from_issue(i)]
-    elif any(f in changed for f in FILENAME_FIELDS):
-        renamed = [article]
-    else:
-        renamed = []
-    for a in renamed:
-        message = rename(store, settings, a)
-        if message:
-            messages.append(message)
-    return messages
 
 
 def set_year(article, year):
