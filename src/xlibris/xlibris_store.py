@@ -28,6 +28,15 @@ Class Diagram : http://yuml.me/edit/173cefd2
 [Journal]issn-[ISSN]
 """
 
+# Article types
+JOURNAL_ARTICLE='journal-article'
+BOOK_CHAPTER='book-chapter'
+BOOK='book'
+
+# Roles a person has in an article
+AUTHOR='author'
+EDITOR='editor'
+
 class ISSNDict(dict):
     def __init__(self, *args, **kw):
         d=dict(*args, **kw)
@@ -77,11 +86,19 @@ class Journal(object):
         return "XLibrisJournal(%s)" % self.title
 
 class Issue(object):
-    def __init__(self,volume,issue,id=None,store=None):
+    """
+    An issue of a journal, or a book.  For a book, title is the book's
+    title and the journal is its series, or the book itself when it is not
+    in one.
+    """
+    def __init__(self,volume,issue,id=None,store=None,title='',publisher='',isbn=''):
         self.id=id
         self._store=store
         self.volume=volume
         self.issue=issue
+        self.title=title
+        self.publisher=publisher
+        self.isbn=isbn
         self._journal=None
         self._articles=None
         self._publications=None
@@ -123,9 +140,10 @@ class Issue(object):
         return "XLibrisIssue(vol %s, issue %s)" % (self.volume, self.issue)
 
 class Article(object):
-    def __init__(self,doi,title,url,filename,first_page,last_page,id=None,store=None):
+    def __init__(self,doi,title,url,filename,first_page,last_page,id=None,store=None,type=JOURNAL_ARTICLE):
         self.id=id
         self._store=store
+        self.type=type
         self.doi=doi
         self.title=title
         self.url=url
@@ -134,6 +152,7 @@ class Article(object):
         self.last_page=last_page
         self._tags=None
         self._authors=None
+        self._editors=None
         self._issue=None
         self._publications=None
 
@@ -173,10 +192,17 @@ class Article(object):
         elif name=='authors':
             if not self._authors:
                 if self._store:
-                    self._authors=self._store.get_author_from_article(self)
+                    self._authors=self._store.get_author_from_article(self,AUTHOR)
                 else:
                     self._authors=[]
             return self._authors
+        elif name=='editors':
+            if not self._editors:
+                if self._store and self.id!=None:
+                    self._editors=self._store.get_author_from_article(self,EDITOR)
+                else:
+                    self._editors=[]
+            return self._editors
         elif name=='tags':
             if not self._tags:
                 self._tags=self._store.get_tag_from_article(self)
@@ -286,22 +312,23 @@ class XLibrisStore(object):
         return self.issue_from_row(self.db.get_issue_from_article(article.id))
     def issue_from_row(self,row):
         if row==None: return None
-        return Issue(row['volume'], row['issue'], id=row['id'], store=self)
+        return Issue(row['volume'], row['issue'], id=row['id'], store=self,
+                     title=row['title'] or '', publisher=row['publisher'] or '', isbn=row['isbn'] or '')
     def store_issue(self,issue):
         # Update the journal
         self.store_journal(issue.journal)
         # Update the issue
         if issue.id == None:
-            LOG.debug('Looking for existing Issue with volume:%s and issue:%s',issue.volume,issue.issue)
-            issue_row=self.db.get_issue_from_journal_by_issue_vol(issue.journal.id,issue.volume,issue.issue)
+            LOG.debug('Looking for existing Issue with volume:%s issue:%s title:%s',issue.volume,issue.issue,issue.title)
+            issue_row=self.db.get_issue_from_journal_by_issue_vol(issue.journal.id,issue.volume,issue.issue,issue.title)
             if issue_row:
                 issue.id=issue_row['id']
                 issue._store=self
                 LOG.debug('Found Issue with id %s'%issue.id)
         if issue.id != None:
-            self.db.update_issue(issue.id,issue.journal.id,issue.volume,issue.issue)
+            self.db.update_issue(issue.id,issue.journal.id,issue.volume,issue.issue,issue.title,issue.publisher,issue.isbn)
         else:
-            issue.id=self.db.add_issue(issue.journal.id,issue.volume,issue.issue)
+            issue.id=self.db.add_issue(issue.journal.id,issue.volume,issue.issue,issue.title,issue.publisher,issue.isbn)
             issue._store=self
         # Update the publications
         if issue._publications:
@@ -394,7 +421,8 @@ class XLibrisStore(object):
         return self.article_from_row(self.db.get_article_by_filename(filename))
     def article_from_row(self,row):
         if row==None: return None
-        return Article( row['doi'], row['title'], row['url'], row['filename'], row['first_page'], row['last_page'], id=row['id'], store=self)
+        return Article( row['doi'], row['title'], row['url'], row['filename'], row['first_page'], row['last_page'], id=row['id'], store=self,
+                        type=row['type'] or JOURNAL_ARTICLE)
     def get_article_from_year(self,year):
         return [self.article_from_row(r) for r in self.db.get_article_from_year(year)]
     def remove_article(self,article):
@@ -419,9 +447,9 @@ class XLibrisStore(object):
                 article.id=article_row['id']
                 article._store=self
         if article.id != None:
-            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page)
+            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type)
         else:
-            article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id)
+            article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id,article.type)
             article._store=self
         # Update the publications
         if article._publications:
@@ -437,11 +465,13 @@ class XLibrisStore(object):
                     pub.id=self.db.add_article_publication(pub.media_type,pub.year,pub.month,pub.day,article.id)
                     pub._store=self
         # Update the authors
-        if article._authors:
+        if article._authors or article._editors:
+            people={AUTHOR:list(article.authors),EDITOR:list(article.editors)}
             self.db.del_author_article_from_article(article.id)
-            for position,author in enumerate(article._authors):
-                self.store_author(author)
-                self.db.add_author_article(article.id,author.id,position)
+            for role,persons in people.items():
+                for position,person in enumerate(persons):
+                    self.store_author(person)
+                    self.db.add_author_article(article.id,person.id,position,role)
         # Update the tags
         if article._tags:
             for tag in article._tags:
@@ -476,8 +506,8 @@ class XLibrisStore(object):
         return set([self.author_from_row(r) for r in self.db.get_all_author()])
     def search_author(self,given_name=None,surname=None):
         return set([self.author_from_row(r) for r in self.db.search_author(given_name,surname)])
-    def get_author_from_article(self,article):
-        return LazyList(self.get_author,[r['id'] for r in self.db.get_author_from_article(article.id)])
+    def get_author_from_article(self,article,role=AUTHOR):
+        return LazyList(self.get_author,[r['id'] for r in self.db.get_author_from_article(article.id,role)])
     def get_author_by_name(self,given_name,surname):
         return self.author_from_row(self.db.get_author_by_name(given_name,surname))
     def alias_author(self,source,dest):

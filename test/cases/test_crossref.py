@@ -56,14 +56,65 @@ ARTICLES = {
 
 
 BOOK_CHAPTER = '10.1016/S0091-679X(08)85016-9'
+BOOK = dict(type='book', volume='', issue='', pages=(None, None))
+CHAPTER = dict(type='book-chapter', volume='', issue='')
 
-# A chapter: the series stands in for the journal, and the record lists no authors
-ARTICLES[BOOK_CHAPTER] = dict(
-    title='Engineering FRET Constructs Using CFP and YFP',
-    authors=[],
-    journal='Methods in Cell Biology',
-    issn={'print': '0091679X'},
-    volume='85', issue='', pages=(381, 393), year='2008')
+# Books and chapters, from the captured XML read independently of xlibris.
+# A book in a series has the series as its journal; otherwise the book is its own.
+ARTICLES.update({
+    # A chapter in a series; the record lists no authors and the book has no DOI
+    BOOK_CHAPTER: dict(CHAPTER,
+        title='Engineering FRET Constructs Using CFP and YFP',
+        authors=[],
+        journal='Methods in Cell Biology', issn={'print': '0091679X'},
+        volume='85', pages=(381, 393), year='2008',
+        book_title='Fluorescent Proteins', publisher='Elsevier', isbn='9780123725585'),
+    # A chapter in an edited book with its own DOI
+    '10.1515/9781501509476-010': dict(CHAPTER,
+        title='6. Water in Nominally Anhydrous Crustal Minerals: Speciation, '
+              'Concentration, and Geologic Significance',
+        authors=[('Elizabeth A.', 'Johnson')],
+        editors=[('Hans', 'Keppler'), ('Joseph R.', 'Smyth')],
+        journal='Water in Nominally Anhydrous Minerals', issn={},
+        pages=(117, 154), year='2006',
+        book_title='Water in Nominally Anhydrous Minerals', publisher='De Gruyter',
+        isbn='9781501509476'),
+    # A chapter of a monograph
+    '10.1007/978-3-031-19502-0_8': dict(CHAPTER,
+        title='Reinforcement Learning',
+        authors=[('Reza', 'Borhani'), ('Soheila', 'Borhani'), ('Aggelos K.', 'Katsaggelos')],
+        journal='Fundamentals of Machine Learning and Deep Learning in Medicine', issn={},
+        pages=(165, 189), year='2022',
+        book_title='Fundamentals of Machine Learning and Deep Learning in Medicine',
+        publisher='Springer International Publishing', isbn='978-3-031-19501-3'),
+    # A chapter of the edited book below
+    '10.7551/mitpress/6703.003.0008': dict(CHAPTER,
+        title='Continental Fault Structure and Rheology from the Frictional-to-Viscous '
+              'Transition Downward',
+        authors=[('Mark R.', 'Handy'), ('Greg', 'Hirth'), ('Roland', 'Bürgmann')],
+        editors=[('Mark R.', 'Handy'), ('Greg', 'Hirth'), ('Niels', 'Hovius')],
+        journal='Tectonic Faults: Agents of Change on a Dynamic Earth', issn={},
+        pages=(139, 182), year='2007',
+        book_title='Tectonic Faults: Agents of Change on a Dynamic Earth',
+        publisher='The MIT Press', isbn='9780262274845'),
+    # A whole edited book, with a subtitle.  CrossRef lists one author besides the editors.
+    '10.7551/mitpress/6703.001.0001': dict(BOOK,
+        title='Tectonic Faults: Agents of Change on a Dynamic Earth',
+        authors=[('Gloria', 'Custance')],
+        editors=[('Mark R.', 'Handy'), ('Greg', 'Hirth'), ('Niels', 'Hovius')],
+        journal='Tectonic Faults: Agents of Change on a Dynamic Earth', issn={},
+        year='2007',
+        book_title='Tectonic Faults: Agents of Change on a Dynamic Earth',
+        publisher='The MIT Press', isbn='9780262274845'),
+    # A whole monograph, with print and electronic ISBNs
+    '10.1007/978-94-017-3427-1': dict(BOOK,
+        title='The Philosophy of Quantum Mechanics',
+        authors=[('D. I.', 'Blokhintsev')],
+        journal='The Philosophy of Quantum Mechanics', issn={},
+        year='1968',
+        book_title='The Philosophy of Quantum Mechanics',
+        publisher='Springer Netherlands', isbn='978-90-481-8335-7'),
+})
 
 
 def parse(text):
@@ -77,15 +128,24 @@ def without(text, start, end):
     return text[:i] + text[text.index(end, i) + len(end):]
 
 
+def names(persons):
+    return [(p.given_name, p.surname) for p in persons]
+
+
 class ParseTests(unittest.TestCase):
     def assertArticle(self, doi, expected, article=None):
         a = article or fixtures.parse_fixture(doi)
         self.assertEqual(a.doi, doi)
+        self.assertEqual(a.type, expected.get('type', 'journal-article'))
         self.assertEqual(a.title, expected['title'])
-        self.assertEqual([(au.given_name, au.surname) for au in a.authors], expected['authors'])
+        self.assertEqual(names(a.authors), expected['authors'])
+        self.assertEqual(names(a.editors), expected.get('editors', []))
         self.assertEqual(a.issue.journal.title, expected['journal'])
         self.assertEqual(dict(a.issue.journal.issn), expected['issn'])
         self.assertEqual((a.issue.volume, a.issue.issue), (expected['volume'], expected['issue']))
+        self.assertEqual((a.issue.title, a.issue.publisher, a.issue.isbn),
+                         (expected.get('book_title', ''), expected.get('publisher', ''),
+                          expected.get('isbn', '')))
         self.assertEqual((a.first_page, a.last_page), expected['pages'])
         self.assertEqual(a.get_publication_year(), expected['year'])
         self.assertTrue(a.url.startswith('http'))
@@ -111,8 +171,8 @@ class ParseTests(unittest.TestCase):
         expected = dict(ARTICLES[doi], volume='', issue='')
         self.assertArticle(doi, expected, parse(text))
 
-    def test_whole_book_is_not_an_article(self):
-        text = without(fixtures.read_fixture(BOOK_CHAPTER), '<content_item', '</content_item>')
+    def test_whole_journal_is_not_an_article(self):
+        text = without(fixtures.read_fixture('10.1038/nature09828'), '<journal_article', '</journal_article>')
         self.assertIsNone(parse(text))
 
     def test_unsupported_record_type(self):

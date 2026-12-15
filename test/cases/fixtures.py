@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import tempfile
+import urllib.parse
 from unittest import mock
 
 TEST_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,13 +29,13 @@ UNIXREF_DIR = os.path.join(TEST_DIR, 'fixtures', 'unixref')
 
 
 def fixture_path(doi):
-    """Captured XML files are named after the DOI with '/' replaced by '_'."""
-    return os.path.join(UNIXREF_DIR, doi.replace('/', '_') + '.xml')
+    """Captured XML files are named after the DOI, percent-encoded ('/' is %2F)."""
+    return os.path.join(UNIXREF_DIR, urllib.parse.quote(doi, safe='()') + '.xml')
 
 
 def captured_dois():
-    """The DOIs that have captured XML.  A DOI prefix never contains '_'."""
-    return sorted(f[:-len('.xml')].replace('_', '/', 1)
+    """The DOIs that have captured XML."""
+    return sorted(urllib.parse.unquote(f[:-len('.xml')])
                   for f in os.listdir(UNIXREF_DIR) if f.endswith('.xml'))
 
 
@@ -44,11 +45,13 @@ def read_fixture(doi):
 
 
 def captured_unixref(doi):
-    """Stands in for crossref.fetch_unixref.  Never touches the network."""
-    path = fixture_path(doi)
-    if not os.path.exists(path):
-        raise AssertionError('No captured CrossRef XML for %s; capture it with '
-                             'test/update_fixtures.py %s' % (doi, doi))
+    """
+    Stands in for crossref.fetch_unixref.  Never touches the network: a DOI
+    without captured XML is unknown, as CrossRef answers for a DOI it does
+    not have.  To capture one: test/update_fixtures.py DOI
+    """
+    if not os.path.exists(fixture_path(doi)):
+        return None
     return read_fixture(doi)
 
 
@@ -63,15 +66,21 @@ def parse_fixture(doi):
 
 class QuietInteraction(interaction.TerminalInteraction):
     """
-    Answers every prompt without asking: DOI prompts are skipped and journal
+    Answers every prompt without asking.  By default DOI prompts are
+    skipped, a missing PDF is replaced by a proxy PDF and journal
     abbreviations are 'J'.  Output is collected rather than printed.
     """
-    def __init__(self):
+    def __init__(self, doi='', missing_pdf='', abbreviation='J'):
         self.out = io.StringIO()
+        self.answers = {'DOI': doi, "'s' to skip": missing_pdf}
+        self.abbreviation = abbreviation
         interaction.TerminalInteraction.__init__(self, out=self.out, err=self.out)
 
     def read(self, s=''):
-        return '' if s.startswith('DOI') else 'J'
+        for prompt, answer in self.answers.items():
+            if s.startswith(prompt):
+                return answer
+        return self.abbreviation
 
     def event(self, event):
         self.out.write('%s\n' % event)
@@ -106,3 +115,42 @@ def temporary_library():
     finally:
         xlsettings.settings, cmd._interaction = saved
         shutil.rmtree(root)
+
+
+class FakeWeb(object):
+    """
+    Stands in for www.get_response.  Pages are registered by URL; any other
+    URL is blocked with the kind of 403 challenge many publishers send.
+    """
+    CHALLENGE = b'<html><title>Just a moment...</title>Verify you are human</html>'
+
+    def __init__(self):
+        self.pages = {}
+        self.requested = []
+
+    def add(self, url, body, content_type='text/html; charset=utf-8', status=200):
+        self.pages[url] = (status, content_type, body)
+
+    def add_pdf(self, url, pdf_file):
+        with open(pdf_file, 'rb') as f:
+            self.add(url, f.read(), 'application/pdf')
+
+    def __call__(self, url):
+        import email.message
+        import urllib.error
+        self.requested.append(url)
+        status, content_type, body = self.pages.get(url, (403, 'text/html', self.CHALLENGE))
+        headers = email.message.Message()
+        headers['Content-Type'] = content_type
+        if status >= 400:
+            raise urllib.error.HTTPError(url, status, 'Forbidden', headers, io.BytesIO(body))
+        response = io.BytesIO(body)
+        response.status, response.url, response.headers = status, url, headers
+        return response
+
+
+def fake_web():
+    """Patches the network with a FakeWeb, which it yields"""
+    import xlibris.www as www
+    web = FakeWeb()
+    return mock.patch.object(www, 'get_response', web), web

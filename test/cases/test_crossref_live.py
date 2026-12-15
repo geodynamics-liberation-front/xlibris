@@ -36,6 +36,10 @@ def fields(text):
         'volume': lambda: a.issue.volume,
         'issue': lambda: a.issue.issue,
         'issue_dates': lambda: a.issue.publications,
+        'editors': lambda: a.editors,
+        'book_title': lambda: a.issue.title,
+        'publisher': lambda: a.issue.publisher,
+        'isbn': lambda: a.issue.isbn,
     }
     found = {'parses': True}
     for name, get in checks.items():

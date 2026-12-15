@@ -3,6 +3,7 @@ Importing PDFs into a library, with CrossRef answered from captured XML.
 Checks that authors, issues and journals shared between articles are stored once.
 """
 import os
+import shutil
 import sqlite3
 import unittest
 
@@ -46,7 +47,8 @@ ISSUES = {('Annual Review of Earth and Planetary Sciences', '36', '1'),
           ('Methods in Cell Biology', '85', '')}
 
 
-class ImportTests(unittest.TestCase):
+class LibraryTest(unittest.TestCase):
+    """A fresh library, with CrossRef answered from the captured XML"""
     def setUp(self):
         crossref = fixtures.offline_crossref()
         crossref.start()
@@ -66,6 +68,15 @@ class ImportTests(unittest.TestCase):
     def count(self, table):
         return self.query('SELECT COUNT(*) FROM %s' % table)[0][0]
 
+    def store(self, doi, journal, volume, issue):
+        article = xlstore.Article(doi, 'Title of ' + doi, 'http://example.org', doi + '.pdf', 1, 2)
+        article.issue = xlstore.Issue(volume, issue)
+        article.issue.journal = journal
+        article.add_publication(xlstore.Publication('print', '2000', '1', '1'))
+        self.settings.store.store_article(article)
+
+
+class ImportTests(LibraryTest):
     def test_shared_records_are_stored_once(self):
         self.import_pdfs(ARTICLE_PDFS)
         self.assertEqual(self.count('article'), len(ARTICLE_PDFS))
@@ -109,17 +120,19 @@ class ImportTests(unittest.TestCase):
         (filename,) = self.query('SELECT filename FROM article')[0]
         self.assertEqual(filename, 'Anonymous-J-2008-10.1016\\S0091-679X(08)85016-9.pdf')
         self.assertTrue(os.path.exists(os.path.join(self.settings.doc_dir, filename)))
-        bibtex = cmd.bibtex([filename], tex.BIBTEX_KEY)
-        self.assertTrue(bibtex.startswith('@article{engineering2008,'), bibtex)
-        self.assertIn('journal={Methods in Cell Biology}', bibtex)
-        self.assertNotIn('author=', bibtex)
-
-    def store(self, doi, journal, volume, issue):
-        article = xlstore.Article(doi, 'Title of ' + doi, 'http://example.org', doi + '.pdf', 1, 2)
-        article.issue = xlstore.Issue(volume, issue)
-        article.issue.journal = journal
-        article.add_publication(xlstore.Publication('print', '2000', '1', '1'))
-        self.settings.store.store_article(article)
+        self.assertEqual(cmd.bibtex([filename], tex.BIBTEX_KEY),
+                         '@incollection{engineering2008,\n'
+                         '  title={{Engineering FRET Constructs Using CFP and YFP}},\n'
+                         '  booktitle={Fluorescent Proteins},\n'
+                         '  series={Methods in Cell Biology},\n'
+                         '  volume={85},\n'
+                         '  pages={381--393},\n'
+                         '  publisher={Elsevier},\n'
+                         '  year={2008},\n'
+                         '  isbn={9780123725585},\n'
+                         '  url={https://linkinghub.elsevier.com/retrieve/pii/S0091679X08850169},\n'
+                         '  doi={10.1016/S0091-679X(08)85016-9}\n'
+                         '}\n')
 
     def test_journals_may_share_volume_and_issue_numbers(self):
         first = xlstore.Journal('First Journal', 'FJ')
@@ -136,3 +149,114 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(self.count('journal'), 1)
         self.assertEqual(self.count('issue'), 1)
         self.assertEqual(self.count('article'), 2)
+
+
+class BookImportTests(LibraryTest):
+    """Whole books and chapters, which have no test PDFs: any PDF stands in"""
+    def import_dois(self, dois):
+        filenames = {}
+        for doi in dois:
+            pdf = os.path.join(self.settings.download_dir, 'download.pdf')
+            shutil.copy(os.path.join(fixtures.PDF_DIR, 'book.pdf'), pdf)
+            article = fixtures.parse_fixture(doi)
+            cmd.import_article(article, pdf)
+            filenames[doi] = article.filename
+        return filenames
+
+    def test_book_and_its_chapter_share_the_book(self):
+        self.import_dois(['10.7551/mitpress/6703.001.0001', '10.7551/mitpress/6703.003.0008'])
+        self.assertEqual(self.count('journal'), 1)
+        self.assertEqual(self.query('SELECT title, publisher, isbn FROM issue'),
+                         [('Tectonic Faults: Agents of Change on a Dynamic Earth', 'The MIT Press',
+                           '9780262274845')])
+        self.assertEqual(sorted(self.query('SELECT doi, type FROM article')),
+                         [('10.7551/mitpress/6703.001.0001', 'book'),
+                          ('10.7551/mitpress/6703.003.0008', 'book-chapter')])
+
+    def test_authors_and_editors_are_kept_apart(self):
+        filenames = self.import_dois(['10.7551/mitpress/6703.003.0008'])
+        chapter = self.settings.store.get_article_by_filename(filenames['10.7551/mitpress/6703.003.0008'])
+        self.assertEqual([a.surname for a in chapter.authors], ['Handy', 'Hirth', 'Bürgmann'])
+        self.assertEqual([e.surname for e in chapter.editors], ['Handy', 'Hirth', 'Hovius'])
+        # Handy and Hirth are both, and are stored once
+        self.assertEqual(self.count('author'), 4)
+
+    def test_reimporting_a_chapter_keeps_its_editors(self):
+        self.import_dois(['10.1515/9781501509476-010'] * 2)
+        self.assertEqual(sorted(self.query('SELECT role, COUNT(*) FROM author_article GROUP BY role')),
+                         [('author', 1), ('editor', 2)])
+
+    def test_filenames(self):
+        filenames = self.import_dois(['10.1007/978-94-017-3427-1', '10.1515/9781501509476-010'])
+        self.assertEqual(filenames, {
+            '10.1007/978-94-017-3427-1': 'Blokhintsev-J-1968-10.1007\\978-94-017-3427-1.pdf',
+            '10.1515/9781501509476-010': 'Johnson-J-2006-10.1515\\9781501509476-010.pdf'})
+
+    def test_edited_book_is_named_after_its_editors(self):
+        article = fixtures.parse_fixture('10.7551/mitpress/6703.001.0001')
+        del article.authors[:]
+        article.issue.journal.abbreviation = 'TF'
+        self.assertEqual(self.settings.format_filename(article),
+                         'Handy,etal-TF-2007-10.7551\\mitpress\\6703.001.0001')
+        self.assertEqual(tex.bibkey(article), 'handy2007')
+
+    def test_bibtex_for_a_book(self):
+        filenames = self.import_dois(['10.1007/978-94-017-3427-1'])
+        self.assertEqual(cmd.bibtex(list(filenames.values()), tex.BIBTEX_KEY),
+                         '@book{blokhintsev1968,\n'
+                         '  title={{The Philosophy of Quantum Mechanics}},\n'
+                         '  author={Blokhintsev, D. I.},\n'
+                         '  publisher={Springer Netherlands},\n'
+                         '  year={1968},\n'
+                         '  isbn={978-90-481-8335-7},\n'
+                         '  url={http://link.springer.com/10.1007/978-94-017-3427-1},\n'
+                         '  doi={10.1007/978-94-017-3427-1}\n'
+                         '}\n')
+
+    def test_bibtex_for_a_chapter_of_an_edited_book(self):
+        filenames = self.import_dois(['10.1515/9781501509476-010'])
+        self.assertEqual(cmd.bibtex(list(filenames.values()), tex.BIBTEX_KEY),
+                         '@incollection{johnson2006,\n'
+                         '  title={{6. Water in Nominally Anhydrous Crustal Minerals: Speciation, '
+                         'Concentration, and Geologic Significance}},\n'
+                         '  author={Johnson, Elizabeth A.},\n'
+                         '  editor={Keppler, Hans and Smyth, Joseph R.},\n'
+                         '  booktitle={Water in Nominally Anhydrous Minerals},\n'
+                         '  pages={117--154},\n'
+                         '  publisher={De Gruyter},\n'
+                         '  month={dec},\n'
+                         '  year={2006},\n'
+                         '  isbn={9781501509476},\n'
+                         '  url={https://www.degruyterbrill.com/document/doi/10.1515/9781501509476-010/html},\n'
+                         '  doi={10.1515/9781501509476-010}\n'
+                         '}\n')
+
+    def test_books_of_a_series_without_volumes_are_kept_apart(self):
+        series = xlstore.Journal('A Series', 'AS')
+        series.issn['print'] = '33333333'
+        for n, title in enumerate(['First Book', 'Second Book']):
+            article = xlstore.Article('10.1/book-%d' % n, title, 'http://example.org', 'b%d.pdf' % n, None, None,
+                                      type=xlstore.BOOK)
+            article.issue = xlstore.Issue('', '', title=title)
+            article.issue.journal = series
+            article.add_publication(xlstore.Publication('print', '2000', '1', '1'))
+            self.settings.store.store_article(article)
+        self.assertEqual(sorted(t for (t,) in self.query('SELECT title FROM issue')),
+                         ['First Book', 'Second Book'])
+
+    def test_journal_bibtex_is_unchanged(self):
+        filenames = self.import_dois(['10.1038/nature09828'])
+        self.assertEqual(cmd.bibtex(list(filenames.values()), tex.BIBTEX_KEY),
+                         '@article{jellinek2011,\n'
+                         '  title={{Seismic tremors and magma wagging during explosive volcanism}},\n'
+                         '  author={Jellinek, A. Mark and Bercovici, David},\n'
+                         '  journal={Nature},\n'
+                         '  volume={470},\n'
+                         '  number={7335},\n'
+                         '  pages={522--525},\n'
+                         '  month={feb},\n'
+                         '  year={2011},\n'
+                         '  url={https://www.nature.com/articles/nature09828},\n'
+                         '  doi={10.1038/nature09828}\n'
+                         '}\n')
+

@@ -50,16 +50,17 @@ def format_filename(article):
     doi=article.doi.replace("/","\\")
     abbrev=article.issue.journal.abbreviation
     year=article.get_publication_year()
-    if len(article.authors)==0:
+    # Edited books are named after their editors
+    people=article.authors or article.editors
+    if len(people)==0:
         # Some records, often book chapters, list no authors
         return "Anonymous-%s-%s-%s"%(abbrev,year,doi)
-    author=article.authors[0]
-    sn=author.surname.replace(' ','_')
+    sn=people[0].surname.replace(' ','_')
 
-    if len(article.authors)==1:
+    if len(people)==1:
         filename="%s-%s-%s-%s"%(sn,abbrev,year,doi)
-    elif len(article.authors)==2:
-        author2=article.authors[1]
+    elif len(people)==2:
+        author2=people[1]
         sn2=author2.surname.replace(' ','_')
         filename="%s,%s-%s-%s-%s"%(sn,sn2,abbrev,year,doi)
     else:

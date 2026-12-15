@@ -3,6 +3,7 @@ from importlib import resources
 import pickle as pickle
 from unidecode import unidecode
 from . import LOG
+from . import xlibris_store as xlstore
 
 U_T_L=pickle.loads(resources.files(__package__).joinpath("utl.p").read_bytes())
 MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
@@ -12,9 +13,12 @@ def bibkey(article,bibtex_key=BIBTEX_KEY,iter=''):
     try:
         key=bibtex_key.format(article=article,iter=iter)
     except IndexError:
-        # No authors: use the first word of the title and the year
-        words=re.findall(r'\w+',unidecode(article.title)) or ['anonymous']
-        key='%s%s%s'%(words[0],article.get_earliest_publication().year,iter)
+        # No authors: use the first editor, or the first word of the title
+        if article.editors:
+            name=article.editors[0].surname
+        else:
+            name=(re.findall(r'\w+',unidecode(article.title)) or ['anonymous'])[0]
+        key='%s%s%s'%(name,article.get_earliest_publication().year,iter)
     return unidecode(key).lower().replace(' ','')
 
 """
@@ -30,6 +34,58 @@ def bibkey(article,bibtex_key=BIBTEX_KEY,iter=''):
   doi={10.1016/0012-821X(95)00116-T}
 }
 """
+def people(persons):
+    return " and ".join("{p.surname}, {p.given_name}".format(p=p) for p in persons)
+
+def bibtex_fields(article):
+    """(field, value) pairs for an article's BibTeX entry, in order"""
+    issue=article.issue
+    journal=issue.journal
+    pub=article.get_earliest_publication()
+    # A book outside a series stands as its own journal
+    series=journal.title if journal.title!=(issue.title or '') else ''
+    pages=''
+    if article.first_page not in (None,''):
+        pages=str(article.first_page)
+        if article.last_page not in (None,''):
+            pages='%s--%s'%(article.first_page,article.last_page)
+    month=''
+    if pub.month not in (None,''):
+        month=pub.month
+        try:
+            month=MONTHS[int(month)-1]
+        except (ValueError,IndexError):
+            LOG.warning("Couldn't turn month '%s' into an int",pub.month)
+    fields=[('title','{%s}'%article.title),
+            ('author',people(article.authors)),
+            ('editor',people(article.editors))]
+    if article.type==xlstore.BOOK_CHAPTER:
+        fields+=[('booktitle',issue.title or journal.title),
+                 ('series',series),
+                 ('volume',issue.volume),
+                 ('pages',pages),
+                 ('publisher',issue.publisher)]
+    elif article.type==xlstore.BOOK:
+        fields+=[('series',series),
+                 ('volume',issue.volume),
+                 ('publisher',issue.publisher)]
+    else:
+        fields+=[('journal',journal.title),
+                 ('volume',issue.volume),
+                 ('number',issue.issue),
+                 ('pages',pages)]
+    fields+=[('month',month),
+             ('year',pub.year)]
+    if article.type in (xlstore.BOOK,xlstore.BOOK_CHAPTER):
+        fields.append(('isbn',issue.isbn))
+    fields+=[('url',article.url),
+             ('doi',article.doi)]
+    # Journal entries always carry journal and doi, as they did before
+    keep=('journal','doi')
+    return [(k,v) for k,v in fields if k in keep or v not in (None,'')]
+
+ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection'}
+
 def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
     try:
         iterator = iter(articles)
@@ -38,54 +94,12 @@ def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
     references={}
     for article in iterator:
         LOG.debug('Adding entry for article %s',article.title)
-        pub=article.get_earliest_publication()
         bibtexKey=bibkey(article,bibtex_key)
         i=ord('a')-1    
         while bibtexKey in references:
             i+=1
             bibtexKey=bibkey(article,bibtex_key,chr(i))
-        ref_items=[]
-        ref_items.append("  title={{%s}}" % article.title)
-
-        authors=" and ".join(
-            ["{author.surname}, {author.given_name}".format(author=a) 
-             for a in article.authors] )
-        if authors:
-            ref_items.append("  author={%s}" % authors)
-        ref_items.append("  journal={%s}" % article.issue.journal.title)
-
-        volume = article.issue.volume
-        if volume != None and volume != '':
-            ref_items.append("  volume={%s}" % volume)
-
-        number = article.issue.issue
-        if number != None and number != '':
-            ref_items.append("  number={%s}" % number)
-
-        first_page=article.first_page
-        last_page=article.last_page
-        if first_page != None and first_page != '':
-            if last_page != None and last_page !='':
-                ref_items.append("  pages={%s--%s}" % (first_page,last_page))
-            else:
-                ref_items.append("  pages={%s}" % first_page)
-
-        if pub.month != None and pub.month != '':
-            month=pub.month
-            try:
-               month=MONTHS[int(month)-1]
-            except:
-               LOG.warning("Couldn't turn month '%s' into an int",pub.month)
-            ref_items.append("  month={%s}" % month)
-        if pub.year != None and pub.year != '':
-            ref_items.append("  year={%s}" % pub.year)
-
-        if article.url != None and article.url != '':
-            ref_items.append("  url={%s}" % article.url)
-
-        ref_items.append("  doi={%s}" % article.doi)
-
-        reference="@article{%s,\n%s\n}"%(bibtexKey,",\n".join(ref_items))
-
+        ref_items=["  %s={%s}"%(k,v) for k,v in bibtex_fields(article)]
+        reference="@%s{%s,\n%s\n}"%(ENTRY_TYPES.get(article.type,'article'),bibtexKey,",\n".join(ref_items))
         references[bibtexKey] = reference.translate(U_T_L)
-    return references                   
+    return references

@@ -4,6 +4,7 @@ import urllib.parse
 import urllib.request
 from . import LOG
 from bs4 import BeautifulSoup
+from . import xlibris_store as xlstore
 from .xlibris_store import Journal,Issue,Article,Author,Publication
 
 
@@ -56,28 +57,27 @@ def get_doi_xml(doi_number):
 
 def parse_doi_xml(doi_xml):
     """
-    Builds an Article from a <doi_records> element.  Journal articles and
-    book chapters are supported; for a chapter the book series, or the book
-    when it is not part of a series, stands in for the journal.  Returns
-    None for other kinds of record.
+    Builds an Article from a <doi_records> element.  Journal articles, book
+    chapters and whole books are supported.  For books the series, or the
+    book when it is not part of a series, stands in for the journal, and the
+    book itself is the issue.  Returns None for other kinds of record.
     """
     record_xml=doi_xml.doi_record.crossref
     journal_xml=record_xml.find('journal',recursive=False)
     book_xml=record_xml.find('book',recursive=False)
     if journal_xml!=None:
-        issue=parse_journal_issue(journal_xml)
         document_xml=journal_xml.find('journal_article',recursive=False)
-    elif book_xml!=None:
-        issue=parse_book_issue(book_xml)
-        document_xml=book_xml.find('content_item',recursive=False)
-    else:
-        LOG.debug('Unsupported CrossRef record: %s',[t.name for t in record_xml.find_all(recursive=False)])
-        return None
-    if document_xml==None:
-        # e.g. the DOI of a whole book or journal rather than of one item in it
-        LOG.debug('CrossRef record has no article or chapter')
-        return None
-    return parse_document(document_xml,issue)
+        if document_xml==None:
+            # The DOI of a whole journal or issue rather than of an article
+            LOG.debug('CrossRef journal record has no article')
+            return None
+        article=parse_document(document_xml,parse_journal_issue(journal_xml))
+        article.type=xlstore.JOURNAL_ARTICLE
+        return article
+    if book_xml!=None:
+        return parse_book(book_xml)
+    LOG.debug('Unsupported CrossRef record: %s',[t.name for t in record_xml.find_all(recursive=False)])
+    return None
 
 def parse_journal_issue(journal_xml):
     #   <journal_metadata language="en">
@@ -108,34 +108,58 @@ def parse_journal_issue(journal_xml):
         add_publications(issue,issue_xml)
     return issue
 
-def parse_book_issue(book_xml):
+def parse_book(book_xml):
+    """
+    A chapter when the record has a <content_item>, otherwise the whole book.
+    """
     #   <book_series_metadata>              (or book_metadata, book_set_metadata)
     #       <series_metadata>
     #           <titles><title>Methods in Cell Biology</title></titles>
     #           <issn media_type="print">0091679X</issn>
     #       </series_metadata>
+    #       <contributors>...editors, or the authors of a monograph...</contributors>
     #       <titles><title>Fluorescent Proteins</title></titles>
     #       <volume>85</volume>
     #       <publication_date media_type="print"><year>2008</year></publication_date>
+    #       <isbn media_type="print">9780123725585</isbn>
+    #       <publisher><publisher_name>Elsevier</publisher_name></publisher>
+    #       <doi_data>...the book's own DOI, when it has one...</doi_data>
     #   </book_series_metadata>
+    #   <content_item component_type="chapter">...as a journal_article...</content_item>
+    metadata_xml=book_xml.find(['book_series_metadata','book_metadata','book_set_metadata'],recursive=False)
+    if metadata_xml==None:
+        LOG.debug('CrossRef book record has no book metadata')
+        return None
     journal=Journal('','')
     issue=Issue('','')
     issue.journal=journal
-    metadata_xml=book_xml.find(['book_series_metadata','book_metadata','book_set_metadata'],recursive=False)
-    if metadata_xml==None:
-        return issue
-    series_xml=metadata_xml.find('series_metadata',recursive=False)
+    issue.title=title_of(metadata_xml)
+    series_xml=metadata_xml.find(['series_metadata','set_metadata'],recursive=False)
     if series_xml!=None:
         journal.title=title_of(series_xml)
         add_issns(journal,series_xml)
     else:
-        journal.title=title_of(metadata_xml)
+        journal.title=issue.title
     issue.volume=tostr(metadata_xml.find('volume',recursive=False))
+    issue.publisher=tostr(metadata_xml.find('publisher_name'))
+    isbns={i.attrs.get('media_type',''):tostr(i) for i in metadata_xml.find_all('isbn',recursive=False)}
+    issue.isbn=isbns.get('print') or next(iter(isbns.values()),'')
     add_publications(issue,metadata_xml)
-    return issue
+    book_editors=contributors_of(metadata_xml)[1]
+
+    chapter_xml=book_xml.find('content_item',recursive=False)
+    if chapter_xml==None:
+        article=parse_document(metadata_xml,issue)
+        article.type=xlstore.BOOK
+        return article
+    article=parse_document(chapter_xml,issue)
+    article.type=xlstore.BOOK_CHAPTER
+    # A chapter's editors are the book's
+    article.editors.extend(book_editors)
+    return article
 
 def parse_document(document_xml,issue):
-    """The journal_article or content_item: title, pages, dates and authors"""
+    """The journal_article, content_item or book: title, pages, dates and people"""
     #   <titles><title>Development of microscopic systems ...</title></titles>
     #   <contributors>
     #       <person_name contributor_role="author" sequence="first">
@@ -163,17 +187,34 @@ def parse_document(document_xml,issue):
     article=Article(doi_number,title_of(document_xml),url,'',first_page,last_page)
     article.issue=issue
     add_publications(article,document_xml)
-    contributors_xml=document_xml.find('contributors',recursive=False)
-    if contributors_xml!=None:
-        for author_xml in contributors_xml.find_all('person_name'):
-            article.authors.append(Author(tostr(author_xml.given_name),tostr(author_xml.surname)))
+    authors,editors=contributors_of(document_xml)
+    article.authors.extend(authors)
+    article.editors.extend(editors)
     return article
 
+def contributors_of(xml):
+    """(authors, editors) named in the <contributors> child of xml"""
+    authors=[]
+    editors=[]
+    contributors_xml=xml.find('contributors',recursive=False)
+    if contributors_xml!=None:
+        for person_xml in contributors_xml.find_all('person_name'):
+            person=Author(tostr(person_xml.given_name),tostr(person_xml.surname))
+            role=person_xml.attrs.get('contributor_role','author')
+            if role=='author':
+                authors.append(person)
+            elif role=='editor':
+                editors.append(person)
+    return authors,editors
+
 def title_of(xml):
+    """The title of xml, with its subtitle when it has one"""
     titles_xml=xml.find('titles',recursive=False)
     if titles_xml==None:
         return ''
-    return tostr(titles_xml.find('title'))
+    title=tostr(titles_xml.find('title'))
+    subtitle=tostr(titles_xml.find('subtitle'))
+    return '%s: %s'%(title,subtitle) if subtitle else title
 
 def add_issns(journal,xml):
     for issn in xml.find_all('issn',recursive=False):

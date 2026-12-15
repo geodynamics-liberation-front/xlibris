@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.7551" timestamp="2024-01-30 23:37:17">
+    <crossref>
+      <book book_type="edited_book">
+        <book_metadata language="en">
+          <contributors>
+            <person_name sequence="first" contributor_role="editor">
+              <given_name>Mark R.</given_name>
+              <surname>Handy</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="editor">
+              <given_name>Greg</given_name>
+              <surname>Hirth</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="editor">
+              <given_name>Niels</given_name>
+              <surname>Hovius</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Gloria</given_name>
+              <surname>Custance</surname>
+            </person_name>
+          </contributors>
+          <titles>
+            <title>Tectonic Faults</title>
+            <subtitle>Agents of Change on a Dynamic Earth</subtitle>
+          </titles>
+          <abstract>
+            <p>Scientists examine tectonic faulting on all scales—from seismic fault slip to the formation of mountain ranges—and discuss its connection to a wide range of global phenomena, including long-term climate change and evolution.</p>
+            <p>Tectonic faults are sites of localized motion, both at the Earth's surface and within its dynamic interior. Faulting is directly linked to a wide range of global phenomena, including long-term climate change and the evolution of hominids, the opening and closure of oceans, and the rise and fall of mountain ranges. In Tectonic Faults, scientists from a variety of disciplines explore the connections between faulting and the processes of the Earth's atmosphere, surface, and interior. They consider faults and faulting from many different vantage points—including those of surface analysts, geochemists, material scientists, and physicists—and in all scales, from seismic fault slip to moving tectonic plates. They address basic issues, including the imaging of faults from Earth's surface to the base of the lithosphere and deeper, the structure and rheology of fault rocks, and the role of fluids and melt on the physical properties of deforming rock. They suggest strategies for understanding the interaction of faulting with topography and climate, predicting fault behavior, and interpreting the impacts on the rock record and the human environment. Using an Earth Systems approach, Tectonic Faults provides a new understanding of feedback between faulting and Earth's atmospheric, surface, and interior processes, and recommends new approaches for advancing knowledge of tectonic faults as an integral part of our dynamic planet.</p>
+          </abstract>
+          <publication_date media_type="print">
+            <month>05</month>
+            <day>11</day>
+            <year>2007</year>
+          </publication_date>
+          <isbn media_type="electronic">9780262274845</isbn>
+          <publisher>
+            <publisher_name>The MIT Press</publisher_name>
+          </publisher>
+          <doi_data>
+            <doi>10.7551/mitpress/6703.001.0001</doi>
+            <resource>https://direct.mit.edu/books/book/2559/Tectonic-FaultsAgents-of-Change-on-a-Dynamic-Earth</resource>
+          </doi_data>
+        </book_metadata>
+      </book>
+    </crossref>
+  </doi_record>
+</doi_records>

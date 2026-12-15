@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1515" timestamp="2026-04-03 19:51:16">
+    <crossref>
+      <book book_type="edited_book">
+        <book_metadata>
+          <contributors>
+            <person_name sequence="first" contributor_role="editor">
+              <given_name>Hans</given_name>
+              <surname>Keppler</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="editor">
+              <given_name>Joseph R.</given_name>
+              <surname>Smyth</surname>
+            </person_name>
+          </contributors>
+          <titles>
+            <title>Water in Nominally Anhydrous Minerals</title>
+          </titles>
+          <publication_date media_type="print">
+            <month>12</month>
+            <day>31</day>
+            <year>2006</year>
+          </publication_date>
+          <publication_date media_type="online">
+            <month>11</month>
+            <day>06</day>
+            <year>2018</year>
+          </publication_date>
+          <isbn media_type="electronic">9781501509476</isbn>
+          <publisher>
+            <publisher_name>De Gruyter</publisher_name>
+          </publisher>
+          <publisher_item>
+            <identifier id_type="doi">10.1515/9781501509476</identifier>
+          </publisher_item>
+          <doi_data>
+            <doi>10.1515/9781501509476</doi>
+            <resource>https://www.degruyterbrill.com/document/doi/10.1515/9781501509476/html</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>https://www.degruyter.com/document/doi/10.1515/9781501509476/pdf</resource>
+              </item>
+            </collection>
+            <collection property="text-mining">
+              <item>
+                <resource mime_type="text/html">https://www.degruyter.com/view/title/537195</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </book_metadata>
+        <content_item component_type="chapter">
+          <contributors>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>Elizabeth A.</given_name>
+              <surname>Johnson</surname>
+            </person_name>
+          </contributors>
+          <titles>
+            <title>6. Water in Nominally Anhydrous Crustal Minerals: Speciation, Concentration, and Geologic Significance</title>
+          </titles>
+          <publication_date>
+            <month>12</month>
+            <day>31</day>
+            <year>2006</year>
+          </publication_date>
+          <pages>
+            <first_page>117</first_page>
+            <last_page>154</last_page>
+          </pages>
+          <publisher_item>
+            <identifier id_type="doi">10.1515/9781501509476-010</identifier>
+          </publisher_item>
+          <doi_data>
+            <doi>10.1515/9781501509476-010</doi>
+            <resource>https://www.degruyterbrill.com/document/doi/10.1515/9781501509476-010/html</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>https://www.degruyterbrill.com/document/doi/10.1515/9781501509476-010/pdf</resource>
+              </item>
+            </collection>
+            <collection property="text-mining">
+              <item>
+                <resource mime_type="text/html">http://www.degruyter.com/view/books/9781501509476/9781501509476-010/9781501509476-010.xml</resource>
+              </item>
+              <item>
+                <resource mime_type="application/xml">https://www.degruyterbrill.com/document/doi/10.1515/9781501509476-010/xml</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </content_item>
+      </book>
+    </crossref>
+  </doi_record>
+</doi_records>

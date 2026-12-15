@@ -44,7 +44,10 @@ class XLibrisDB(Database):
                           ('journal_id','INTEGER'),
                           ('volume','TEXT'),
                           ('issue','TEXT'),
-                          ('UNIQUE','(journal_id,volume,issue)')],
+                          ('title',"TEXT NOT NULL DEFAULT ''"),
+                          ('publisher','TEXT'),
+                          ('isbn','TEXT'),
+                          ('UNIQUE','(journal_id,volume,issue,title)')],
         'issue_publication': [('id','INTEGER PRIMARY KEY'),
                                 ('issue_id','INTEGER'),
                                 ('year','INTEGER'),
@@ -59,7 +62,8 @@ class XLibrisDB(Database):
                    ('UNIQUE','(given_name,surname)')],
         'author_article': [('article_id','INTEGER'),
                            ('author_id','INTEGER'),
-                           ('author_position','INTEGER')],
+                           ('author_position','INTEGER'),
+                           ('role',"TEXT NOT NULL DEFAULT 'author'")],
         'article': [('id','INTEGER PRIMARY KEY'),
                     ('doi','TEXT UNIQUE'),
                     ('title','TEXT'),
@@ -67,7 +71,8 @@ class XLibrisDB(Database):
                     ('filename','TEXT'),
                     ('first_page','INTEGER'),
                     ('last_page','INTEGER'),
-                    ('issue_id','INTEGER')],
+                    ('issue_id','INTEGER'),
+                    ('type',"TEXT NOT NULL DEFAULT 'journal-article'")],
         'article_publication': [('id','INTEGER PRIMARY KEY'),
                                 ('article_id','INTEGER'),
                                 ('year','INTEGER'),
@@ -82,30 +87,38 @@ class XLibrisDB(Database):
                         ('UNIQUE','(article_id,tag_id)')],
         }
         super(XLibrisDB,self).__init__(db,tables)
-        self._migrate_issue_unique()
+        self._migrate()
 
-    def _migrate_issue_unique(self):
+    def _migrate(self):
         """
-        Databases made before journal_id was part of the issue's unique key
-        refuse a second journal's volume and issue when they match the
-        first's.  Rebuild the issue table with the new key, keeping its rows.
-        The database is copied first, to <db>.<time>.bak.
+        Brings tables made by earlier versions up to date: any table whose
+        definition differs from the current one is rebuilt with it, keeping
+        its rows.  New columns take their defaults.  The database is copied
+        first, to <db>.<time>.bak.
         """
-        rows=self._select("SELECT sql FROM sqlite_master WHERE type='table' AND name='issue'",['sql'],())
-        if not rows or not re.search(r'UNIQUE\s*\(\s*volume\s*,\s*issue\s*\)',rows[0]['sql']):
+        normalize=lambda sql: re.sub(r'\s+',' ',re.sub(r'^CREATE TABLE (IF NOT EXISTS )?','',sql.strip())).strip()
+        stale=[]
+        for name in self._tables:
+            rows=self._select("SELECT sql FROM sqlite_master WHERE type='table' AND name=?",['sql'],(name,))
+            if rows and normalize(rows[0]['sql'])!=normalize(self._create_table_sql(name)):
+                stale.append(name)
+        if not stale:
             return
         backup='%s.%s.bak'%(self._db,time.strftime('%Y%m%d%H%M%S'))
-        LOG.info('Updating the issue table of %s, backup at %s',self._db,backup)
+        LOG.info('Updating tables %s of %s, backup at %s',stale,self._db,backup)
         shutil.copy2(self._db,backup)
+        script=['BEGIN;']
+        for name in stale:
+            old_columns=[r['name'] for r in self._select('PRAGMA table_info(%s)'%name,['cid','name'],())]
+            kept=','.join(c for c in self._get_columns(name) if c in old_columns)
+            script.append('ALTER TABLE %s RENAME TO %s_old;'%(name,name))
+            script.append(self._create_table_sql(name)+';')
+            script.append('INSERT INTO %s (%s) SELECT %s FROM %s_old;'%(name,kept,kept,name))
+            script.append('DROP TABLE %s_old;'%name)
+        script.append('COMMIT;')
         conn=self._get_db()
         try:
-            conn.executescript("""BEGIN;
-                ALTER TABLE issue RENAME TO issue_old;
-                %s;
-                INSERT INTO issue (id,journal_id,volume,issue)
-                    SELECT id,journal_id,volume,issue FROM issue_old;
-                DROP TABLE issue_old;
-                COMMIT;""" % self._create_table_sql('issue'))
+            conn.executescript('\n'.join(script))
         finally:
             conn.close()
 
@@ -182,8 +195,8 @@ class XLibrisDB(Database):
 # Issue Methods
 #
 #[issue|⚷ id : INTEGER ;journal_id : INTEGER;volume : TEXT; issue : TEXT]
-    def add_issue(self,journal_id,volume,issue):
-        return self._insert('issue',[journal_id,volume,issue])
+    def add_issue(self,journal_id,volume,issue,title='',publisher='',isbn=''):
+        return self._insert('issue',[journal_id,volume,issue,title,publisher,isbn])
     def get_issue(self,id):
         return self._get_row('issue',equal={'id':id})
     def get_issue_from_journal(self,journal_id):
@@ -192,10 +205,11 @@ class XLibrisDB(Database):
         return self._one_from_many('issue','article',article_id)
     def get_issue_from_issue_publication(self,pub_id):
         return self._one_from_many("issue","issue_publication",pub_id)
-    def get_issue_from_journal_by_issue_vol(self,journal_id,volume,issue):
-        return self._get_row('issue',equal={'journal_id':journal_id,'volume':volume,'issue':issue})
-    def update_issue(self,id,journal_id,volume,issue):
-        return self._update('issue',{'journal_id':journal_id,'issue':issue,'volume':volume},{'id':id})
+    def get_issue_from_journal_by_issue_vol(self,journal_id,volume,issue,title=''):
+        return self._get_row('issue',equal={'journal_id':journal_id,'volume':volume,'issue':issue,'title':title})
+    def update_issue(self,id,journal_id,volume,issue,title='',publisher='',isbn=''):
+        return self._update('issue',{'journal_id':journal_id,'issue':issue,'volume':volume,
+                                     'title':title,'publisher':publisher,'isbn':isbn},{'id':id})
     def del_orphan_issue(self):
         # Delete the issue publications first
         sql="""DELETE FROM issue_publication WHERE issue_id IN (
@@ -251,11 +265,11 @@ class XLibrisDB(Database):
         return self._get_row('author',equal={'id':id})
     def get_all_author(self):
         return self._get_rows('author',{},{})
-    def get_author_from_article(self,article_id):
+    def get_author_from_article(self,article_id,role='author'):
         select_tables=['author']
         join_tables=['author_article']
         joins= [('author.id','author_article.author_id')]
-        equal={'author_article.article_id':article_id}
+        equal={'author_article.article_id':article_id,'author_article.role':role}
         orderby=['author_article.author_position']
         return self._join_rows(select_tables,join_tables,joins,equal=equal,orderby=orderby)
     def get_author_by_name(self,given_name=None,surname=None):
@@ -290,8 +304,8 @@ class XLibrisDB(Database):
 #
 # Author Article Methods
 #
-    def add_author_article(self,article_id,author_id,position):
-        return self._insert('author_article',[article_id,author_id,position])
+    def add_author_article(self,article_id,author_id,position,role='author'):
+        return self._insert('author_article',[article_id,author_id,position,role])
     def get_author_article(self,id):
         return self._get_row('author_article',equal={'id':id})
     def get_article_from_year(self,year):
@@ -353,8 +367,8 @@ class XLibrisDB(Database):
 #
 # Article Methods
 #
-    def add_article(self,doi,title,url,filename,first_page,last_page,issue_id):
-        return self._insert('article',[doi,title,url,filename,first_page,last_page,issue_id])
+    def add_article(self,doi,title,url,filename,first_page,last_page,issue_id,type='journal-article'):
+        return self._insert('article',[doi,title,url,filename,first_page,last_page,issue_id,type])
     def del_article(self,id):
         # Delete the article
         return self._delete_row('article',id)
@@ -379,14 +393,15 @@ class XLibrisDB(Database):
         return  None if len(rows)==0 else rows[0]
     def get_article_from_issue(self,issue_id):
         return self._get_rows("article",{},{"issue_id":issue_id})
-    def update_article(self,id,doi,title,url,filename,first_page,last_page):
+    def update_article(self,id,doi,title,url,filename,first_page,last_page,type='journal-article'):
         return self._update('article',
                            {'doi':doi,
                             'title':title,
                             'url':url,
                             'filename':filename,
                             'first_page':first_page,
-                            'last_page':last_page},
+                            'last_page':last_page,
+                            'type':type},
                            {'id':id})
 
 #

@@ -8,32 +8,50 @@ import unittest
 
 import xlibris.xlibris_db as xldb
 
-# The issue table as earlier versions created it: (volume, issue) unique
-# across every journal
+# Tables as earlier versions created them: (volume, issue) unique across
+# every journal, and no book title, article type or author role
 OLD_ISSUE_TABLE = ('CREATE TABLE issue ( id INTEGER PRIMARY KEY, journal_id INTEGER, '
                    'volume TEXT, issue TEXT, UNIQUE (volume,issue) )')
+OLD_TABLES = [
+    OLD_ISSUE_TABLE,
+    'CREATE TABLE article ( id INTEGER PRIMARY KEY, doi TEXT UNIQUE, title TEXT, url TEXT, '
+    'filename TEXT, first_page INTEGER, last_page INTEGER, issue_id INTEGER )',
+    'CREATE TABLE author_article ( article_id INTEGER, author_id INTEGER, author_position INTEGER )',
+]
 
 
-class IssueMigrationTests(unittest.TestCase):
+class MigrationTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix='xlibris-test-')
         self.addCleanup(shutil.rmtree, self.dir)
         self.db_file = os.path.join(self.dir, 'xlibris.sql3')
         with sqlite3.connect(self.db_file) as conn:
-            conn.execute(OLD_ISSUE_TABLE)
+            for table in OLD_TABLES:
+                conn.execute(table)
             conn.executemany('INSERT INTO issue VALUES (?,?,?,?)',
                              [(1, 10, '36', '1'), (2, 11, '470', '7335')])
+            conn.execute("INSERT INTO article VALUES (5, '10.1/a', 'A', 'http://a', 'a.pdf', 1, 9, 2)")
+            conn.execute('INSERT INTO author_article VALUES (5, 7, 0)')
         conn.close()
+
+    def query(self, sql):
+        with sqlite3.connect(self.db_file) as conn:
+            rows = conn.execute(sql).fetchall()
+        conn.close()
+        return rows
 
     def backups(self):
         return glob.glob(self.db_file + '.*.bak')
 
-    def test_rows_are_kept(self):
+    def test_rows_are_kept_with_defaults_for_new_columns(self):
         xldb.XLibrisDB(self.db_file)
-        with sqlite3.connect(self.db_file) as conn:
-            rows = conn.execute('SELECT id, journal_id, volume, issue FROM issue ORDER BY id').fetchall()
-        conn.close()
-        self.assertEqual(rows, [(1, 10, '36', '1'), (2, 11, '470', '7335')])
+        self.assertEqual(self.query('SELECT id, journal_id, volume, issue, title FROM issue ORDER BY id'),
+                         [(1, 10, '36', '1', ''), (2, 11, '470', '7335', '')])
+        self.assertEqual(self.query('SELECT id, doi, title, filename, issue_id, type FROM article'),
+                         [(5, '10.1/a', 'A', 'a.pdf', 2, 'journal-article')])
+        self.assertEqual(self.query('SELECT article_id, author_id, author_position, role FROM author_article'),
+                         [(5, 7, 0, 'author')])
+        self.assertEqual(self.query('PRAGMA integrity_check'), [('ok',)])
 
     def test_journals_may_then_share_volume_and_issue(self):
         db = xldb.XLibrisDB(self.db_file)
@@ -52,5 +70,6 @@ class IssueMigrationTests(unittest.TestCase):
 
     def test_new_database_is_not_backed_up(self):
         os.remove(self.db_file)
+        xldb.XLibrisDB(self.db_file)
         xldb.XLibrisDB(self.db_file)
         self.assertEqual(self.backups(), [])
