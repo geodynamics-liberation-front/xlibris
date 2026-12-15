@@ -1,12 +1,8 @@
 # vim: set fileencoding=utf-8 :
-import email.utils
 import json
-import re
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
-from . import LOG, PROJECT_URL, __version__
+from . import LOG
+from .client import get, ServiceError
 from bs4 import BeautifulSoup
 from . import xlibris_store as xlstore
 from .xlibris_store import Journal,Issue,Article,Author,Publication
@@ -19,91 +15,9 @@ def get_article_from_doi(doi_number):
         article=parse_doi_xml(doi_xml)
     return article
 
-#
-# Talking to CrossRef, as its API etiquette asks: say who is asking, one
-# request at a time, and wait when told to slow down.
+# Requests go through client, which says who is asking, paces them and
+# waits when CrossRef is busy, as its API etiquette asks:
 # https://www.crossref.org/documentation/retrieve-metadata/rest-api/tips-for-using-the-crossref-rest-api/
-#
-# The user's email, from the crossref_email setting, or None
-contact_email=None
-# Seconds between requests
-MIN_INTERVAL=0.25
-# Times a request is retried when CrossRef is busy, and the longest wait
-MAX_RETRIES=3
-MAX_WAIT=60
-TIMEOUT=60
-_last_request=None
-
-EMAIL=re.compile(r'^[^@\s;()<>]+@[^@\s;()<>]+\.[^@\s;()<>]+$')
-
-class CrossRefError(Exception):
-    pass
-
-def set_contact_email(address):
-    """
-    Sets the email sent to CrossRef, or clears it for None or ''.  Returns
-    False, and sends none, for something that isn't an email address.
-    """
-    global contact_email
-    address=(address or '').strip()
-    if address and not EMAIL.match(address):
-        contact_email=None
-        return False
-    contact_email=address or None
-    return True
-
-def user_agent():
-    """In the form CrossRef asks for: Name/Version (URL; mailto:email)"""
-    contact='; mailto:%s'%contact_email if contact_email else ''
-    return 'xlibris/%s (%s%s)'%(__version__,PROJECT_URL,contact)
-
-def _pace():
-    global _last_request
-    if _last_request is not None:
-        wait=MIN_INTERVAL-(time.monotonic()-_last_request)
-        if wait>0:
-            time.sleep(wait)
-    _last_request=time.monotonic()
-
-def _retry_after(value,attempt):
-    """Seconds to wait: from a Retry-After header if there is one"""
-    wait=None
-    if value:
-        value=value.strip()
-        if value.isdigit():
-            wait=int(value)
-        else:
-            try:
-                wait=email.utils.parsedate_to_datetime(value).timestamp()-time.time()
-            except (TypeError,ValueError):
-                wait=None
-    if wait is None or wait<0:
-        wait=2**(attempt+1)
-    return min(wait,MAX_WAIT)
-
-def get(url):
-    """
-    The text at a CrossRef URL, or None if CrossRef has nothing there.
-    Raises CrossRefError if CrossRef can't be reached or stays busy.
-    """
-    request=urllib.request.Request(url,headers={'User-Agent':user_agent()})
-    for attempt in range(MAX_RETRIES+1):
-        _pace()
-        LOG.debug("Fetching %s",url)
-        try:
-            with urllib.request.urlopen(request,timeout=TIMEOUT) as page:
-                return page.read().decode('utf-8')
-        except urllib.error.HTTPError as e:
-            if e.code==404:
-                return None
-            if e.code in (429,503) and attempt<MAX_RETRIES:
-                wait=_retry_after(e.headers.get('Retry-After'),attempt)
-                LOG.warning('CrossRef is busy (%s); trying again in %d seconds',e.code,wait)
-                time.sleep(wait)
-                continue
-            raise CrossRefError('CrossRef answered %s %s'%(e.code,e.reason))
-        except (urllib.error.URLError,OSError) as e:
-            raise CrossRefError('CrossRef could not be reached: %s'%getattr(e,'reason',e))
 
 CROSSREF_URL="https://api.crossref.org/works/%s/transform/application/vnd.crossref.unixref+xml"
 
@@ -115,7 +29,7 @@ def fetch_unixref(doi_number):
     url=CROSSREF_URL % urllib.parse.quote(doi_number,safe='/')
     try:
         return get(url)
-    except CrossRefError as e:
+    except ServiceError as e:
         LOG.warning('Looking up %s: %s',doi_number,e)
         return None
 
@@ -130,7 +44,7 @@ def fetch_works(query):
     url=WORKS_URL % urllib.parse.urlencode(dict(query,select='DOI'))
     try:
         return get(url)
-    except CrossRefError as e:
+    except ServiceError as e:
         LOG.warning('Searching CrossRef: %s',e)
         return None
 

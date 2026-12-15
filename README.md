@@ -21,16 +21,20 @@ Settings
 --------
 
 `xlibris setup` writes `~/.xlibrisrc.py`, a Python file of settings (`--rc
-FILE` uses another). To be identified to CrossRef, add your email to it:
+FILE` uses another). Add your email to it:
 
-    crossref_email = 'you@example.org'
+    user_email = 'you@example.org'
 
-Each request to CrossRef names xlibris, its version and this project's
-page, plus that email if it is set, as CrossRef's API etiquette asks:
+It is sent with each request to CrossRef, where articles' details come
+from, and to Unpaywall, which finds legal open-access PDFs and requires an
+email. Without it, nothing is sent and Unpaywall isn't used.
+
+Each request names xlibris, its version and this project's page, plus that
+email if it is set, as CrossRef's API etiquette asks:
 `xlibris/1.0.0 (https://github.com/geodynamics-liberation-front/xlibris;
 mailto:you@example.org)`. With an email, CrossRef can contact you rather
 than block xlibris, and serves it from their more reliable pool. Requests
-go one at a time, a quarter of a second apart, and when CrossRef is busy
+go one at a time, a quarter of a second apart, and when a service is busy
 xlibris waits as long as it is asked to before trying again.
 
 `xlibris --version` gives the version, which follows semantic versioning
@@ -74,9 +78,16 @@ Elsevier PDFs that have no DOI. Otherwise the page is read for a DOI. Many
 publishers block scripts. If a page can't be read, import by DOI, or save
 the PDF from your browser and import the file.
 
-xlibris downloads the PDF when the publisher's page links to one that it
-can fetch, which in practice means open access. Otherwise it asks for a
-PDF, or stores a one-page placeholder with a link to the article.
+For a DOI, xlibris looks for the PDF in three places:
+
+1. Unpaywall, for a legal open-access copy (with `user_email` set).
+2. The publisher's page, which in practice works only for open access.
+3. You. xlibris asks for a PDF, and `b` opens the article in your own
+   browser, with your VPN and sign-ins; download the PDF there and xlibris
+   imports it as soon as it appears in your downloads folder
+   (`browser_download_dir` in the settings, by default XDG's or
+   `~/Downloads`). Enter stops waiting. Otherwise give a path to a PDF, or
+   press Enter to store a one-page placeholder with a link to the article.
 
 Editing
 -------

@@ -45,10 +45,18 @@ bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{art
 #www.proxy_address = 'proxy.example.com'
 #www.proxy_port = 8080
 
-# Your email, sent to CrossRef with each request so that they can contact
-# you about xlibris's requests rather than block them; it also gets their
-# more reliable service.  Nothing is sent if this is left out.
-#crossref_email = 'you@example.org'
+# Your email.  It is sent with each request to:
+#  - CrossRef, where articles' details come from, so that they can contact
+#    you about xlibris's requests rather than block them; it also gets
+#    their more reliable service;
+#  - Unpaywall, which finds legal open-access PDFs, and requires an email.
+# Without it nothing is sent, and Unpaywall is not used.
+#user_email = 'you@example.org'
+
+# Where your browser saves downloads, watched when you choose to download
+# a PDF in your browser.  Without it, your downloads folder (XDG's, or
+# ~/Downloads).
+#browser_download_dir = os.path.expanduser('~/Downloads')
 
 # A new journal's abbreviation, used in filenames, is made from its title:
 # PEPI for Physics of the Earth and Planetary Interiors, Sci for Science,

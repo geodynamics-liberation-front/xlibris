@@ -1,9 +1,12 @@
+from . import browser
 from . import crossref
 from . import lookup
 from . import pii as xpii
 import os
+import select
 from . import settings
 import sys
+import time
 from subprocess import call,Popen
 from . import LOG
 
@@ -74,6 +77,16 @@ class TerminalInteraction(object):
 
     def read(self,s=''):
         return input(s)
+
+    def input_ready(self,timeout):
+        """Waits up to timeout seconds; True if a line can be read"""
+        try:
+            if sys.stdin.isatty():
+                return bool(select.select([sys.stdin],[],[],timeout)[0])
+        except (OSError,ValueError):
+            pass
+        time.sleep(timeout)
+        return False
 
     def event(self,event):
         self.output.write("%s\n" % event )
@@ -171,19 +184,56 @@ class TerminalInteraction(object):
             return None
         return self.select_doi(articles,"'%s'"%title)
 
-    def no_pdf(self,source):
+    # How long to wait for a PDF from the browser, and how often to look
+    BROWSER_WAIT=15*60
+    BROWSER_POLL=1.0
+
+    def no_pdf(self,source,page=None):
+        """
+        Asks for a PDF when none could be downloaded.  With page, the PDF
+        can be downloaded from it in the user's browser.
+        """
         pdf=None
         self.write("Unable to download the PDF for %s.\n"%source)
         while pdf == None:
-            input_str=self.read("'s' to skip, path to PDF  or '[enter]' to import with proxy PDF\n")
+            browser_option="'b' to download it in your browser, " if page else ''
+            input_str=self.read("'s' to skip, %spath to PDF or [enter] to import with proxy PDF\n"%browser_option)
             if input_str=='s':
                 break
+            elif input_str=='b' and page:
+                pdf=self.download_in_browser(page)
             elif input_str == '':
                 pdf=PROXY
             else:
                 if os.path.exists(input_str):
                     pdf=input_str
         return pdf
+
+    def download_in_browser(self,page):
+        """
+        Opens page in the user's browser and waits for a PDF to arrive in
+        their downloads folder: its path, or None to ask again
+        """
+        directory=getattr(settings.settings,'browser_download_dir',None) or browser.default_download_dir()
+        watcher=browser.DownloadWatcher(directory)
+        if browser.open_page(page):
+            self.write("Opened %s in your browser.\n"%page)
+        else:
+            self.write("Open %s in your browser.\n"%page)
+        self.write("Download the PDF there and it is imported once it appears in %s.\n"
+                   "[enter] to stop waiting\n"%directory)
+        waited=0
+        while waited<self.BROWSER_WAIT:
+            pdf=watcher.poll()
+            if pdf:
+                self.write("Found %s\n"%pdf)
+                return pdf
+            if self.input_ready(self.BROWSER_POLL):
+                self.read()
+                return None
+            waited+=self.BROWSER_POLL
+        self.write("No PDF arrived in %d minutes.\n"%(self.BROWSER_WAIT//60))
+        return None
 
     def verify_pdf(self,pdf):
         return pdf

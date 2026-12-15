@@ -1,5 +1,6 @@
 from . import LOG
 from . import abbrev as xabbrev
+from . import client
 from . import crossref
 from . import doi
 from . import edit as xedit
@@ -13,6 +14,7 @@ from . import settings
 import stat
 import traceback
 import urllib.parse
+from . import unpaywall
 from . import www
 import xlibris.tex as xtex
 from . import pdf as xpdf
@@ -188,22 +190,44 @@ def import_title(title):
         return
     import_with_pdf_from_web(article)
 
+_told_about_email=False
+
+def open_access_pdf(article):
+    """An open-access PDF of the article from Unpaywall, or None"""
+    global _told_about_email
+    if not client.user_email:
+        if not _told_about_email:
+            _interaction.write("Set user_email in your settings to look for open-access PDFs on Unpaywall.\n")
+            _told_about_email=True
+        return None
+    progress=_interaction.event('Looking for an open-access PDF')
+    progress.start()
+    try:
+        return unpaywall.get_pdf(article.doi,settings.settings.download_dir)
+    finally:
+        progress.end()
+
 def import_with_pdf_from_web(article,url=None):
     """
-    Imports an article with its PDF from the DOI's landing page or, failing
-    that, from url.  Without one the user is asked for a PDF, or a proxy is
-    used.
+    Imports an article with an open-access PDF from Unpaywall or, failing
+    that, one linked from the DOI's landing page or url.  Without one the
+    user is asked for a PDF, which they may download in their browser, or a
+    proxy is used.
     """
     doi_url=www.DX_URL % urllib.parse.quote(article.doi,safe='/')
-    download_progress=_interaction.event('Looking for the PDF')
-    download_progress.start()
-    pdfs=www.get_pdf(doi_url,download_progress)
-    if len(pdfs) == 0 and url!=None and doi.doi_candidates_from_url(url)[:1]!=[article.doi]:
-        pdfs=www.get_pdf(url,download_progress)
-    download_progress.end()
+    pdf=open_access_pdf(article)
+    if pdf:
+        pdfs=[pdf]
+    else:
+        download_progress=_interaction.event('Looking for the PDF')
+        download_progress.start()
+        pdfs=www.get_pdf(doi_url,download_progress)
+        if len(pdfs) == 0 and url!=None and doi.doi_candidates_from_url(url)[:1]!=[article.doi]:
+            pdfs=www.get_pdf(url,download_progress)
+        download_progress.end()
 
     if len(pdfs) == 0:
-        pdf = _interaction.no_pdf(url or doi_url)
+        pdf = _interaction.no_pdf(url or doi_url, page=url or doi_url)
     elif len(pdfs) == 1:
         pdf = _interaction.verify_pdf(pdfs[0])
     else:

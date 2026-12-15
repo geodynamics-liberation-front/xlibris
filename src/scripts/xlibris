@@ -7,7 +7,7 @@ import os
 import readline
 import sys
 import xlibris.command as cmd
-import xlibris.crossref as crossref
+import xlibris.client as client
 import xlibris
 import xlibris.interaction as interaction
 import xlibris.lookup as lookup
@@ -281,8 +281,8 @@ if __name__ == "__main__":
     try:
         settings.db=xldb.XLibrisDB(settings.db_file)
         settings.store=xlstore.XLibrisStore(settings.db)
-        if not crossref.set_contact_email(getattr(settings,'crossref_email',None)):
-            sys.stderr.write("crossref_email in the settings isn't an email address; none is sent to CrossRef\n")
+        if not client.set_user_email(getattr(settings,'user_email',None)):
+            sys.stderr.write("user_email in the settings isn't an email address, so none is sent\n")
         args.func(args)
     except KeyboardInterrupt:
         sys.stderr.write("\nCancled")
