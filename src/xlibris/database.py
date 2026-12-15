@@ -197,6 +197,7 @@ ORDER BY TableC.date ASC
 
     def _delete_row(self, table, id):
         return self._delete(table,{'id':id})
+
     def _delete_all_rows(self, table):
         return self._delete(table,{})
 
@@ -217,3 +218,20 @@ ORDER BY TableC.date ASC
         cur.close()
         conn.close()
         return rowcount
+
+    def _count(self, table, where_dic):
+        if len(where_dic)>0:
+            where = 'WHERE '+(' AND '.join(["%s =?"%k for k in where_dic.keys()]))
+            values = tuple(where_dic.values())
+        else:
+            where = ''
+        conn = self._get_db()
+        cur = conn.cursor()
+        sql = 'SELECT COUNT(*) FROM %s %s' % (table, where)
+        LOG.debug(sql)
+        LOG.debug(id)
+        cur.execute(sql, values)
+        count = cur.fetchone()[0]
+        cur.close()
+        conn.close()
+        return count

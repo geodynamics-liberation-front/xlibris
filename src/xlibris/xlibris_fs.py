@@ -160,7 +160,7 @@ class AuthorFS(XLDelegateFS):
         return u'%s, %s'%(author.surname, author.given_name)
 
     def _dir_to_author(self,dirname):
-        surname,given_name=[ n.strip() for n in dirname.split(',') ]
+        surname,given_name=[ n.strip() for n in dirname.split(',') ] if ',' in dirname else [dirname,'']
         return self.store.get_author_by_name(given_name,surname)
 
     def getattr(self, path, parts, depth, st):

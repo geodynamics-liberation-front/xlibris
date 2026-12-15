@@ -108,6 +108,32 @@ class XLibrisDB(Database):
         return self._get_rows('journal',like={'title':title},equal={})
     def update_journal(self,id,title,abbreviation):
         return self._update('journal',{'title':title,'abbreviation':abbreviation},{'id':id})
+    def del_orphan_journal(self):
+        # Delete the ISSN first
+        sql="""DELETE FROM issn WHERE journal_id IN (
+                SELECT journal.id FROM journal LEFT OUTER JOIN issue 
+                    ON journal.id=issue.journal_id 
+                    WHERE issue.id is null);"""
+        conn = self._get_db()
+        cur = conn.cursor()
+        cur.execute(sql)
+        conn.commit()
+        rowcount = cur.rowcount
+        cur.close()
+        conn.close()
+        # Delete the journal
+        sql="""DELETE FROM journal WHERE id IN (
+                SELECT journal.id FROM journal LEFT OUTER JOIN issue 
+                    ON journal.id=issue.journal_id 
+                    WHERE issue.id is null);"""
+        conn = self._get_db()
+        cur = conn.cursor()
+        cur.execute(sql)
+        conn.commit()
+        rowcount = cur.rowcount
+        cur.close()
+        conn.close()
+        return rowcount
 
 # 
 # ISSN Methods
@@ -120,7 +146,7 @@ class XLibrisDB(Database):
         return self._get_row('issn',equal={'number':number})
     def get_issn_from_journal(self,journal_id):
         return self._get_rows('issn',like={},equal={'journal_id':journal_id})
-    def delete_issn_from_journal(self,journal_id):
+    def del_issn_from_journal(self,journal_id):
         self._delete('issn',{'journal_id':journal_id})
 
 #
@@ -141,6 +167,33 @@ class XLibrisDB(Database):
         return self._get_row('issue',equal={'journal_id':journal_id,'volume':volume,'issue':issue})
     def update_issue(self,id,journal_id,volume,issue):
         return self._update('issue',{'journal_id':journal_id,'issue':issue,'volume':volume},{'id':id})
+    def del_orphan_issue(self):
+        # Delete the issue publications first
+        sql="""DELETE FROM issue_publication WHERE issue_id IN (
+                SELECT issue.id FROM issue LEFT OUTER JOIN article 
+                    ON issue.id=article.issue_id 
+                    WHERE article.id is null);"""
+        conn = self._get_db()
+        cur = conn.cursor()
+        cur.execute(sql)
+        conn.commit()
+        rowcount = cur.rowcount
+        cur.close()
+        conn.close()
+        # Delete the issues
+        sql="""DELETE FROM issue WHERE id IN (
+                SELECT issue.id FROM issue LEFT OUTER JOIN article 
+                    ON issue.id=article.issue_id 
+                    WHERE article.id is null);"""
+        conn = self._get_db()
+        cur = conn.cursor()
+        cur.execute(sql)
+        conn.commit()
+        rowcount = cur.rowcount
+        cur.close()
+        conn.close()
+        self.del_orphan_journal()
+        return rowcount
 
 #
 # Issue Publication Methods
@@ -191,6 +244,19 @@ class XLibrisDB(Database):
         return self._get_rows('author',like=like,equal={})
     def update_author(self,id,given_name,surname):
         return self._update('author',{'given_name':given_name,'surname':surname},{'id':id})
+    def del_orphan_author(self):
+        sql="""DELETE FROM author WHERE id IN (
+                SELECT author.id FROM author LEFT OUTER JOIN author_article
+                    ON author.id=author_article.author_id 
+                    WHERE article_id is null);"""
+        conn = self._get_db()
+        cur = conn.cursor()
+        cur.execute(sql)
+        conn.commit()
+        rowcount = cur.rowcount
+        cur.close()
+        conn.close()
+        return rowcount
 
 #
 # Author Article Methods
@@ -201,16 +267,19 @@ class XLibrisDB(Database):
         return self._get_row('author_article',equal={'id':id})
     def get_article_from_year(self,year):
         return self._simple_join('article','article_publication',year,t2id='year')
-    def delete_author_article_from_author(self,author_id):
+    def del_author_article_from_author(self,author_id):
         self._delete('author_article',{'author_id':author_id})
-    def delete_author_article_from_article(self,article_id):
+    def del_author_article_from_article(self,article_id):
         self._delete('author_article',{'article_id':article_id})
+
 
 #
 # Tag Methods
 #
     def add_tag(self,tag):
         return self._insert('tag',[tag])
+    def del_tag(self,id):
+        return self._delete('tag',{'id':id})
     def get_tag(self,id):
         return self._get_row('tag',equal={'id':id})
     def get_all_tag(self):
@@ -223,12 +292,32 @@ class XLibrisDB(Database):
         return self._get_rows('tag',like={'tag':tag},equal={})
     def update_tag(self,id,name):
         return self._update('tag',{'name':name},{'id':id})
+    def del_orphan_tag(self):
+        sql="""DELETE FROM tag WHERE id IN (
+                SELECT tag.id FROM tag LEFT OUTER JOIN article_tag 
+                    ON tag.id=article_tag.tag_id 
+                    WHERE article_id is null);"""
+        conn = self._get_db()
+        cur = conn.cursor()
+        cur.execute(sql)
+        conn.commit()
+        rowcount = cur.rowcount
+        cur.close()
+        conn.close()
+        return rowcount
 
 # 
 # Article Tag Methods
 # 
     def add_article_tag(self,article_id,tag_id):
         return self._insert('article_tag',[article_id,tag_id])
+    def del_article_tag(self,article_id=None,tag_id=None):
+        where={}
+        if article_id!=None:
+            where['article_id']=article_id
+        if tag_id!=None:
+            where['tag_id']=tag_id
+        return self._delete('article_tag',where)
     def get_article_tag(self,id):
         return self._get_row('article_tag',equal={'id':id})
 
@@ -237,6 +326,9 @@ class XLibrisDB(Database):
 #
     def add_article(self,doi,title,url,filename,first_page,last_page,issue_id):
         return self._insert('article',[doi,title,url,filename,first_page,last_page,issue_id])
+    def del_article(self,id):
+        # Delete the article
+        return self._delete_row('article',id)
     def get_article(self,id):
         return self._get_row('article',equal={'id':id})
     def get_all_article(self):
@@ -273,6 +365,12 @@ class XLibrisDB(Database):
 #
     def add_article_publication(self,media_type,year,month,day,article_id):
         return self._insert('article_publication',[article_id,year,month,day,media_type])
+    def del_article_publication(self,id):
+        return self._delete_row('article_publication',id)
+    def del_article_publication_from_article(self,article_id):
+        return self._delete('article_publication',{'article_id':article_id})
+
+
     def get_article_publication(self,id):
         return self._get_row('article_publication',equal={'id':id})
     def get_article_publication_from_article(self,article_id):

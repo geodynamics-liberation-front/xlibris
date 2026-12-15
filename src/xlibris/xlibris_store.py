@@ -182,8 +182,11 @@ class Article(object):
                 self._tags=self._store.get_tag_from_article(self)
             return self._tags
         elif name=='issue':
-            if not self._issue:
+            if not self._issue and self._store:
+#                if self._store:
                 self._issue=self._store.get_issue_from_article(self)
+#            else:
+#                return None
             return self._issue
         elif name=='earliest_publication':
             return self.get_earliest_publication()
@@ -355,7 +358,7 @@ class XLibrisStore(object):
             journal._store=self
         # Update the issn
         if journal._issn:
-            self.db.delete_issn_from_journal(journal.id)
+            self.db.del_issn_from_journal(journal.id)
             for media_type,number in journal._issn.iteritems():
                 self.db.add_issn(number,media_type,journal.id)
         return journal.id
@@ -365,7 +368,6 @@ class XLibrisStore(object):
 #
     def get_issn_from_journal(self,journal):
         return ISSNDict([(r['media_type'],r['number']) for r in self.db.get_issn_from_journal(journal.id)] )
-
 
 #
 # Article methods
@@ -389,6 +391,18 @@ class XLibrisStore(object):
         return Article( row['doi'], row['title'], row['url'], row['filename'], row['first_page'], row['last_page'], id=row['id'], store=self)
     def get_article_from_year(self,year):
         return [self.article_from_row(r) for r in self.db.get_article_from_year(year)]
+    def remove_article(self,article):
+        # Untag the article
+        self.untag_article(article)
+        # delete article publications
+        self.db.del_article_publication_from_article(article.id)
+        # Unlink the authors from the article
+        self.db.del_author_article_from_article(article.id)
+        self.db.del_orphan_author()
+        # delete the article
+        self.db.del_article(article.id)
+        # delete the orphaned issues
+        self.db.del_orphan_issue()
     def store_article(self,article):
         # Update the issue
         self.store_issue(article.issue)
@@ -418,7 +432,7 @@ class XLibrisStore(object):
                     pub._store=self
         # Update the authors
         if article._authors:
-            self.db.delete_author_article_from_article(article.id)
+            self.db.del_author_article_from_article(article.id)
             for position,author in enumerate(article._authors):
                 self.store_author(author)
                 self.db.add_author_article(article.id,author.id,position)
@@ -515,3 +529,9 @@ class XLibrisStore(object):
             self.db.add_article_tag(article.id,tag.id)
         except sqlite3.IntegrityError:
             pass
+    def untag_article(self,article,tag=None):
+        if tag==None:
+            self.db.del_article_tag(article.id)
+        else:
+            self.db.del_article_tag(article.id,tag.id)
+        self.db.del_orphan_tag()
