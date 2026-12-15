@@ -2,7 +2,6 @@ import crossref
 import os
 import settings
 import sys
-import pdf as xpdf
 from subprocess import call,Popen
 from . import LOG
 
@@ -157,7 +156,7 @@ class TerminalInteraction(object):
             if input_str=='s':
                 break
             elif input_str == '':
-                pdf=xpdf.get_proxy(source)
+                pdf=PROXY
             else:
                 if os.path.exists(input_str):
                     pdf=input_str
@@ -191,7 +190,7 @@ class TerminalInteraction(object):
                     except:
                         pass
         else:
-            pdf=pdf[0]
+            pdf=pdfs[0]
         return pdf
 
     def _get_input_article(self,doi_number):

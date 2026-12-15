@@ -330,6 +330,16 @@ def add_meta(page,meta,name,meta_names,progress):
         l.extend(find_meta(page.soup,meta_name,progress))
     meta[name]=unique(l)
 
+def parse_author(name):
+    """
+    Returns (given_name,surname) from 'Surname, Given Name' or 'Given Name Surname'
+    """
+    if ',' in name:
+        surname,given_name=name.split(',',1)
+    else:
+        given_name,surname=([''] + name.strip().rsplit(' ',1))[-2:]
+    return (given_name.strip(),surname.strip())
+
 def get_metadata(url,progress=NullProgress()):
     LOG.debug('Getting metadata from webpage : %s',url)
     page=WebPage(url,progress)
@@ -337,8 +347,9 @@ def get_metadata(url,progress=NullProgress()):
     # Get the metadata from the page
     add_meta(page,meta,'title',['citation_title','dc.title'],progress)
     add_meta(page,meta,'first_page',['citation_firstpage','prism.startingPage'],progress)
-    add_meta(page,meta,'last_page',['citation_firstpage','prism.startingPage'],progress)
-    add_meta(page,meta,'authors',['citation_firstpage','prism.startingPage'],progress)
+    add_meta(page,meta,'last_page',['citation_lastpage','prism.endingPage'],progress)
+    add_meta(page,meta,'author_list',['citation_authors'],progress)
+    add_meta(page,meta,'author',['citation_author','dc.creator'],progress)
     add_meta(page,meta,'journal',['citation_journal_title','prism.publicationName'],progress)
     add_meta(page,meta,'issn_print',['prism.issn'],progress)
     add_meta(page,meta,'issn_electronic',['prism.eIssn'],progress)
@@ -346,14 +357,12 @@ def get_metadata(url,progress=NullProgress()):
     add_meta(page,meta,'issue',['citation_issue','prism.number'],progress)
     add_meta(page,meta,'publication_date',['citation_date','dc.date','prism.publicationDate'],progress)
     add_meta(page,meta,'doi',['citation_doi','dc.identifier'],progress)
-    authors=[]
     # Parse the author data
-    for author in meta['author']:
-        for a in author.split(','):
-            given_name,surname=a.rsplit(' ',1)
-            authors.append( (given_name,surname) )
-    authors=unique(authors)
-    meta['authors']=authors
+    names=meta['author'][:]
+    if len(names)==0:
+        for author_list in meta['author_list']:
+            names.extend(author_list.split(';' if ';' in author_list else ','))
+    meta['authors']=unique([parse_author(name) for name in names if name.strip()!=''])
     # Parse the doi data
     d=[]
     map(d.extend,[doi.doi_from_string(doi_number) for doi_number in meta['doi']])

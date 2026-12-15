@@ -117,8 +117,6 @@ def mount(args):
     with open(os.path.expanduser(os.path.join('~','.xlibrismount')),'w') as f:
         f.write(mountpoint)
     cmd.mount(mountpoint,args.unknown)
-    with open(os.path.expanduser(os.path.join('~','foo')),'w') as f:
-        print('foo')
     open(os.path.expanduser(os.path.join('~','.xlibrismount')),'w').close()
 
 def setup(args):

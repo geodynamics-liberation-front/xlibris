@@ -14,6 +14,7 @@ import xlibris_fs as xlfs
 import xlibris_store as xlstore
 from cStringIO import StringIO
 from collections import defaultdict
+from interaction import PROXY
 
 
 _interaction = None
@@ -107,15 +108,22 @@ def import_url(url,doi_number=None):
     download_progress.end()
 
     if len(pdfs) == 0:
-		pdf = _interaction.no_pdf(url)
+        pdf = _interaction.no_pdf(url)
     elif len(pdfs) == 1:
         pdf = _interaction.verify_pdf(pdfs[0])
     else:
         pdf=_interaction.select_pdf(pdfs,url)
 
+    if pdf == PROXY:
+        pdf=xpdf.get_proxy(article)
+        pdfs.append(pdf)
+
     if pdf!=None:
         import_article(article,pdf)
-        os.unlink(pdf)
+    # Clean up the temporary files, but never a file supplied by the user
+    for p in pdfs:
+        if os.path.exists(p):
+            os.unlink(p)
 
 def import_file(f):
     LOG.debug("Importing file '%s'",f)
@@ -245,12 +253,12 @@ def mount(mountpoint,fuse_args):
     fs.main()
 
 def setup(rc):
-    settings.settings.write_default(rc)
+    settings.write_default(rc)
     # prompt to edit settings file
     _interaction.edit_file(rc)
 
     # Get create the directories
-    settings.settings.create_dirs(rc)
+    settings.create_dirs(rc)
     # Check the newly created settings
     try:
         settings.check(rc)
