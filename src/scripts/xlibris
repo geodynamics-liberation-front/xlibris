@@ -129,16 +129,14 @@ def edit(args):
         sys.exit(1)
 
 def mount(args):
-    LOG.debug("Mount filesystem")
-    if args.mountpoint:
-        mountpoint=args.mountpoint
-    else:
-        mountpoint=settings.mountpoint_dir
-    mountpoint=os.path.abspath(mountpoint)
-    with open(os.path.expanduser(os.path.join('~','.xlibrismount')),'w') as f:
-        f.write(mountpoint)
-    cmd.mount(mountpoint,args.unknown)
-    open(os.path.expanduser(os.path.join('~','.xlibrismount')),'w').close()
+    mountpoint=os.path.abspath(args.mountpoint or settings.mountpoint_dir)
+    options=[o for opts in args.options for o in opts.split(',') if o]
+    if not cmd.mount(mountpoint,foreground=args.foreground,debug=args.debug,options=options):
+        sys.exit(1)
+
+def unmount(args):
+    if not cmd.unmount(args.mountpoint):
+        sys.exit(1)
 
 def setup(args):
     sys.exit(cmd.setup(args.rc))
@@ -219,9 +217,19 @@ if __name__ == "__main__":
         help="Fields to change, such as 'title=A better title' or 'authors=King, Scott D.'")
     parser_edit.set_defaults(cmd='edit',func=edit)
 
-    parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem')
-    parser_mount.add_argument('mountpoint',help='Directory to mount',nargs='?')
+    parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',
+        description='Mounts the library as a read-only filesystem. Does nothing if it is '
+                    'already mounted, and first unmounts one left behind by a crash.')
+    parser_mount.add_argument('mountpoint',help='Directory to mount on (default: mountpoint_dir in the settings)',nargs='?')
+    parser_mount.add_argument('-f','--foreground',action='store_true',help='Stay in the foreground')
+    parser_mount.add_argument('-d','--debug',action='store_true',help='Show each FUSE request (implies -f)')
+    parser_mount.add_argument('-o',dest='options',action='append',default=[],metavar='OPTION[,OPTION...]',
+        help='FUSE mount options, such as allow_other')
     parser_mount.set_defaults(cmd='mount',func=mount)
+
+    parser_unmount = subparsers.add_parser('unmount', aliases=['umount'], help='Unmount the xlibris filesystem')
+    parser_unmount.add_argument('mountpoint',help='Directory to unmount (default: where it was mounted)',nargs='?')
+    parser_unmount.set_defaults(cmd='unmount',func=unmount)
 
     parser_setup = subparsers.add_parser('setup', help='Sets up the settings and directory structure')
     parser_setup.set_defaults(cmd='setup',func=setup)
@@ -229,12 +237,7 @@ if __name__ == "__main__":
     parser_check = subparsers.add_parser('check', help='Checks the settings and directory structure')
     parser_check.set_defaults(cmd='check',func=check)
 
-    args,unknown=parser.parse_known_args()
-
-    if args.cmd=='mount':
-        args.unknown=unknown
-    else:
-        args=parser.parse_args()
+    args=parser.parse_args()
 
     if args.verbose:
         screen_handler.setLevel(logging.DEBUG)

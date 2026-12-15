@@ -1,580 +1,402 @@
-#!/usr/bin/env python3
-# vim: set fileencoding=utf-8 :
-import fuse
+"""
+The xlibris filesystem: a read-only view of the library, mounted with FUSE.
 
-import stat # for file properties
-import os     # for filesystem modes (O_RDONLY, etc)
-import errno   # for error number codes (ENOENT, etc)
-               # - note: these must be returned as negatives
+    all/                         every PDF
+    author/Surname, Given/       the PDFs an author wrote or edited
+    journal/Title/               a journal's, book series' or book's PDFs
+    tag/name/                    a tag's PDFs; mkdir and rmdir here add and
+                                 remove (empty) tags
+    publication_year/1998/       PDFs by year of publication
+
+A '/' in a name, which a filename can't hold, is shown as '\\', as it is
+in the stored filenames.
+
+FUSE is reached through mfusepy, which loads libfuse 3 (or 2) with ctypes,
+so nothing has to be compiled against FUSE headers.
+"""
+import errno
+import os
+import shutil
+import stat
+import subprocess
+import time
+
+import mfusepy
+from mfusepy import FuseOSError
+
 from .xlibris_store import Tag
 from . import LOG
 
-fuse.fuse_python_api = (0, 2)
+FSNAME = 'xlibris'
+SLASH = '\\'
 
-def get_path_parts(path):
-    return [ p for p in path.split("/") if p!='']
+ALL = 'all'
+AUTHOR = 'author'
+JOURNAL = 'journal'
+TAG = 'tag'
+YEAR = 'publication_year'
+CATEGORIES = (ALL, AUTHOR, JOURNAL, TAG, YEAR)
 
-class MyStat(fuse.Stat):
-    def __init__(self):
-        self.st_mode = 0 
-        self.st_ino = 0 
-        self.st_dev = 0 
-        self.st_nlink = 0 
-        self.st_uid = 0 
-        self.st_gid = 0 
-        self.st_size = 0 
-        self.st_atime = 0 
-        self.st_mtime = 0 
-        self.st_ctime = 0 
+WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
-class DelegatedFS(fuse.Fuse):
-    def __init__(self, paths, *args, **kw):
-        fuse.Fuse.__init__(self, *args, **kw)
-        self.paths = paths
-        self.root = ['.', '..'] + sorted( self.paths.keys() ) 
+
+def to_name(text):
+    """A name for a directory: '/' can't be in one"""
+    return str(text).replace('/', SLASH)
+
+
+def from_name(name):
+    return name.replace(SLASH, '/')
+
+
+def author_name(author):
+    if author.given_name:
+        return to_name('%s, %s' % (author.surname, author.given_name))
+    return to_name(author.surname)
+
+
+def _seconds_to_ns(seconds):
+    return int(seconds * 1e9)
+
+
+class Index(object):
+    """
+    Every directory of the filesystem and the files in it, read from the
+    store at once.  Listing a directory of N files makes N+1 lookups, so
+    reading the store for each one would be slow; instead the index is
+    rebuilt only when the database file changes.
+    """
+    def __init__(self, store, doc_dir):
+        self.store = store
+        self.doc_dir = doc_dir
+        self.files = {}          # filename -> modification time (ns)
+        self.dirs = {c: {} for c in CATEGORIES if c != ALL}   # category -> name -> set(filename)
+        self._build()
+
+    def _add(self, category, name, filename):
+        if name:
+            self.dirs[category].setdefault(name, set()).add(filename)
+
+    def _build(self):
+        for tag in self.store.get_all_tag():
+            self.dirs[TAG].setdefault(to_name(tag.name), set())
+        for article in self.store.get_all_article():
+            filename = article.filename
+            if not filename:
+                continue
+            try:
+                self._add_article(article, filename)
+            except Exception:
+                # One bad record must not hide the rest of the library
+                LOG.exception('Indexing %s', filename)
+                self.files.setdefault(filename, None)
+
+    def _add_article(self, article, filename):
+        self.files[filename] = self._time(article)
+        for person in list(article.authors) + list(article.editors):
+            self._add(AUTHOR, author_name(person), filename)
+        issue = article.issue
+        if issue is not None and issue.journal is not None and issue.journal.title:
+            self._add(JOURNAL, to_name(issue.journal.title), filename)
+        for tag in article.tags:
+            self._add(TAG, to_name(tag.name), filename)
+        try:
+            year = article.get_publication_year()
+        except (IndexError, KeyError, AttributeError):
+            year = None
+        if year not in (None, ''):
+            self._add(YEAR, str(year), filename)
+
+    def _time(self, article):
+        """The publication date, or None to use the PDF's own time"""
+        try:
+            return _seconds_to_ns(article.get_earliest_publication().time())
+        except Exception:
+            pass
+        try:
+            # Dates kept only on the issue
+            pubs = sorted(article.issue.publications.values(), key=lambda p: p.time())
+            return _seconds_to_ns(pubs[0].time())
+        except Exception:
+            return None
+
+    def lookup(self, parts):
+        """
+        ('dir', [names]) or ('file', filename) for a path's parts;
+        None when there is no such path
+        """
+        depth = len(parts)
+        if depth == 0:
+            return ('dir', list(CATEGORIES))
+        category = parts[0]
+        if category not in CATEGORIES:
+            return None
+        if category == ALL:
+            if depth == 1:
+                return ('dir', list(self.files))
+            if depth == 2 and parts[1] in self.files:
+                return ('file', parts[1])
+            return None
+        entries = self.dirs[category]
+        if depth == 1:
+            return ('dir', list(entries))
+        if parts[1] not in entries:
+            return None
+        if depth == 2:
+            return ('dir', list(entries[parts[1]]))
+        if depth == 3 and parts[2] in entries[parts[1]]:
+            return ('file', parts[2])
+        return None
+
+
+def _errors(method):
+    """Turns an unexpected exception into EIO, after logging it"""
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except FuseOSError:
+            raise
+        except Exception:
+            LOG.exception('%s%r', method.__name__, args)
+            raise FuseOSError(errno.EIO)
+    wrapper.__name__ = method.__name__
+    wrapper.__doc__ = method.__doc__
+    return wrapper
+
+
+class XLibrisFS(mfusepy.Operations):
+    use_ns = True
+
+    def __init__(self, store, settings):
+        self.store = store
+        self.doc_dir = settings.doc_dir
+        self.db_file = settings.db_file
         self.uid = os.getuid()
         self.gid = os.getgid()
+        self.started = time.time_ns()
+        self._index = None
+        self._index_key = None
 
-    def getattr(self, path):
-        """
-        - st_mode (protection bits)
-        - st_ino (inode number)
-        - st_dev (device)
-        - st_nlink (number of hard links)
-        - st_uid (user ID of owner)
-        - st_gid (group ID of owner)
-        - st_size (size of file, in bytes)
-        - st_atime (time of most recent access)
-        - st_mtime (time of most recent content modification)
-        - st_ctime (platform dependent; time of most recent metadata change on Unix,
-                    or the time of creation on Windows).
-        """
-        LOG.debug("getattr: %s", path)
-        #TODO: revisit this last replacement
-        path=path.replace("\\ "," ").replace('\\\\', '\\')
-        parts=get_path_parts(path)
-        depth=len(parts)
+    # The index, rebuilt when the database changes
+    def index(self):
+        try:
+            st = os.stat(self.db_file)
+            key = (st.st_mtime_ns, st.st_size, st.st_ino)
+        except OSError:
+            key = None
+        if self._index is None or key != self._index_key or key is None:
+            self._index = Index(self.store, self.doc_dir)
+            self._index_key = key
+        return self._index
 
-        st = MyStat()
-        st.st_uid = self.uid
-        st.st_gid = self.gid
+    def invalidate(self):
+        self._index = None
 
-        if depth==0:
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-        elif depth==1 and parts[0] in self.paths:
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-        elif depth>1 and parts[0] in self.paths:
-            LOG.debug("Delegated FS object: %s",self.paths[parts[0]])
-            try:
-                if not self.paths[parts[0]].getattr(path,parts,depth,st):
-                    return -errno.ENOENT
-            except:
-                LOG.exception("getattr(%s)",path)
-                return -errno.ENOENT
-        else:
-            return -errno.ENOENT
-        return st
+    def _lookup(self, path):
+        parts = [p for p in path.split('/') if p]
+        found = self.index().lookup(parts)
+        if found is None:
+            raise FuseOSError(errno.ENOENT)
+        return parts, found
 
-    def readdir(self,path,offset):
-        LOG.debug("readdir: %s (%d)",path,offset)
-        #TODO: revisit this last replacement
-        path=path.replace("\\ "," ").replace('\\\\','\\')
-        parts=get_path_parts(path)
-        depth=len(parts)
-        # The root directory
-        if depth==0:
-            dirlist=self.root
-        # The directories just under root
-        elif parts[0] in self.paths:
-            dirlist=['.','..']
-            try:
-                self.paths[parts[0]].readdir(path,parts,depth,dirlist)
-            except:
-                LOG.exception("readdir(%s)",path)
+    def _pdf(self, filename):
+        return os.path.join(self.doc_dir, filename)
 
-        LOG.debug(dirlist)
-        for d in dirlist:
-            yield fuse.Direntry(d)
+    # Reading
+    @_errors
+    def getattr(self, path, fh=None):
+        parts, (kind, value) = self._lookup(path)
+        if kind == 'dir':
+            writable = len(parts) == 1 and parts[0] == TAG
+            return dict(st_mode=stat.S_IFDIR | (0o755 if writable else 0o555),
+                        st_nlink=2, st_uid=self.uid, st_gid=self.gid,
+                        st_atime=self.started, st_mtime=self.started, st_ctime=self.started)
+        try:
+            file_st = os.stat(self._pdf(value))
+        except FileNotFoundError:
+            LOG.warning('The PDF of %s is missing from %s', value, self.doc_dir)
+            raise FuseOSError(errno.ENOENT)
+        published = self.index().files.get(value) or file_st.st_mtime_ns
+        return dict(st_mode=stat.S_IFREG | 0o444, st_nlink=1, st_size=file_st.st_size,
+                    st_uid=self.uid, st_gid=self.gid,
+                    st_atime=published, st_mtime=published, st_ctime=file_st.st_ctime_ns)
 
-    def read ( self, path, length, offset ):
-        LOG.debug("read: %s (%d,%d)"%(path, length, offset))
-        path=path.replace("\\ "," ").replace('\\\\','\\')
-        parts=get_path_parts(path)
-        depth=len(parts)
-        if depth>0 and parts[0] in self.paths:
-                LOG.debug("Delegated FS object: %s",self.paths[parts[0]])
-                try:
-                    return self.paths[parts[0]].read(path,parts,depth,length,offset)
-                except:
-                    LOG.exception("read(%s, length: %d, offset: %d)",path,length,offset)
+    @_errors
+    def readdir(self, path, fh):
+        parts, (kind, names) = self._lookup(path)
+        if kind != 'dir':
+            raise FuseOSError(errno.ENOTDIR)
+        return ['.', '..'] + sorted(names)
 
-    def mkdir ( self, path, mode ):
-        path=path.replace("\\ "," ").replace('\\\\','\\')
-        parts=get_path_parts(path)
-        depth=len(parts)
-        LOG.debug("mkdir: %s %s", path, oct(mode))
-        if depth==0:
-            return -errno.ENOSYS
-        elif parts[0] in self.paths:
-            try:
-                if self.paths[parts[0]].mkdir(path,parts,depth,mode):
-                    return 0
-            except:
-                LOG.exception("mkdir(%s)",path)
-                return -errno.ENOENT
-        return -errno.ENOSYS
+    @_errors
+    def open(self, path, flags):
+        if flags & WRITE_FLAGS:
+            raise FuseOSError(errno.EROFS)
+        parts, (kind, value) = self._lookup(path)
+        if kind == 'dir':
+            raise FuseOSError(errno.EISDIR)
+        return os.open(self._pdf(value), os.O_RDONLY)
 
-    def open ( self, path, flags ):
-        LOG.debug("unhandled open: %s",path)
+    @_errors
+    def read(self, path, size, offset, fh):
+        return os.pread(fh, size, offset)
+
+    @_errors
+    def release(self, path, fh):
+        os.close(fh)
         return 0
 
-class XLDelegateFS(object):
-    def __init__(self,store,settings):
-        self.store=store
-        self.doc_dir=settings.doc_dir
+    @_errors
+    def statfs(self, path):
+        sv = os.statvfs(self.doc_dir)
+        return dict(f_bsize=sv.f_bsize, f_frsize=sv.f_frsize, f_blocks=sv.f_blocks,
+                    f_bfree=sv.f_bfree, f_bavail=sv.f_bavail, f_files=sv.f_files,
+                    f_ffree=sv.f_ffree, f_favail=sv.f_favail, f_namemax=255)
 
-    def _article_to_file(self,article):
-        return article.filename
+    # Tags are the only thing that can be changed
+    def _tag_path(self, path):
+        parts = [p for p in path.split('/') if p]
+        if len(parts) != 2 or parts[0] != TAG:
+            raise FuseOSError(errno.EROFS)
+        return from_name(parts[1])
 
-    def _file_to_article(self,filename):
-        article = self.store.get_article_by_filename(filename)
-        return article
+    @_errors
+    def mkdir(self, path, mode):
+        name = self._tag_path(path)
+        if self.store.get_tag_by_name(name) is not None:
+            raise FuseOSError(errno.EEXIST)
+        self.store.store_tag(Tag(name))
+        self.invalidate()
+        return 0
 
-    def _read(self,filename,length,offset):
-        filename=os.path.join(self.doc_dir,filename)
-        with open(filename,'rb') as f:
-            f.seek(offset)
-            return f.read(length)
+    @_errors
+    def rmdir(self, path):
+        name = self._tag_path(path)
+        tag = self.store.get_tag_by_name(name)
+        if tag is None:
+            raise FuseOSError(errno.ENOENT)
+        if len(self.store.get_article_from_tag(tag)) > 0:
+            raise FuseOSError(errno.ENOTEMPTY)
+        self.store.db.del_tag(tag.id)
+        self.invalidate()
+        return 0
 
-    def mkdir(self, path, parts, depth, mode):
-        print('*** mkdir', path, oct(mode))
-        return -errno.ENOSYS
-
-#
-# Author FS
-#
-class AuthorFS(XLDelegateFS):
-    def _author_to_dir(self,author):
-        return '%s, %s'%(author.surname, author.given_name)
-
-    def _dir_to_author(self,dirname):
-        surname,given_name=[ n.strip() for n in dirname.split(',') ] if ',' in dirname else [dirname,'']
-        return self.store.get_author_by_name(given_name,surname)
-
-    def getattr(self, path, parts, depth, st):
-        if depth==2:
-            # /author/[author]
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-            author=self._dir_to_author(parts[1])
-            if author==None:
-                return False
-        elif depth==3:
-            # /author/[author]/[title.pdf]
-            a=self._file_to_article(parts[2])
-            if a==None:
-                return False
-            filename=os.path.join(self.doc_dir,a.filename)
-            file_st=os.stat(filename)
-
-            st.st_mode = stat.S_IFREG | 0o444
-            st.st_nlink = 1 
-            st.st_size = file_st.st_size
-            st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
-        else:
-            return False
-        return True
-
-    def readdir(self,path,parts,depth,dirlist):
-        if depth==1:
-            # /author
-            authors=sorted( [self._author_to_dir(a) for a in self.store.get_all_author()] )
-            dirlist.extend(authors)
-        elif depth==2:
-            # /author/[author]
-            a=self._dir_to_author(parts[1])
-            if a!=None:
-                articles=sorted([self._article_to_file(article) for article in a.articles])
-                dirlist.extend(articles)
-
-    def read(self,path,parts,depth,length,offset):
-        return self._read(parts[2],length,offset)
 
 #
-# All Articles FS
+# Mounting
 #
-class AllArticleFS(XLDelegateFS):
+class MountError(Exception):
+    pass
 
-    def getattr(self, path, parts, depth, st):
-        if depth==2:
-            # /all/[article.filename]
-            a=self._file_to_article(parts[1])
-            if a==None:
-                return False
-            filename=os.path.join(self.doc_dir,a.filename)
-            file_st=os.stat(filename)
 
-            st.st_mode = stat.S_IFREG | 0o444
-            st.st_nlink = 1 
-            st.st_size = file_st.st_size
-            st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
-            LOG.debug("st : %s",st)
-        else:
-            return False
-        return True
+def _fusermount():
+    for name in ('fusermount3', 'fusermount'):
+        path = shutil.which(name)
+        if path:
+            return [path, '-u']
+    return ['umount']
 
-    def readdir(self,path,parts,depth,dirlist):
-        if depth==1:
-            # /all
-            articles=sorted([ self._article_to_file(a) for a in self.store.get_all_article() ])
-            dirlist.extend(articles)
 
-    def read(self,path,parts,depth,length,offset):
-        return self._read(parts[1],length,offset)
+def _mounts():
+    """(fstype, mountpoint, source) of each mount, from /proc"""
+    try:
+        with open('/proc/self/mounts') as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    unescape = lambda s: s.encode().decode('unicode_escape').encode('latin-1').decode('utf-8', 'replace')
+    mounts = []
+    for line in lines:
+        fields = line.split()
+        if len(fields) >= 3:
+            mounts.append((fields[2], unescape(fields[1]), unescape(fields[0])))
+    return mounts
 
-#
-# Journal FS
-#
-class JournalFS(XLDelegateFS):
-    def _journal_to_dir(self,journal):
-        return journal.title
 
-    def _dir_to_journal(self,dirname):
-        return self.store.get_journal_by_title(dirname)
+def state(mountpoint):
+    """
+    'unmounted', 'mounted' (a working xlibris mount), 'stale' (an xlibris
+    whose process has gone: 'Transport endpoint is not connected') or
+    'other' (something else is mounted there)
+    """
+    try:
+        os.stat(mountpoint)
+    except OSError as e:
+        if e.errno == errno.ENOTCONN:
+            return 'stale'
+        if e.errno == errno.ENOENT:
+            return 'unmounted'
+        raise
+    for fstype, point, source in _mounts():
+        if point == mountpoint:
+            if fstype.startswith('fuse') and source == FSNAME:
+                return 'mounted'
+            return 'other'
+    return 'unmounted'
 
-    def getattr(self, path,parts,depth,st):
-        if depth==2:
-            # /journal/[journal.title]
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-            journal=self._dir_to_journal(parts[1])
-            if journal==None:
-                return False
-        elif depth==3:
-            # /journal/[journal]/[article.filename]
-            a=self._file_to_article(parts[2])
-            if a==None:
-                return False
-            filename=os.path.join(self.doc_dir,a.filename)
-            file_st=os.stat(filename)
 
-            st.st_mode = stat.S_IFREG | 0o444
-            st.st_nlink = 1 
-            st.st_size = file_st.st_size
-            st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
-        else:
-            return False
-        return True
+def unmount(mountpoint):
+    result = subprocess.run(_fusermount() + [mountpoint], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise MountError((result.stderr or result.stdout).strip() or
+                         'Could not unmount %s' % mountpoint)
 
-    def readdir(self,path,parts,depth,dirlist):
-        if depth==1:
-            # /journal
-            journals=sorted([self._journal_to_dir(j) for j in self.store.get_all_journal()])
-            dirlist.extend(journals) 
-        elif depth==2:
-            # /journal/[journal.title]
-            j=self._dir_to_journal(parts[1])
-            if j!=None:
-                for i in j.issues:
-                    articles = sorted([self._article_to_file(a) for a in i.articles])
-                    dirlist.extend(articles)
 
-    def read(self,path,parts,depth,length,offset):
-        return self._read(parts[2],length,offset)
-
-#
-# Publication Year FS
-#
-class PubYearFS(XLDelegateFS):
-    def getattr(self, path,parts,depth,st):
-        if depth==2:
-            # /publication_year/[year]
-            if int(parts[1]) not in self.store.get_publication_years():
-                return False
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-        elif depth==3:
-            # /publication_year/[year]/[article.filename]
-            a=self._file_to_article(parts[2])
-            if a==None:
-                return False
-            filename=os.path.join(self.doc_dir,a.filename)
-            file_st=os.stat(filename)
-            st.st_mode = stat.S_IFREG | 0o444
-            st.st_nlink = 1 
-            st.st_size = file_st.st_size
-            st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
-        else:
-            return False
-        return True
-
-    def readdir(self,path,parts,depth,dirlist):
-        if depth==1:
-            # /publication_year
-            years=[str(y) for y in sorted(self.store.get_publication_years())]
-            dirlist.extend(years) 
-        elif depth==2:
-            # /publication_year/[year]
-            articles=sorted([self._article_to_file(a) for a in self.store.get_article_from_year(parts[1])])
-            dirlist.extend(articles) 
-
-    def read(self,path,parts,depth,length,offset):
-        return self._read(parts[2],length,offset)
-
-#
-# Title FS
-#
-class TitleFS(XLDelegateFS):
-    def getattr(self, path,parts,depth,st):
-        if depth==1:
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-        return True
-
-    def readdir(self,path,parts,depth,dirlist):
-        pass
-
-    def read(self,path,parts,depth,length,offset):
-        return self._read(parts[2],length,offset)
-
-#
-# Tag FS
-#
-class TagFS(XLDelegateFS):
-    def _tag_to_dir(self,tag):
-        return tag.name
-
-    def _dir_to_tag(self,dirname):
-        return self.store.get_tag_by_name(dirname)
-
-    def getattr(self, path,parts,depth,st):
-        if depth==2:
-            # /tag/[tag.name]
-            st.st_mode = stat.S_IFDIR | 0o555
-            st.st_nlink = 2 
-            tag=self._dir_to_tag(parts[1])
-            if tag==None:
-                return False
-        elif depth==3:
-            # /tag/[tag.name]/[article.filename]
-            a=self._file_to_article(parts[2])
-            LOG.debug(a)
-            if a==None:
-                return False
-            filename=os.path.join(self.doc_dir,a.filename)
-            file_st=os.stat(filename)
-
-            st.st_mode = stat.S_IFREG | 0o444
-            st.st_nlink = 1 
-            st.st_size = file_st.st_size
-            st.st_atime = st.st_stime = st.st_mtime = a.get_earliest_publication().time()
-        else:
-            return False
-        return True
-
-    def readdir(self,path,parts,depth,dirlist):
-        if depth==1:
-            # /tag
-            dirlist.extend(sorted([t.name for t in self.store.get_all_tag()])) 
-        elif depth==2:
-            # /tag/[tag.name]
-            t=self._dir_to_tag(parts[1])
-            if t != None:
-                    dirlist.extend( sorted([self._article_to_file(a) for a in t.articles]) )
-
-    def read(self,path,parts,depth,length,offset):
-        return self._read(parts[2],length,offset)
-
-    def mkdir(self, path, parts, depth, mode):
-        if depth==2:
-            t=Tag(parts[1])
-            self.store.store_tag(t)
-            return True
+def mount(store, settings, mountpoint, foreground=False, debug=False, options=(), record=None):
+    """
+    Mounts the library at mountpoint.  An earlier xlibris left mounted there
+    by a crash is unmounted first.  Unless foreground, this returns once the
+    filesystem is mounted and a background process serves it.  record, a
+    file, holds the mountpoint while it is mounted.
+    """
+    mountpoint = os.path.abspath(mountpoint)
+    current = state(mountpoint)
+    if current == 'mounted':
+        if record:
+            _write(record, mountpoint)
         return False
+    if current == 'other':
+        raise MountError('Something else is mounted at %s' % mountpoint)
+    if current == 'stale':
+        LOG.info('Unmounting a stale xlibris mount at %s', mountpoint)
+        unmount(mountpoint)
+    os.makedirs(mountpoint, exist_ok=True)
+    if os.listdir(mountpoint):
+        raise MountError('%s is not empty' % mountpoint)
 
-class XLibrisFS(DelegatedFS):
-    def __init__(self, store, settings, *args, **kw):
-        paths={
-        "all":AllArticleFS(store,settings),
-        "author":AuthorFS(store,settings),
-        "journal":JournalFS(store,settings),
-        "tag":TagFS(store,settings),
-        "publication_year":PubYearFS(store,settings),
-#        "title":TitleFS(store,settings)
-        }
-        DelegatedFS.__init__(self, paths,*args, **kw)
-        LOG.debug("Init complete.")
+    kwargs = {}
+    for option in options:
+        key, _, value = option.partition('=')
+        kwargs[key] = value if value else True
+    kwargs.update(fsname=FSNAME, subtype=FSNAME, foreground=foreground or debug,
+                  debug=debug, nothreads=True, default_permissions=True)
+    # The record is written first: in the background, the process that
+    # mounts is not the one left running, and it exits as soon as the
+    # filesystem is up
+    if record:
+        _write(record, mountpoint)
+    try:
+        mfusepy.FUSE(XLibrisFS(store, settings), mountpoint, **kwargs)
+    except RuntimeError as e:
+        if record:
+            _clear(record, mountpoint)
+        raise MountError('Could not mount %s: %s' % (mountpoint, e))
+    # Unmounted
+    if record:
+        _clear(record, mountpoint)
+    return True
 
 
-##   def getxattr(self, *args,**kwargs):
-##       LOG.debug("getxattr: %s",args)
-##       LOG.debug("getxattr: %s",kwargs)
-##       return -errno.ENOENT
-##
-##   def listxattr(self,*args,**kwargs):
-##       LOG.debug("listxattr: %s",args)
-##       LOG.debug("listxattr: %s",kwargs)
-##       return ['doi']
-#
-#   def getxattr(self, path, name, size):
-#       LOG.debug("getxattr path: %s",path)
-#       LOG.debug("getxattr name: %s",name)
-#       LOG.debug("getxattr size: %d",size)
-#       val = name.swapcase() + '@' + path
-#       if size == 0:
-#           # We are asked for size of the value.
-#           return len(val)
-#       return val
-#
-#
-#   def listxattr(self, path, size):
-#       LOG.debug("listxattr path: %s",path)
-#       LOG.debug("listxattr size: %d",size)
-#       # We use the "user" namespace to please XFS utils
-#       aa = ["user." + a for a in ("foo", "bar")]
-#       if size == 0:
-#           # We are asked for size of the attr list, ie. joint size of attrs
-#           # plus null separators.
-#           return len("".join(aa)) + len(aa)
-#       return aa
-#
-#   def getattr(self, path):
-#       """
-#       - st_mode (protection bits)
-#       - st_ino (inode number)
-#       - st_dev (device)
-#       - st_nlink (number of hard links)
-#       - st_uid (user ID of owner)
-#       - st_gid (group ID of owner)
-#       - st_size (size of file, in bytes)
-#       - st_atime (time of most recent access)
-#       - st_mtime (time of most recent content modification)
-#       - st_ctime (platform dependent; time of most recent metadata change on Unix,
-#                   or the time of creation on Windows).
-#       """
-#       LOG.debug("getattr: %s",path)
-#       parts=get_path_parts(path)
-#       depth=len(parts)
-#
-#       st = MyStat()
-#       st.st_uid = self.uid
-#       st.st_gid = self.gid
-#
-#       if path == '/' or path in ROOT:
-#           st.st_mode = stat.S_IFDIR | 0755
-#           st.st_nlink = 2 
-#       elif depth==2 and parts[0]=="author":
-#           d=parts[1]
-#           surname,given_name=[ unicode(n.strip(),"utf-8") for n in d.split(',') ]
-#           author=self.store.find_author(given_name,surname)
-#           if not author:
-#               return -errno.ENOENT
-#           st.st_mode = stat.S_IFDIR | 0755
-#           st.st_nlink = 2 
-#           st.st_mode = stat.S_IFREG | 0444
-#           st.st_nlink = 1 
-#           st.st_size = 42
-#       else:
-#           return -errno.ENOENT
-#       return st
-#
-#   def readdir(self,path,offset):
-#       LOG.debug("readattr: %s (%d)",path,offset)
-#       dirlist=['.','..']
-#       # The root directory
-#       if path=='/':
-#           dirlist.extend( [d[1:] for d in ROOT])
-#       # The directories just under root
-#       if path in ROOT:
-#           if path=="/author":
-#               dirlist.extend( [(a['surname']+', '+a['given_name']).encode("utf-8") for a in self.store.search_author()] )
-#
-#       LOG.debug(dirlist)
-#       for r in dirlist:
-#           yield fuse.Direntry(r)
+def _write(record, mountpoint):
+    with open(record, 'w') as f:
+        f.write(mountpoint)
 
-#    def open ( self, path, flags ):
-#        LOG.debug("unhandled open: %s",path)
-#        return 0
 
-#   def read ( self, path, length, offset ):
-#       LOG.debug("read: %s (%d,%d)"%(path, length, offset))
-#       return "hello world"
-
-    def getdir(self, path):
-        """
-        return: [[('file1', 0), ('file2', 0), ... ]]
-        """
-        print(('*** getdir : %s'%path))
-        return [('file1', 0), ('file2', 0)]
-        #return -errno.ENOSYS
-
-    def mythread ( self ):
-        print('*** mythread')
-        return -errno.ENOSYS
-
-    def chmod ( self, path, mode ):
-        print('*** chmod', path, oct(mode))
-        return -errno.ENOSYS
-
-    def chown ( self, path, uid, gid ):
-        print('*** chown', path, uid, gid)
-        return -errno.ENOSYS
-
-    def fsync ( self, path, isFsyncFile ):
-        print('*** fsync', path, isFsyncFile)
-        return -errno.ENOSYS
-
-    def link ( self, targetPath, linkPath ):
-        print('*** link', targetPath, linkPath)
-        return -errno.ENOSYS
-
-#    def mkdir ( self, path, mode ):
-#        print '*** mkdir', path, oct(mode)
-#        return -errno.ENOSYS
-
-    def mknod ( self, path, mode, dev ):
-        print('*** mknod', path, oct(mode), dev)
-        return -errno.ENOSYS
-
-    def readlink ( self, path ):
-        print('*** readlink', path)
-        return -errno.ENOSYS
-
-    def release ( self, path, flags ):
-        print('*** release', path, flags)
-        return -errno.ENOSYS
-
-    def rename ( self, oldPath, newPath ):
-        print('*** rename', oldPath, newPath)
-        return -errno.ENOSYS
-
-    def rmdir ( self, path ):
-        print('*** rmdir', path)
-        return -errno.ENOSYS
-
-    def statfs ( self ):
-        print('*** statfs')
-        return -errno.ENOSYS
-
-    def symlink ( self, targetPath, linkPath ):
-        print('*** symlink', targetPath, linkPath)
-        return -errno.ENOSYS
-
-    def truncate ( self, path, size ):
-        print('*** truncate', path, size)
-        return -errno.ENOSYS
-
-    def unlink ( self, path ):
-        print('*** unlink', path)
-        return -errno.ENOSYS
-
-    def utime ( self, path, times ):
-        print('*** utime', path, times)
-        return -errno.ENOSYS
-
-    def write ( self, path, buf, offset ):
-        print('*** write', path, buf, offset)
-        return -errno.ENOSYS
+def _clear(record, mountpoint):
+    try:
+        with open(record) as f:
+            if f.read().strip() != mountpoint:
+                return
+        open(record, 'w').close()
+    except OSError:
+        pass

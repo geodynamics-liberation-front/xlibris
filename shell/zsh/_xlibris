@@ -31,6 +31,7 @@ _xlibris() {
 					check\:Check\ the\ XLibris\ environment \
 					import\:import\ document \
 					mount\:Mount\ the\ XLibris\ database \
+					unmount\:Unmount\ the\ XLibris\ database \
 					setup\:Setup\ the\ XLibris\ environment \
 					tag\:Tag\ a\ document \
 					untag\:Untag\ a\ document \
@@ -101,7 +102,13 @@ _xlibris() {
 					return 0
 				;;
 				(mount)
-					return 0
+					_arguments '(-f --foreground)'{-f,--foreground}'[stay in the foreground]' \
+						'(-d --debug)'{-d,--debug}'[show each FUSE request]' \
+						'*-o[FUSE mount options]:options:' \
+						'1:mountpoint:_files -/'
+				;;
+				(unmount|umount)
+					_arguments '1:mountpoint:_files -/'
 				;;
 			esac
     esac

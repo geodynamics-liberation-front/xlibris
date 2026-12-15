@@ -7,7 +7,6 @@ from . import lookup
 from .lookup import dois_for_pii, dois_for_title
 import os
 import shutil
-import sys
 from . import settings
 import stat
 import traceback
@@ -365,17 +364,58 @@ def edit(filename,assignments=None):
         _interaction.write(message+'.\n')
     return True
 
-def mount(mountpoint,fuse_args):
+MOUNT_RECORD=os.path.join('~','.xlibrismount')
+
+def _mount_record():
+    return os.path.expanduser(MOUNT_RECORD)
+
+def mounted_at():
+    """Where xlibris was last mounted, or None"""
+    try:
+        with open(_mount_record()) as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+def mount(mountpoint,foreground=False,debug=False,options=()):
+    """Mounts the library; True on success or if it already was"""
     # Imported here so that only mounting needs FUSE installed
-    from . import xlibris_fs as xlfs
-    LOG.debug("Mount filesystem")
-    LOG.debug("mountpoint: %s",mountpoint)
-    LOG.debug("original sys.argv: %s",sys.argv)
-    sys.argv=[sys.argv[0],mountpoint]+fuse_args
-    LOG.debug("modified sys.argv: %s",sys.argv)
-    fs=xlfs.XLibrisFS(settings.settings.store,settings.settings)
-    fs.parse(errex=1)
-    fs.main()
+    try:
+        from . import xlibris_fs as xlfs
+    except (ImportError, OSError) as e:
+        print("Mounting needs mfusepy and the FUSE library (fuse3): %s" % e)
+        return False
+    LOG.debug("Mount filesystem at %s", mountpoint)
+    try:
+        if not xlfs.mount(settings.settings.store, settings.settings, mountpoint,
+                          foreground=foreground, debug=debug, options=options,
+                          record=_mount_record()):
+            print("xlibris is already mounted at %s" % mountpoint)
+    except xlfs.MountError as e:
+        print(e)
+        return False
+    return True
+
+def unmount(mountpoint=None):
+    """Unmounts the library; True on success or if it wasn't mounted"""
+    try:
+        from . import xlibris_fs as xlfs
+    except (ImportError, OSError) as e:
+        print("Unmounting needs mfusepy and the FUSE library (fuse3): %s" % e)
+        return False
+    mountpoint=os.path.abspath(mountpoint or mounted_at() or settings.settings.mountpoint_dir)
+    if xlfs.state(mountpoint) in ('mounted','stale'):
+        try:
+            xlfs.unmount(mountpoint)
+        except xlfs.MountError as e:
+            print(e)
+            return False
+    else:
+        print("xlibris is not mounted at %s" % mountpoint)
+    record=mounted_at()
+    if record==mountpoint:
+        open(_mount_record(),'w').close()
+    return True
 
 def setup(rc):
     settings.write_default(rc)

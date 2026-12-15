@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='alias bibtex edit remove check import mount setup tag untag'
+    COMMANDS='alias bibtex edit remove check import mount unmount umount setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\
@@ -81,7 +81,10 @@ _xlibris()
     	COMPREPLY=()
         ;;
       mount)
-    	COMPREPLY=()
+    	COMPREPLY=( $( compgen -W "-f --foreground -d --debug -o" -- $cur ) $( compgen -d -- $cur ) )
+        ;;
+      unmount|umount)
+    	COMPREPLY=( $( compgen -d -- $cur ) )
         ;;
       *)
         completions="$COMMANDS $COMMON_OPTIONS"

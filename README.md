@@ -8,7 +8,8 @@ Requirements
 
 - Python 3.12 or later (developed against Python 3.15)
 - `pdftotext` from poppler-utils
-- FUSE 2 and its headers (`libfuse-dev` on Debian/Ubuntu) to build `fuse-python`
+- FUSE 3 (the `fuse3` package on Debian/Ubuntu) or FUSE 2, to mount the
+  library. Nothing is compiled: `mfusepy` loads libfuse directly.
 
 Install
 -------
@@ -65,6 +66,34 @@ volume, issue, book_title, publisher, isbn, type and url. A journal's title
 and abbreviation change it for all its articles; changing the volume, issue
 or book title moves just this article. The PDF is renamed when its name
 changes.
+
+The filesystem
+--------------
+
+    xlibris mount                 # at mountpoint_dir from the settings
+    xlibris mount ~/papers        # or anywhere else
+    xlibris unmount
+
+The library appears as read-only folders of PDFs:
+
+    all/                          every PDF
+    author/Surname, Given/        PDFs an author wrote or edited
+    journal/Title/                a journal's, book series' or book's PDFs
+    tag/name/                     a tag's PDFs
+    publication_year/1998/        PDFs by year
+
+Imports, edits and tags show up without remounting. `mkdir tag/name`
+creates a tag and `rmdir` removes an empty one; nothing else can be
+changed through the mount. A '/' in a journal or author name is shown
+as '\'.
+
+`xlibris mount` does nothing if the library is already mounted, and if
+an earlier xlibris crashed and left "Transport endpoint is not connected"
+behind, it unmounts that first. `-f` keeps it in the foreground and `-d`
+shows each FUSE request, for debugging; `-o allow_other` and other FUSE
+options are passed on. `shell/bash/bashrc` and `shell/zsh/zshrc` mount the
+library when a shell starts, and set `XLIBRIS_MOUNT`, which the completion
+scripts use.
 
 Tests
 -----
