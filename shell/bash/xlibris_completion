@@ -1,0 +1,87 @@
+logcomp() {
+	echo "$@" >> ~/complog
+}
+
+_xlibris()
+{
+    local cur prev completions cmd cmdpos cword
+	local mountpoint=${XLIBRIS_MOUNT}
+
+    COMPREPLY=()
+    cur=${COMP_WORDS[COMP_CWORD]}
+    prev=${COMP_WORDS[COMP_CWORD-1]}
+	cmd=''
+	n=1
+
+	for cword in "${COMP_WORDS[@]:1}"; do
+		if [[ $cword != -* ]]; then
+			cmd=$cword
+			cmdpos=$n
+			break	
+		n=$(($n+1))
+		fi
+	done
+
+    COMMANDS='alias bibtex remove check import mount setup tag'
+
+    COMMON_OPTIONS='\
+      -h --help\
+      -v --rc'
+
+    case "${cmd}" in
+      import)
+		_filedir '@(pdf)'
+        ;;
+      bibtex)
+        completions="$COMMON_OPTIONS $CERT_OPTIONS"
+    	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
+        ;;
+      remove)
+        completions="$COMMON_OPTIONS $CERT_OPTIONS"
+    	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
+        ;;
+      tag)
+		if [[ "${prev}" = "tag" ]]; then
+			_filedir '@(pdf)'
+		else
+			tags=()
+			for t in $XLIBRIS_MOUNT/tag/*; do
+				tag=$(basename "$t")
+				escaped_tag="$(printf '%q' "$tag" )"
+				if [[ "$escaped_tag" == "${cur}"* ]]; then
+					tags+=( "$tag"  )
+				fi
+			done
+			COMPREPLY=( "${tags[@]}" )
+		fi
+        ;;
+      alias)
+		authors=()
+		for a in $XLIBRIS_MOUNT/author/*; do
+			author=$(basename "$a")
+			escaped_author="$(printf '%q' "$author" )"
+			if [[ "$escaped_author" == "${cur}"* ]]; then
+				authors+=( "$author"  )
+			fi
+		done
+		COMPREPLY=( "${authors[@]}" )
+        ;;
+      setup)
+    	COMPREPLY=()
+        ;;
+      check)
+    	COMPREPLY=()
+        ;;
+      mount)
+    	COMPREPLY=()
+        ;;
+      *)
+        completions="$COMMANDS $COMMON_OPTIONS"
+    	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
+        ;;
+    esac
+
+    return 0
+}
+
+complete -o filenames -F _xlibris $filenames xlibris

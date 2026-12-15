@@ -1,0 +1,8 @@
+# xlibris start
+XLIBRIS_MOUNT=$(cat ${HOME}/.xlibrismount)
+if [ "${XLIBRIS_MOUNT}" = "" ]; then
+	xlibris mount
+	XLIBRIS_MOUNT=$(cat ${HOME}/.xlibrismount)
+fi
+export XLIBRIS_MOUNT
+# xlibris end
