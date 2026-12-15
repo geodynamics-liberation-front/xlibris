@@ -573,8 +573,15 @@ class XLibrisStore(object):
         except sqlite3.IntegrityError:
             pass
     def untag_article(self,article,tag=None):
+        """
+        Removes a tag from the article, or all its tags for None.  A tag
+        no article has any more is deleted; other unused tags, such as
+        ones just made, are left alone.
+        """
         if tag==None:
+            tag_ids=[r['id'] for r in self.db.get_tag_from_article(article.id)]
             self.db.del_article_tag(article.id)
         else:
+            tag_ids=[tag.id]
             self.db.del_article_tag(article.id,tag.id)
-        self.db.del_orphan_tag()
+        self.db.del_orphan_tag(tag_ids)

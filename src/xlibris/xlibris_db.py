@@ -335,14 +335,16 @@ class XLibrisDB(Database):
         return self._get_rows('tag',like={'tag':tag},equal={})
     def update_tag(self,id,name):
         return self._update('tag',{'name':name},{'id':id})
-    def del_orphan_tag(self):
-        sql="""DELETE FROM tag WHERE id IN (
-                SELECT tag.id FROM tag LEFT OUTER JOIN article_tag 
-                    ON tag.id=article_tag.tag_id 
-                    WHERE article_id is null);"""
+    def del_orphan_tag(self,tag_ids):
+        """Deletes those of the tags that no article has"""
+        tag_ids=list(tag_ids)
+        if not tag_ids:
+            return 0
+        sql="""DELETE FROM tag WHERE id IN (%s) AND id NOT IN (
+                SELECT tag_id FROM article_tag);"""%','.join('?'*len(tag_ids))
         conn = self._get_db()
         cur = conn.cursor()
-        cur.execute(sql)
+        cur.execute(sql,tag_ids)
         conn.commit()
         rowcount = cur.rowcount
         cur.close()

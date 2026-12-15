@@ -362,15 +362,27 @@ def tag(filenames,tags):
                 % os.path.basename(filename))
 
 def untag(filenames,tags=[]):
+    """Removes the tags from the articles, or all their tags if none are named"""
     store=settings.settings.store
-    ts=[store.get_tag_by_name(tag) for tag in tags]
+    ts=[]
+    for name in tags:
+        tag=store.get_tag_by_name(name)
+        if tag==None:
+            # Not None: that would remove every tag
+            _interaction.error('There is no tag %s' % name)
+        else:
+            ts.append(tag)
+    if tags and not ts:
+        return
     for filename in filenames:
         article=store.get_article_by_filename(filename)
         if article != None:
-            if len(ts)==0:
-                ts=[tag for tag in article.tags]
-            for t in ts:
-                store.untag_article(article,t)
+            with store.db.transaction():
+                if tags:
+                    for t in ts:
+                        store.untag_article(article,t)
+                else:
+                    store.untag_article(article)
         else:
             _interaction.error('Unable to find article for file %s' 
                 % os.path.basename(filename))
