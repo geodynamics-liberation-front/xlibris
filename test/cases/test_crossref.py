@@ -54,12 +54,32 @@ ARTICLES = {
         volume='496', issue='7445', pages=(363, 366), year='2013'),
 }
 
+
 BOOK_CHAPTER = '10.1016/S0091-679X(08)85016-9'
+
+# A chapter: the series stands in for the journal, and the record lists no authors
+ARTICLES[BOOK_CHAPTER] = dict(
+    title='Engineering FRET Constructs Using CFP and YFP',
+    authors=[],
+    journal='Methods in Cell Biology',
+    issn={'print': '0091679X'},
+    volume='85', issue='', pages=(381, 393), year='2008')
+
+
+def parse(text):
+    import xlibris.crossref as crossref
+    return crossref.parse_doi_xml(crossref.parse_unixref(text))
+
+
+def without(text, start, end):
+    """text with everything from start up to and including end removed"""
+    i = text.index(start)
+    return text[:i] + text[text.index(end, i) + len(end):]
 
 
 class ParseTests(unittest.TestCase):
-    def assertArticle(self, doi, expected):
-        a = fixtures.parse_fixture(doi)
+    def assertArticle(self, doi, expected, article=None):
+        a = article or fixtures.parse_fixture(doi)
         self.assertEqual(a.doi, doi)
         self.assertEqual(a.title, expected['title'])
         self.assertEqual([(au.given_name, au.surname) for au in a.authors], expected['authors'])
@@ -70,21 +90,36 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(a.get_publication_year(), expected['year'])
         self.assertTrue(a.url.startswith('http'))
 
-    def test_journal_articles(self):
+    def test_captured_records(self):
         for doi, expected in ARTICLES.items():
             with self.subTest(doi=doi):
                 self.assertArticle(doi, expected)
 
     def test_every_capture_is_covered(self):
-        self.assertEqual(set(fixtures.captured_dois()), set(ARTICLES) | {BOOK_CHAPTER})
+        self.assertEqual(set(fixtures.captured_dois()), set(ARTICLES))
 
-    # Book chapters have no <journal> and, here, no contributors.
-    # parse_doi_xml assumes both, so the chapter cannot be read.
-    @unittest.expectedFailure
-    def test_book_chapter(self):
-        a = fixtures.parse_fixture(BOOK_CHAPTER)
-        self.assertEqual(a.title, 'Engineering FRET Constructs Using CFP and YFP')
-        self.assertEqual((a.first_page, a.last_page), (381, 393))
+    def test_book_outside_a_series(self):
+        # The book's own title stands in for the journal, with no ISSN
+        text = without(fixtures.read_fixture(BOOK_CHAPTER), '<series_metadata', '</series_metadata>')
+        text = text.replace('book_series_metadata', 'book_metadata')
+        expected = dict(ARTICLES[BOOK_CHAPTER], journal='Fluorescent Proteins', issn={})
+        self.assertArticle(BOOK_CHAPTER, expected, parse(text))
+
+    def test_journal_article_without_issue(self):
+        doi = '10.1038/nature09828'
+        text = without(fixtures.read_fixture(doi), '<journal_issue', '</journal_issue>')
+        expected = dict(ARTICLES[doi], volume='', issue='')
+        self.assertArticle(doi, expected, parse(text))
+
+    def test_whole_book_is_not_an_article(self):
+        text = without(fixtures.read_fixture(BOOK_CHAPTER), '<content_item', '</content_item>')
+        self.assertIsNone(parse(text))
+
+    def test_unsupported_record_type(self):
+        self.assertIsNone(parse(
+            '<?xml version="1.0"?><doi_records><doi_record><crossref>'
+            '<dissertation><titles><title>A thesis</title></titles></dissertation>'
+            '</crossref></doi_record></doi_records>'))
 
     def test_unknown_doi(self):
         import xlibris.crossref as crossref

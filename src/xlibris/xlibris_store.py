@@ -351,6 +351,12 @@ class XLibrisStore(object):
                 if journal_row:
                     journal.id=journal_row['id']
                     journal._store=self
+        if journal.id == None:
+            # Journals without an ISSN, such as books outside a series
+            journal_row=self.db.get_journal_by_title(journal.title)
+            if journal_row:
+                journal.id=journal_row['id']
+                journal._store=self
         if journal.id != None:
             self.db.update_journal(journal.id,journal.title,journal.abbreviation)
         else:

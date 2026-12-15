@@ -55,161 +55,143 @@ def get_doi_xml(doi_number):
     return parse_unixref(text)
 
 def parse_doi_xml(doi_xml):
-    journal_xml=doi_xml.doi_record.crossref.journal
-    if journal_xml != None:
-        # Process the Journal
-        #   <journal_metadata language="en">
-        #       <full_title>Brain Cell Biology</full_title>
-        #       <abbrev_title>Brain Cell Bio</abbrev_title>
-        #       <issn media_type="print">1559-7105</issn>
-        #       <issn media_type="electronic">1559-7113</issn>
-        #   </journal_metadata>
-        journal=Journal('','')
-        journal_metadata_xml=journal_xml.journal_metadata
-        if journal_metadata_xml!=None:
-            journal.title=tostr(journal_xml.full_title)
-            for issn in journal_metadata_xml.findAll('issn'):
-                media_type=''
-                if 'media_type' in issn.attrs:
-                    media_type=issn.attrs['media_type']
-                journal.issn[media_type]=tostr(issn)
+    """
+    Builds an Article from a <doi_records> element.  Journal articles and
+    book chapters are supported; for a chapter the book series, or the book
+    when it is not part of a series, stands in for the journal.  Returns
+    None for other kinds of record.
+    """
+    record_xml=doi_xml.doi_record.crossref
+    journal_xml=record_xml.find('journal',recursive=False)
+    book_xml=record_xml.find('book',recursive=False)
+    if journal_xml!=None:
+        issue=parse_journal_issue(journal_xml)
+        document_xml=journal_xml.find('journal_article',recursive=False)
+    elif book_xml!=None:
+        issue=parse_book_issue(book_xml)
+        document_xml=book_xml.find('content_item',recursive=False)
+    else:
+        LOG.debug('Unsupported CrossRef record: %s',[t.name for t in record_xml.find_all(recursive=False)])
+        return None
+    if document_xml==None:
+        # e.g. the DOI of a whole book or journal rather than of one item in it
+        LOG.debug('CrossRef record has no article or chapter')
+        return None
+    return parse_document(document_xml,issue)
 
-        # Get the journal issue
-        #   <journal_issue>
-        #       <publication_date media_type="print">
-        #           <month>8</month>
-        #           <year>2008</year>
-        #       </publication_date>
-        #       <journal_volume>
-        #           <volume>36</volume>
-        #       </journal_volume>
-        #       <issue>1-4</issue>
-        #   </journal_issue>
-            issue_xml=doi_xml.doi_record.crossref.journal.journal_issue
+def parse_journal_issue(journal_xml):
+    #   <journal_metadata language="en">
+    #       <full_title>Brain Cell Biology</full_title>
+    #       <issn media_type="print">1559-7105</issn>
+    #   </journal_metadata>
+    #   <journal_issue>
+    #       <publication_date media_type="print"><month>8</month><year>2008</year></publication_date>
+    #       <journal_volume><volume>36</volume></journal_volume>
+    #       <issue>1-4</issue>
+    #   </journal_issue>
+    journal=Journal('','')
+    metadata_xml=journal_xml.find('journal_metadata',recursive=False)
+    if metadata_xml!=None:
+        journal.title=tostr(metadata_xml.find('full_title'))
+        add_issns(journal,metadata_xml)
+    issue_xml=journal_xml.find('journal_issue',recursive=False)
+    volume=''
+    issue_number=''
+    if issue_xml!=None:
+        volume_xml=issue_xml.find('journal_volume')
+        if volume_xml!=None:
+            volume=tostr(volume_xml.find('volume'))
+        issue_number=tostr(issue_xml.find('issue',recursive=False))
+    issue=Issue(volume,issue_number)
+    issue.journal=journal
+    if issue_xml!=None:
+        add_publications(issue,issue_xml)
+    return issue
 
-        vol_xml=issue_xml.journal_volume.volume
-        if vol_xml!=None:
-            volume=tostr(issue_xml.journal_volume.volume)
-        else:
-            volume=''
+def parse_book_issue(book_xml):
+    #   <book_series_metadata>              (or book_metadata, book_set_metadata)
+    #       <series_metadata>
+    #           <titles><title>Methods in Cell Biology</title></titles>
+    #           <issn media_type="print">0091679X</issn>
+    #       </series_metadata>
+    #       <titles><title>Fluorescent Proteins</title></titles>
+    #       <volume>85</volume>
+    #       <publication_date media_type="print"><year>2008</year></publication_date>
+    #   </book_series_metadata>
+    journal=Journal('','')
+    issue=Issue('','')
+    issue.journal=journal
+    metadata_xml=book_xml.find(['book_series_metadata','book_metadata','book_set_metadata'],recursive=False)
+    if metadata_xml==None:
+        return issue
+    series_xml=metadata_xml.find('series_metadata',recursive=False)
+    if series_xml!=None:
+        journal.title=title_of(series_xml)
+        add_issns(journal,series_xml)
+    else:
+        journal.title=title_of(metadata_xml)
+    issue.volume=tostr(metadata_xml.find('volume',recursive=False))
+    add_publications(issue,metadata_xml)
+    return issue
 
-        issue_number_xml=issue_xml.issue
-        if issue_number_xml!=None:
-            issue_number=tostr(issue_number_xml)
-        else:
-            issue_number=''
-
-        issue=Issue(volume,issue_number)
-        issue.journal=journal
-
-        for pub_date in issue_xml.findAll('publication_date'):
-            media_type=''
-            if 'media_type' in pub_date.attrs:
-                media_type=pub_date.attrs['media_type']
-            pub=Publication(media_type,
-                            tostr(pub_date.year),
-                            tostr(pub_date.month),
-                            tostr(pub_date.day))
-            issue.add_publication(pub)
-
-    # Get the journal article
-    #   <journal_article publication_type="full_text">
-    #     <titles>
-    #       <title>Development of microscopic systems for high-speed dual-excitation ratiometric Ca2+ imaging</title>
-    #     </titles>
-    #     <contributors>
+def parse_document(document_xml,issue):
+    """The journal_article or content_item: title, pages, dates and authors"""
+    #   <titles><title>Development of microscopic systems ...</title></titles>
+    #   <contributors>
     #       <person_name contributor_role="author" sequence="first">
-    #         <given_name>Takashi</given_name>
-    #         <surname>Fukano</surname>
+    #           <given_name>Takashi</given_name><surname>Fukano</surname>
     #       </person_name>
-    #       <person_name contributor_role="author" sequence="additional">
-    #         <given_name>Satoshi</given_name>
-    #         <surname>Shimozono</surname>
-    #       </person_name>
-    #       <person_name contributor_role="author" sequence="additional">
-    #         <given_name>Atsushi</given_name>
-    #         <surname>Miyawaki</surname>
-    #       </person_name>
-    #     </contributors>
-    #     <publication_date media_type="online">
-    #       <month>10</month>
-    #       <day>22</day>
-    #       <year>2008</year>
-    #     </publication_date>
-    #     <publication_date media_type="print">
-    #       <month>8</month>
-    #       <year>2008</year>
-    #     </publication_date>
-    #     <pages>
-    #       <first_page>43</first_page>
-    #       <last_page>52</last_page>
-    #     </pages>
-    #     <publisher_item>
-    #       <item_number item_number_type="sequence-number">s11068-008-9033-8</item_number>
-    #       <identifier id_type="pii">9033</identifier>
-    #     </publisher_item>
-    #     <doi_data>
+    #   </contributors>
+    #   <publication_date media_type="print"><month>8</month><year>2008</year></publication_date>
+    #   <pages><first_page>43</first_page><last_page>52</last_page></pages>
+    #   <doi_data>
     #       <doi>10.1007/s11068-008-9033-8</doi>
-    #       <timestamp>20090130044855</timestamp>
     #       <resource>http://link.springer.com/10.1007/s11068-008-9033-8</resource>
-    #       <collection property="crawler-based" setbyid="springer">
-    #         <item crawler="iParadigms">
-    #           <resource>http://www.springerlink.com/index/pdf/10.1007/s11068-008-9033-8</resource>
-    #         </item>
-    #       </collection>
-    #     </doi_data>
-    #   </journal_article>
-    document_xml=get_document_xml(doi_xml)
+    #   </doi_data>
     doi_number=''
-    title=''
     url=''
-    if document_xml.doi_data: doi_number=tostr(document_xml.doi_data.doi,False)
-    if document_xml.titles: title=tostr(document_xml.titles.title)
-    if document_xml.doi_data: url=tostr(document_xml.doi_data.resource,False)
+    doi_data_xml=document_xml.find('doi_data',recursive=False)
+    if doi_data_xml!=None:
+        doi_number=tostr(doi_data_xml.find('doi',recursive=False),False)
+        url=tostr(doi_data_xml.find('resource',recursive=False),False)
+    pages_xml=document_xml.find('pages',recursive=False)
     first_page=None
-    try:
-        first_page=int(tostr(document_xml.pages.first_page))
-    except:
-        pass
     last_page=None
-    try:
-        last_page=int(tostr(document_xml.pages.last_page))
-    except:
-        pass
-    article=Article(doi_number,title,url,'',first_page,last_page)
-
-    try:
-        article.issue=issue
-    except:
-        pass
-
-    for pub_date in document_xml.findAll('publication_date'):
-        media_type='' 
-        if pub_date.has_attr('media_type'):
-            media_type=pub_date.attrs['media_type']
-        pub=Publication(media_type,
-                        tostr(pub_date.year),
-                        tostr(pub_date.month),
-                        tostr(pub_date.day))
-        article.add_publication(pub)
-
-    for author_xml in document_xml.contributors.findAll('person_name'):
-        given_name=tostr(author_xml.given_name)
-        surname=tostr(author_xml.surname)
-        author=Author(given_name,surname)
-        article.authors.append(author)
+    if pages_xml!=None:
+        first_page=to_int(pages_xml.find('first_page'))
+        last_page=to_int(pages_xml.find('last_page'))
+    article=Article(doi_number,title_of(document_xml),url,'',first_page,last_page)
+    article.issue=issue
+    add_publications(article,document_xml)
+    contributors_xml=document_xml.find('contributors',recursive=False)
+    if contributors_xml!=None:
+        for author_xml in contributors_xml.find_all('person_name'):
+            article.authors.append(Author(tostr(author_xml.given_name),tostr(author_xml.surname)))
     return article
 
-def get_document_xml(xml):
-    # Look for a journal article
-    doc=xml.find('journal_article')
-    # Look for book chapter
-    if doc==None:
-        doc=xml.find('content_item')
-        # Look for a proceedings article
-        if doc==None:
-            doc=xml.find('conference_paper')
-    return doc
+def title_of(xml):
+    titles_xml=xml.find('titles',recursive=False)
+    if titles_xml==None:
+        return ''
+    return tostr(titles_xml.find('title'))
+
+def add_issns(journal,xml):
+    for issn in xml.find_all('issn',recursive=False):
+        journal.issn[issn.attrs.get('media_type','')]=tostr(issn)
+
+def add_publications(item,xml):
+    """Adds the <publication_date> children of xml to an Issue or Article"""
+    for pub_date in xml.find_all('publication_date',recursive=False):
+        item.add_publication(Publication(pub_date.attrs.get('media_type',''),
+                                         tostr(pub_date.year),
+                                         tostr(pub_date.month),
+                                         tostr(pub_date.day)))
+
+def to_int(node):
+    try:
+        return int(tostr(node))
+    except ValueError:
+        return None
 
 def tostr(node,html=True):
     str=''

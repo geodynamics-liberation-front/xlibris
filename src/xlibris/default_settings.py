@@ -47,11 +47,14 @@ bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{art
 # Fuction that returns a base filename for an article.
 # This function must return a unique filename or bad thing happen
 def format_filename(article):
-    author=article.authors[0]
     doi=article.doi.replace("/","\\")
     abbrev=article.issue.journal.abbreviation
-    sn=author.surname.replace(' ','_')
     year=article.get_publication_year()
+    if len(article.authors)==0:
+        # Some records, often book chapters, list no authors
+        return "Anonymous-%s-%s-%s"%(abbrev,year,doi)
+    author=article.authors[0]
+    sn=author.surname.replace(' ','_')
 
     if len(article.authors)==1:
         filename="%s-%s-%s-%s"%(sn,abbrev,year,doi)

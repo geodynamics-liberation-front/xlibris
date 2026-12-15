@@ -22,14 +22,17 @@ class Database(object):
         """Creates all the database tables if necessary"""
         conn = self._get_db()
         cur = conn.cursor()
-        for name, cols in self._tables.items():
-            col_def = ', '.join([ "%s %s"%col for col in cols ])
-            create_sql = 'CREATE TABLE IF NOT EXISTS %s ( %s )' % (name, col_def)
+        for name in self._tables:
+            create_sql = self._create_table_sql(name, if_not_exists=True)
             LOG.debug('create table : SQL =%s' % create_sql)
             cur.execute(create_sql)
         cur.close()
         conn.close()
     
+    def _create_table_sql(self, name, if_not_exists=False):
+        col_def = ', '.join([ "%s %s"%col for col in self._tables[name] ])
+        return 'CREATE TABLE %s%s ( %s )' % ('IF NOT EXISTS ' if if_not_exists else '', name, col_def)
+
     def _get_row(self, table, equal):
         rows = self._get_rows(table,{}, equal)
         return None if len(rows)== 0 else rows[0]

@@ -8,13 +8,16 @@ import unittest
 
 from . import fixtures
 import xlibris.command as cmd
+import xlibris.tex as tex
+import xlibris.xlibris_store as xlstore
 
 ARTICLE_PDFS = ['article_10.prefix.pdf',
                 'article_doi_prefix.pdf',
                 'article_dx.doi.org_prefix.pdf',
                 'duplicate_author.pdf',     # Bercovici, also in article_doi_prefix
                 'duplicate_issue.pdf',      # Nature 470(7335), as article_doi_prefix
-                'duplicate_journal.pdf']    # Nature, Shimozono and Miyawaki again
+                'duplicate_journal.pdf',    # Nature, Shimozono and Miyawaki again
+                'book.pdf']                 # A chapter in a book series, no authors
 
 AUTHORS = {
     ('Bürgmann', 'Roland'), ('Dresen', 'Georg'),
@@ -33,13 +36,14 @@ AUTHORS = {
 }
 
 JOURNALS = {'Annual Review of Earth and Planetary Sciences', 'Nature',
-            'Brain Cell Biology', 'Science'}
+            'Brain Cell Biology', 'Science', 'Methods in Cell Biology'}
 
 ISSUES = {('Annual Review of Earth and Planetary Sciences', '36', '1'),
           ('Nature', '470', '7335'),
           ('Nature', '496', '7445'),
           ('Brain Cell Biology', '36', '1-4'),
-          ('Science', '244', '4907')}
+          ('Science', '244', '4907'),
+          ('Methods in Cell Biology', '85', '')}
 
 
 class ImportTests(unittest.TestCase):
@@ -74,7 +78,8 @@ class ImportTests(unittest.TestCase):
                                         'JOIN journal ON journal.id = issue.journal_id')),
                          ISSUES)
         self.assertEqual(self.count('issue'), len(ISSUES))
-        self.assertEqual(self.count('issn'), 2 * len(JOURNALS))
+        # Every journal has a print and an electronic ISSN; the book series only print
+        self.assertEqual(self.count('issn'), 2 * len(JOURNALS) - 1)
 
     def test_articles_link_to_shared_records(self):
         self.import_pdfs(ARTICLE_PDFS)
@@ -99,8 +104,35 @@ class ImportTests(unittest.TestCase):
         self.import_pdfs(ARTICLE_PDFS)
         self.assertEqual({t: self.count(t) for t in before}, before)
 
-    # See test_crossref.ParseTests.test_book_chapter
-    @unittest.expectedFailure
-    def test_book_chapter(self):
+    def test_book_chapter_without_authors(self):
         self.import_pdfs(['book.pdf'])
-        self.assertEqual(self.count('article'), 1)
+        (filename,) = self.query('SELECT filename FROM article')[0]
+        self.assertEqual(filename, 'Anonymous-J-2008-10.1016\\S0091-679X(08)85016-9.pdf')
+        self.assertTrue(os.path.exists(os.path.join(self.settings.doc_dir, filename)))
+        bibtex = cmd.bibtex([filename], tex.BIBTEX_KEY)
+        self.assertTrue(bibtex.startswith('@article{engineering2008,'), bibtex)
+        self.assertIn('journal={Methods in Cell Biology}', bibtex)
+        self.assertNotIn('author=', bibtex)
+
+    def store(self, doi, journal, volume, issue):
+        article = xlstore.Article(doi, 'Title of ' + doi, 'http://example.org', doi + '.pdf', 1, 2)
+        article.issue = xlstore.Issue(volume, issue)
+        article.issue.journal = journal
+        article.add_publication(xlstore.Publication('print', '2000', '1', '1'))
+        self.settings.store.store_article(article)
+
+    def test_journals_may_share_volume_and_issue_numbers(self):
+        first = xlstore.Journal('First Journal', 'FJ')
+        first.issn['print'] = '11111111'
+        second = xlstore.Journal('Second Journal', 'SJ')
+        second.issn['print'] = '22222222'
+        self.store('10.1/a', first, '36', '1')
+        self.store('10.1/b', second, '36', '1')
+        self.assertEqual(self.count('issue'), 2)
+
+    def test_book_without_issn_is_stored_once(self):
+        self.store('10.1/chapter-1', xlstore.Journal('A Book', ''), '', '')
+        self.store('10.1/chapter-2', xlstore.Journal('A Book', ''), '', '')
+        self.assertEqual(self.count('journal'), 1)
+        self.assertEqual(self.count('issue'), 1)
+        self.assertEqual(self.count('article'), 2)

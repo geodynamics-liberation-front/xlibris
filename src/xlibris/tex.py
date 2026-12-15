@@ -1,3 +1,4 @@
+import re
 from importlib import resources
 import pickle as pickle
 from unidecode import unidecode
@@ -8,7 +9,13 @@ MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 
 BIBTEX_KEY='{article.authors[0].surname}{article.earliest_publication.year:04d}{iter}'
 def bibkey(article,bibtex_key=BIBTEX_KEY,iter=''):
-    return unidecode(bibtex_key.format(article=article,iter=iter)).lower().replace(' ','')
+    try:
+        key=bibtex_key.format(article=article,iter=iter)
+    except IndexError:
+        # No authors: use the first word of the title and the year
+        words=re.findall(r'\w+',unidecode(article.title)) or ['anonymous']
+        key='%s%s%s'%(words[0],article.get_earliest_publication().year,iter)
+    return unidecode(key).lower().replace(' ','')
 
 """
 @article{ribe1995,
@@ -43,7 +50,8 @@ def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
         authors=" and ".join(
             ["{author.surname}, {author.given_name}".format(author=a) 
              for a in article.authors] )
-        ref_items.append("  author={%s}" % authors)
+        if authors:
+            ref_items.append("  author={%s}" % authors)
         ref_items.append("  journal={%s}" % article.issue.journal.title)
 
         volume = article.issue.volume

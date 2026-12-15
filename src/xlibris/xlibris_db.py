@@ -1,6 +1,9 @@
 # vim: set fileencoding=utf-8 :
+import re
+import shutil
+import time
 from .database import Database
-#from . import LOG
+from . import LOG
 
 """
 Database Diagram : http://yuml.me/edit/f64b6ce7
@@ -41,7 +44,7 @@ class XLibrisDB(Database):
                           ('journal_id','INTEGER'),
                           ('volume','TEXT'),
                           ('issue','TEXT'),
-                          ('UNIQUE','(volume,issue)')],
+                          ('UNIQUE','(journal_id,volume,issue)')],
         'issue_publication': [('id','INTEGER PRIMARY KEY'),
                                 ('issue_id','INTEGER'),
                                 ('year','INTEGER'),
@@ -79,6 +82,32 @@ class XLibrisDB(Database):
                         ('UNIQUE','(article_id,tag_id)')],
         }
         super(XLibrisDB,self).__init__(db,tables)
+        self._migrate_issue_unique()
+
+    def _migrate_issue_unique(self):
+        """
+        Databases made before journal_id was part of the issue's unique key
+        refuse a second journal's volume and issue when they match the
+        first's.  Rebuild the issue table with the new key, keeping its rows.
+        The database is copied first, to <db>.<time>.bak.
+        """
+        rows=self._select("SELECT sql FROM sqlite_master WHERE type='table' AND name='issue'",['sql'],())
+        if not rows or not re.search(r'UNIQUE\s*\(\s*volume\s*,\s*issue\s*\)',rows[0]['sql']):
+            return
+        backup='%s.%s.bak'%(self._db,time.strftime('%Y%m%d%H%M%S'))
+        LOG.info('Updating the issue table of %s, backup at %s',self._db,backup)
+        shutil.copy2(self._db,backup)
+        conn=self._get_db()
+        try:
+            conn.executescript("""BEGIN;
+                ALTER TABLE issue RENAME TO issue_old;
+                %s;
+                INSERT INTO issue (id,journal_id,volume,issue)
+                    SELECT id,journal_id,volume,issue FROM issue_old;
+                DROP TABLE issue_old;
+                COMMIT;""" % self._create_table_sql('issue'))
+        finally:
+            conn.close()
 
 
 # 

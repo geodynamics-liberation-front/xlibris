@@ -30,11 +30,12 @@ def get_all_articles(dois,metadata):
         progress.progress(float(n)/tot)
         try:
             a=crossref.get_article_from_doi(d)
-            if a.title==None or a.title=='':
+            if a==None:
+                continue
+            if (a.title==None or a.title=='') and metadata['title']:
                 LOG.debug('Missing title, applying metadata')
                 a.title=metadata['title'][0]
-            if a!=None:
-                articles.append(a)
+            articles.append(a)
         except:
             LOG.debug("Exception getting metadata for %s\n%s",d,traceback.format_exc())
     progress.progress(1)
@@ -138,6 +139,9 @@ def import_article(article,f):
     # Check for journal abbreviation
     LOG.debug("Looking for journal using ISSNs %s"%list(article.issue.journal.issn.values()))
     store_journal=store.get_journal_from_issn(list(article.issue.journal.issn.values()))
+    if not store_journal:
+        # Journals without an ISSN, such as books outside a series
+        store_journal=store.get_journal_by_title(article.issue.journal.title)
     if store_journal: 
         LOG.debug('Found journal "%s"'%store_journal.title)
         article.issue.journal=store_journal
