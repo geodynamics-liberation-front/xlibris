@@ -1,10 +1,10 @@
-#! /usr/bin/env python
 # vim: set fileencoding=utf-8 :
-import urllib
-import urllib2
+import urllib.error
+import urllib.parse
+import urllib.request
 from . import LOG
 from bs4 import BeautifulSoup
-from xlibris_store import Journal,Issue,Article,Author,Publication
+from .xlibris_store import Journal,Issue,Article,Author,Publication
 
 
 def get_article_from_doi(doi_number):
@@ -14,15 +14,19 @@ def get_article_from_doi(doi_number):
         article=parse_doi_xml(doi_xml)
     return article
 
-CROSSREF_URL="http://www.crossref.org/guestquery/?queryType=doi&restype=unixref&doi=%s"
+CROSSREF_URL="https://api.crossref.org/works/%s/transform/application/vnd.crossref.unixref+xml"
 def get_doi_xml(doi_number):
-    url=CROSSREF_URL % urllib.quote_plus(doi_number) 
+    url=CROSSREF_URL % urllib.parse.quote(doi_number,safe='/')
     LOG.debug("Fetching CrossRef data from: %s",url)
-    page=urllib2.urlopen( url )
-    html=page.read()
+    try:
+        page=urllib.request.urlopen(url)
+    except urllib.error.HTTPError as e:
+        LOG.debug('Lookup for %s failed: %s',doi_number,e)
+        return None
+    html=page.read().decode('utf-8')
     xml_start=html.find("<?xml")
     xml_end=html.find("</doi_records>",xml_start)+14
-    xml=unicode(html[xml_start:xml_end],'utf-8')
+    xml=html[xml_start:xml_end]
     page_tree=BeautifulSoup(xml,"xml")
     error=page_tree.find('error')
     if error!=None:
@@ -156,7 +160,7 @@ def parse_doi_xml(doi_xml):
         last_page=int(tostr(document_xml.pages.last_page))
     except:
         pass
-    article=Article(doi_number,title,url,u'',first_page,last_page)
+    article=Article(doi_number,title,url,'',first_page,last_page)
 
     try:
         article.issue=issue
@@ -197,6 +201,6 @@ def tostr(node,html=True):
         str=' '.join([s for s in node.stripped_strings]) 
         # if the string might have some HTML formatting then we want to remove it
         if html and len(str)>1: # Fixes some issue where BeautifulSoup eats a single character
-            str=BeautifulSoup(str).string
+            str=BeautifulSoup(str,'html.parser').string
     return str
 
