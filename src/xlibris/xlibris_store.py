@@ -394,8 +394,13 @@ class XLibrisStore(object):
         # Update the issn
         if journal._issn:
             self.db.del_issn_from_journal(journal.id)
+            stored=set()
             for media_type,number in journal._issn.items():
+                # Some journals give one ISSN as both print and electronic
+                if number in stored:
+                    continue
                 self.db.add_issn(number,media_type,journal.id)
+                stored.add(number)
         return journal.id
 
 #

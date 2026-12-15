@@ -1,4 +1,5 @@
 from . import LOG
+from . import abbrev as xabbrev
 from . import crossref
 from . import doi
 from . import edit as xedit
@@ -239,9 +240,12 @@ def import_article(article,f):
         LOG.debug('Found journal "%s"'%store_journal.title)
         article.issue.journal=store_journal
     journal=article.issue.journal
-    if journal.abbreviation=='':
-        _interaction.write('Enter abbreviation for "%s":\n'%journal.title)
-        journal.abbreviation=_interaction.read()
+    if not journal.abbreviation:
+        # A settings file may give its own rule
+        abbreviate=getattr(settings.settings,'abbreviate_journal',None) or xabbrev.abbreviate
+        journal.abbreviation=abbreviate(journal.title)
+        _interaction.write('Abbreviated "%s" as %s (xlibris edit FILE abbreviation=... changes it)\n'
+                           %(journal.title,journal.abbreviation))
     
     # Copy/move the PDF file 
     ext=os.path.splitext(f)[1]

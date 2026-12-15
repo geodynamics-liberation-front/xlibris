@@ -57,6 +57,14 @@ ARTICLES = {
 
 BOOK_CHAPTER = '10.1016/S0091-679X(08)85016-9'
 BOOK = dict(type='book', volume='', issue='', pages=(None, None))
+# One ISSN given as both print and electronic, and no page numbers
+ARTICLES['10.1029/2001GC000171'] = dict(
+    title='Predicting plate velocities with mantle circulation models',
+    authors=[('Thorsten W.', 'Becker'), ('Richard J.', "O'Connell")],
+    journal='Geochemistry, Geophysics, Geosystems',
+    issn={'print': '15252027', 'electronic': '15252027'},
+    volume='2', issue='12', pages=(None, None), year='2001')
+
 CHAPTER = dict(type='book-chapter', volume='', issue='')
 
 # Books and chapters, from the captured XML read independently of xlibris.

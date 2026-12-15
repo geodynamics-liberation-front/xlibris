@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1029" timestamp="2023-10-18 08:36:13">
+    <crossref>
+      <journal>
+        <journal_metadata language="en">
+          <full_title>Geochemistry, Geophysics, Geosystems</full_title>
+          <abbrev_title>Geochem Geophys Geosyst</abbrev_title>
+          <issn media_type="print">1525-2027</issn>
+          <issn media_type="electronic">1525-2027</issn>
+        </journal_metadata>
+        <journal_issue>
+          <publication_date media_type="print">
+            <month>12</month>
+            <year>2001</year>
+          </publication_date>
+          <journal_volume>
+            <volume>2</volume>
+          </journal_volume>
+          <issue>12</issue>
+        </journal_issue>
+        <journal_article publication_type="full_text">
+          <titles>
+            <title>Predicting plate velocities with mantle circulation models</title>
+          </titles>
+          <contributors>
+            <person_name contributor_role="author" sequence="first">
+              <given_name>Thorsten W.</given_name>
+              <surname>Becker</surname>
+              <affiliation>Department of Earth and Planetary Sciences Harvard University  20 Oxford Street, Cambridge Massachusetts 02138 USA</affiliation>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Richard J.</given_name>
+              <surname>O'Connell</surname>
+              <affiliation>Department of Earth and Planetary Sciences Harvard University  20 Oxford Street, Cambridge Massachusetts 02138 USA</affiliation>
+            </person_name>
+          </contributors>
+          <abstract abstract-type="main">
+            <p>
+              We predict plate motions from a comprehensive inversion of theoretical estimates of tectonic forces in order to evaluate the relative importance of these and the uncertainties of such models. Plate‐driving forces from the mantle are calculated using global flow models that are driven by tomography and subduction‐derived density fields. Observed and predicted plate velocities agree well for a variety of models, leading to varied conclusions about the relative importance of forces. The dominance of the subduction related density pattern in the mantle is confirmed; it appears that
+              <italic>P</italic>
+              wave models do not satisfactorily image all of the slab‐associated anomalies in the upper mantle. Furthermore, lower mantle structure always improves the plate motion fit with respect to models that are based on upper mantle anomalies and lithospheric thickening only. We show that the average torques from the lower mantle scale with the radial flow through the 660‐km phase transition; the amplitude of the lower mantle torques will be significant for a range of models if there is mass flux through 660 km. We also evaluate parameterized edge forces and find that the additional inclusion of such torques does not significantly improve the model fit. The main reason for the nonuniqueness of the inversions is plate boundary geometry since all plate motions are dominated by the trench‐ridge system, and plates move from ridges to trenches.
+            </p>
+          </abstract>
+          <publication_date media_type="online">
+            <month>12</month>
+            <day>28</day>
+            <year>2001</year>
+          </publication_date>
+          <publication_date media_type="print">
+            <month>12</month>
+            <year>2001</year>
+          </publication_date>
+          <publisher_item>
+            <item_number item_number_type="article_number">2001GC000171</item_number>
+            <identifier id_type="doi">10.1029/2001GC000171</identifier>
+          </publisher_item>
+          <archive_locations>
+            <archive name="Portico" />
+          </archive_locations>
+          <program name="AccessIndicators">
+            <license_ref applies_to="vor" start_date="2001-12-28">http://onlinelibrary.wiley.com/termsAndConditions#vor</license_ref>
+          </program>
+          <doi_data>
+            <doi>10.1029/2001GC000171</doi>
+            <resource>https://agupubs.onlinelibrary.wiley.com/doi/10.1029/2001GC000171</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>https://agupubs.onlinelibrary.wiley.com/doi/pdf/10.1029/2001GC000171</resource>
+              </item>
+            </collection>
+            <collection property="text-mining">
+              <item>
+                <resource content_version="vor">https://api.wiley.com/onlinelibrary/tdm/v1/articles/10.1029%2F2001GC000171</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </journal_article>
+      </journal>
+    </crossref>
+  </doi_record>
+</doi_records>

@@ -45,6 +45,12 @@ bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{art
 #www.proxy_address = 'proxy.example.com'
 #www.proxy_port = 8080
 
+# A new journal's abbreviation, used in filenames, is made from its title:
+# PEPI for Physics of the Earth and Planetary Interiors, Sci for Science,
+# NatGeo for Nature Geoscience.  To use your own rule instead:
+#def abbreviate_journal(title):
+#    return ...
+
 # Fuction that returns a base filename for an article.
 # This function must return a unique filename or bad thing happen
 def format_filename(article):

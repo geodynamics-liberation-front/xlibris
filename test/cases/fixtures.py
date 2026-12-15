@@ -122,8 +122,8 @@ def parse_fixture(doi):
 class QuietInteraction(interaction.TerminalInteraction):
     """
     Answers every prompt without asking.  By default DOI prompts are
-    skipped, a missing PDF is replaced by a proxy PDF and journal
-    abbreviations are 'J'.  Output is collected rather than printed.
+    skipped and a missing PDF is replaced by a proxy PDF; anything else
+    is answered 'J'.  Output is collected rather than printed.
     """
     def __init__(self, doi='', missing_pdf='', abbreviation='J'):
         self.out = io.StringIO()
@@ -167,7 +167,9 @@ def temporary_library():
             move_file=False,
             prompt_doi=False,
             prompt_pdf=False,
-            format_filename=default_settings.format_filename)
+            format_filename=default_settings.format_filename,
+            # Journals are all 'J', so expected filenames stay simple
+            abbreviate_journal=lambda title: 'J')
         os.makedirs(settings.doc_dir)
         os.makedirs(settings.download_dir)
         settings.db = xldb.XLibrisDB(settings.db_file)

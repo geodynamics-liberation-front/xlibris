@@ -91,14 +91,16 @@ def check(dotrc):
         if os.path.exists(tmp_name): os.unlink(tmp_name)
 
     # Check that we can import the necessary modules
-    modules=['bs4','fuse','unidecode'] 
-    LOG.debug('Checking installed modules %s' % modules)
-    for module in modules:
+    LOG.debug('Checking installed modules %s' % REQUIRED_MODULES)
+    for module in REQUIRED_MODULES.values():
         if importlib.util.find_spec(module) is None:
             problems.append("Required module '%s' is not installed"%module)
 
     if len(problems)>0:
         raise SettingsException(dotrc,problems)
+
+# The modules of the packages in pyproject.toml's dependencies
+REQUIRED_MODULES={'beautifulsoup4':'bs4','lxml':'lxml','mfusepy':'mfusepy','unidecode':'unidecode'}
 
 settings = None
 def get_settings(dotrc=None):

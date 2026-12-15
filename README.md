@@ -41,6 +41,13 @@ there instead.
 DOIs can be of journal articles, book chapters, whole books or conference
 papers. Metadata comes from CrossRef.
 
+A journal's abbreviation, which goes in filenames, is made from its title
+the first time one of its articles is imported: PEPI for Physics of the
+Earth and Planetary Interiors, Sci for Science, NatGeo for Nature
+Geoscience, JoG for Journal of Glaciology. `xlibris edit FILE
+abbreviation=G3` changes it for the whole journal, and a settings file can
+define `abbreviate_journal(title)` to use its own rule.
+
 For a link, the DOI is taken from the link itself when it holds one, so
 the page is not needed. ScienceDirect links hold a PII, Elsevier's own
 identifier, which CrossRef turns into the DOI; so do PIIs printed on older
