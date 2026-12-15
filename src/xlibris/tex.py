@@ -59,7 +59,7 @@ def bibtex_fields(article):
     fields=[('title','{%s}'%article.title),
             ('author',people(article.authors)),
             ('editor',people(article.editors))]
-    if article.type==xlstore.BOOK_CHAPTER:
+    if article.type in (xlstore.BOOK_CHAPTER,xlstore.PROCEEDINGS_ARTICLE):
         fields+=[('booktitle',issue.title or journal.title),
                  ('series',series),
                  ('volume',issue.volume),
@@ -76,7 +76,7 @@ def bibtex_fields(article):
                  ('pages',pages)]
     fields+=[('month',month),
              ('year',pub.year)]
-    if article.type in (xlstore.BOOK,xlstore.BOOK_CHAPTER):
+    if article.type in (xlstore.BOOK,xlstore.BOOK_CHAPTER,xlstore.PROCEEDINGS_ARTICLE):
         fields.append(('isbn',issue.isbn))
     fields+=[('url',article.url),
              ('doi',article.doi)]
@@ -84,7 +84,8 @@ def bibtex_fields(article):
     keep=('journal','doi')
     return [(k,v) for k,v in fields if k in keep or v not in (None,'')]
 
-ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection'}
+ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection',
+             xlstore.PROCEEDINGS_ARTICLE:'inproceedings'}
 
 def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
     try:

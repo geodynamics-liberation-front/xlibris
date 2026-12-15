@@ -116,6 +116,53 @@ ARTICLES.update({
         publisher='Springer Netherlands', isbn='978-90-481-8335-7'),
 })
 
+PAPER = dict(type='proceedings-article', volume='', issue='', issn={}, editors=[])
+
+# Conference papers.  A proceedings volume in a series has the series as its
+# journal; otherwise the volume is its own.
+ARTICLES.update({
+    # The example from issue #3
+    '10.1109/FPL.2006.311191': dict(PAPER,
+        title='High Performance Scientific Computing Using FPGAs with IEEE Floating Point '
+              'and Logarithmic Arithmetic for Lattice QCD',
+        authors=[('Owen', 'Callanan'), ('David', 'Gregg'), ('Andy', 'Nisbet'), ('Mike', 'Peardon')],
+        journal='2006 International Conference on Field Programmable Logic and Applications',
+        pages=(1, 6), year='2006',
+        book_title='2006 International Conference on Field Programmable Logic and Applications',
+        publisher='IEEE', isbn='1-4244-0312-X'),
+    # In a series with a volume number; editors listed on the paper among the
+    # authors; an article number for a page
+    '10.1117/12.849647': dict(PAPER,
+        title='Thin film thickness measurement of whole field based on spatial carrier '
+              'frequency interferometry',
+        authors=[('Junhong', 'Su'), ('Lihong', 'Yang'), ('Jinman', 'Ge')],
+        editors=[('Chenggen', 'Quan'), ('Kemao', 'Qian'), ('Anand K.', 'Asundi'), ('Fook S.', 'Chau')],
+        journal='SPIE Proceedings', issn={'': '0277786X'}, volume='7522',
+        pages=('75226L', None), year='2009',
+        book_title='Fourth International Conference on Experimental Mechanics',
+        publisher='SPIE'),
+    # No pages
+    '10.1115/84-GT-234': dict(PAPER,
+        title='Hot-Wire Measurements of Velocity and Temperature Fluctuations in a Heated '
+              'Turbulent Boundary Layer',
+        authors=[('M. F.', 'Blair'), ('J. C.', 'Bennett')],
+        journal='Volume 4: Heat Transfer; Electric Power',
+        pages=(None, None), year='1984',
+        book_title='Volume 4: Heat Transfer; Electric Power',
+        publisher='American Society of Mechanical Engineers', isbn='978-0-7918-7949-8'),
+    # The first author (sequence="first") is listed sixth; the conference
+    # chairs are not the paper's people
+    '10.22323/1.336.0154': dict(PAPER,
+        title='Study of deconfined quark matter at zero temperature and high density',
+        authors=[('Alexander', 'Nikolaev'), ('Nikita', 'Astrakhantsev'), ('Vitaly', 'Bornyakov'),
+                 ('Victor', 'Braguta'), ('Ernst-Michael', 'Ilgenfritz'),
+                 ('Andrey Yuryevich', 'Kotov'), ('Alexander', 'Rothkopf')],
+        journal='Proceedings of XIII Quark Confinement and the Hadron Spectrum — PoS(Confinement2018)',
+        pages=(154, None), year='2019',
+        book_title='Proceedings of XIII Quark Confinement and the Hadron Spectrum — PoS(Confinement2018)',
+        publisher='Sissa Medialab'),
+})
+
 
 def parse(text):
     import xlibris.crossref as crossref
@@ -173,6 +220,11 @@ class ParseTests(unittest.TestCase):
 
     def test_whole_journal_is_not_an_article(self):
         text = without(fixtures.read_fixture('10.1038/nature09828'), '<journal_article', '</journal_article>')
+        self.assertIsNone(parse(text))
+
+    def test_whole_proceedings_volume_is_not_an_article(self):
+        doi = '10.1109/FPL.2006.311191'
+        text = without(fixtures.read_fixture(doi), '<conference_paper', '</conference_paper>')
         self.assertIsNone(parse(text))
 
     def test_unsupported_record_type(self):

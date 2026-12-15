@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.22323" timestamp="2025-11-28 08:17:10">
+    <crossref>
+      <conference>
+        <contributors>
+          <person_name contributor_role="chair" sequence="additional">
+            <given_name>Jon-Ivar</given_name>
+            <surname>Skullerud</surname>
+          </person_name>
+          <person_name contributor_role="chair" sequence="additional">
+            <given_name>Stefan</given_name>
+            <surname>Sint</surname>
+          </person_name>
+          <person_name contributor_role="chair" sequence="first">
+            <given_name>Michael J.</given_name>
+            <surname>Peardon</surname>
+          </person_name>
+          <person_name contributor_role="chair" sequence="additional">
+            <given_name>Nora</given_name>
+            <surname>Brambilla</surname>
+          </person_name>
+          <person_name contributor_role="chair" sequence="additional">
+            <given_name>Ronan</given_name>
+            <surname>McNulty</surname>
+          </person_name>
+        </contributors>
+        <event_metadata>
+          <conference_name>XIII Quark Confinement and the Hadron Spectrum</conference_name>
+          <conference_acronym>Confinement2018</conference_acronym>
+          <conference_location>Maynooth University , Ireland</conference_location>
+          <conference_date start_day="31" start_month="07" start_year="2018">31 July - 6 August 2018</conference_date>
+        </event_metadata>
+        <proceedings_metadata language="en">
+          <proceedings_title>Proceedings of XIII Quark Confinement and the Hadron Spectrum — PoS(Confinement2018)</proceedings_title>
+          <publisher>
+            <publisher_name>Sissa Medialab</publisher_name>
+            <publisher_place>Trieste, Italy</publisher_place>
+          </publisher>
+          <publication_date>
+            <month>09</month>
+            <day>26</day>
+            <year>2019</year>
+          </publication_date>
+          <noisbn reason="simple_series" />
+        </proceedings_metadata>
+        <conference_paper publication_type="full_text">
+          <contributors>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Nikita</given_name>
+              <surname>Astrakhantsev</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Vitaly</given_name>
+              <surname>Bornyakov</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Victor</given_name>
+              <surname>Braguta</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Ernst-Michael</given_name>
+              <surname>Ilgenfritz</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Andrey Yuryevich</given_name>
+              <surname>Kotov</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="first">
+              <given_name>Alexander</given_name>
+              <surname>Nikolaev</surname>
+            </person_name>
+            <person_name contributor_role="author" sequence="additional">
+              <given_name>Alexander</given_name>
+              <surname>Rothkopf</surname>
+            </person_name>
+          </contributors>
+          <titles>
+            <title>Study of deconfined quark matter at zero temperature and high density</title>
+          </titles>
+          <publication_date>
+            <month>09</month>
+            <day>12</day>
+            <year>2019</year>
+          </publication_date>
+          <pages>
+            <first_page>154</first_page>
+          </pages>
+          <doi_data>
+            <doi>10.22323/1.336.0154</doi>
+            <resource>https://pos.sissa.it/336/154</resource>
+          </doi_data>
+        </conference_paper>
+      </conference>
+    </crossref>
+  </doi_record>
+</doi_records>

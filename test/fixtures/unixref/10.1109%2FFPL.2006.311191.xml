@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1109" timestamp="2017-03-15 18:40:11">
+    <crossref>
+      <conference>
+        <event_metadata>
+          <conference_name><![CDATA[2006 International Conference on Field Programmable Logic and Applications]]></conference_name>
+          <conference_location>Madrid, Spain</conference_location>
+          <conference_date start_month="08" start_year="2006" start_day="28" end_month="08" end_year="2006" end_day="30" />
+        </event_metadata>
+        <proceedings_metadata>
+          <proceedings_title><![CDATA[2006 International Conference on Field Programmable Logic and Applications]]></proceedings_title>
+          <publisher>
+            <publisher_name>IEEE</publisher_name>
+          </publisher>
+          <publication_date>
+            <month>08</month>
+            <year>2006</year>
+          </publication_date>
+          <isbn media_type="print">1-4244-0312-X</isbn>
+        </proceedings_metadata>
+        <conference_paper>
+          <contributors>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>Owen</given_name>
+              <surname>Callanan</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>David</given_name>
+              <surname>Gregg</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Andy</given_name>
+              <surname>Nisbet</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Mike</given_name>
+              <surname>Peardon</surname>
+            </person_name>
+          </contributors>
+          <titles>
+            <title><![CDATA[High Performance Scientific Computing Using FPGAs with IEEE Floating Point and Logarithmic Arithmetic for Lattice QCD]]></title>
+          </titles>
+          <publication_date>
+            <year>2006</year>
+          </publication_date>
+          <pages>
+            <first_page>1</first_page>
+            <last_page>6</last_page>
+          </pages>
+          <publisher_item>
+            <item_number item_number_type="sequence-number">4100953</item_number>
+          </publisher_item>
+          <doi_data>
+            <doi>10.1109/FPL.2006.311191</doi>
+            <resource>http://ieeexplore.ieee.org/document/4100953/</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>http://xplorestaging.ieee.org/ielx5/4095018/4100939/04100953.pdf?arnumber=4100953</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </conference_paper>
+      </conference>
+    </crossref>
+  </doi_record>
+</doi_records>

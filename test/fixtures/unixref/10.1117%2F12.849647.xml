@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1117" timestamp="2016-05-13 10:48:29">
+    <crossref>
+      <conference>
+        <event_metadata>
+          <conference_name>Fourth International Conference on Experimental Mechanics</conference_name>
+          <conference_location>Singapore, Singapore</conference_location>
+          <conference_date>Wednesday 18 November 2009</conference_date>
+        </event_metadata>
+        <proceedings_series_metadata>
+          <series_metadata>
+            <titles>
+              <title>SPIE Proceedings</title>
+            </titles>
+            <issn>0277786X</issn>
+          </series_metadata>
+          <proceedings_title>Fourth International Conference on Experimental Mechanics</proceedings_title>
+          <volume>7522</volume>
+          <publisher>
+            <publisher_name>SPIE</publisher_name>
+          </publisher>
+          <publication_date media_type="online">
+            <month>11</month>
+            <day>18</day>
+            <year>2009</year>
+          </publication_date>
+          <noisbn reason="simple_series" />
+        </proceedings_series_metadata>
+        <conference_paper publication_type="full_text">
+          <contributors>
+            <person_name sequence="first" contributor_role="editor">
+              <given_name>Chenggen</given_name>
+              <surname>Quan</surname>
+            </person_name>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>Junhong</given_name>
+              <surname>Su</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Lihong</given_name>
+              <surname>Yang</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="editor">
+              <given_name>Kemao</given_name>
+              <surname>Qian</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="editor">
+              <given_name>Anand K.</given_name>
+              <surname>Asundi</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Jinman</given_name>
+              <surname>Ge</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="editor">
+              <given_name>Fook S.</given_name>
+              <surname>Chau</surname>
+            </person_name>
+          </contributors>
+          <titles>
+            <title>Thin film thickness measurement of whole field based on spatial carrier frequency interferometry</title>
+          </titles>
+          <publication_date media_type="print">
+            <month>12</month>
+            <day>4</day>
+            <year>2009</year>
+          </publication_date>
+          <pages>
+            <first_page>75226L</first_page>
+          </pages>
+          <doi_data>
+            <doi>10.1117/12.849647</doi>
+            <resource>http://proceedings.spiedigitallibrary.org/proceeding.aspx?doi=10.1117/12.849647</resource>
+          </doi_data>
+          <component_list />
+        </conference_paper>
+      </conference>
+    </crossref>
+  </doi_record>
+</doi_records>

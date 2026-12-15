@@ -32,6 +32,7 @@ Class Diagram : http://yuml.me/edit/173cefd2
 JOURNAL_ARTICLE='journal-article'
 BOOK_CHAPTER='book-chapter'
 BOOK='book'
+PROCEEDINGS_ARTICLE='proceedings-article'
 
 # Roles a person has in an article
 AUTHOR='author'

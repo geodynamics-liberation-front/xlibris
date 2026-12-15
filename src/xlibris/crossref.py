@@ -58,13 +58,15 @@ def get_doi_xml(doi_number):
 def parse_doi_xml(doi_xml):
     """
     Builds an Article from a <doi_records> element.  Journal articles, book
-    chapters and whole books are supported.  For books the series, or the
-    book when it is not part of a series, stands in for the journal, and the
-    book itself is the issue.  Returns None for other kinds of record.
+    chapters, whole books and conference papers are supported.  For books
+    and proceedings the series, or the volume when it is not part of a
+    series, stands in for the journal, and the volume itself is the issue.
+    Returns None for other kinds of record.
     """
     record_xml=doi_xml.doi_record.crossref
     journal_xml=record_xml.find('journal',recursive=False)
     book_xml=record_xml.find('book',recursive=False)
+    conference_xml=record_xml.find('conference',recursive=False)
     if journal_xml!=None:
         document_xml=journal_xml.find('journal_article',recursive=False)
         if document_xml==None:
@@ -76,6 +78,8 @@ def parse_doi_xml(doi_xml):
         return article
     if book_xml!=None:
         return parse_book(book_xml)
+    if conference_xml!=None:
+        return parse_conference(conference_xml)
     LOG.debug('Unsupported CrossRef record: %s',[t.name for t in record_xml.find_all(recursive=False)])
     return None
 
@@ -130,21 +134,7 @@ def parse_book(book_xml):
     if metadata_xml==None:
         LOG.debug('CrossRef book record has no book metadata')
         return None
-    journal=Journal('','')
-    issue=Issue('','')
-    issue.journal=journal
-    issue.title=title_of(metadata_xml)
-    series_xml=metadata_xml.find(['series_metadata','set_metadata'],recursive=False)
-    if series_xml!=None:
-        journal.title=title_of(series_xml)
-        add_issns(journal,series_xml)
-    else:
-        journal.title=issue.title
-    issue.volume=tostr(metadata_xml.find('volume',recursive=False))
-    issue.publisher=tostr(metadata_xml.find('publisher_name'))
-    isbns={i.attrs.get('media_type',''):tostr(i) for i in metadata_xml.find_all('isbn',recursive=False)}
-    issue.isbn=isbns.get('print') or next(iter(isbns.values()),'')
-    add_publications(issue,metadata_xml)
+    issue=parse_volume(metadata_xml,title_of(metadata_xml))
     book_editors=contributors_of(metadata_xml)[1]
 
     chapter_xml=book_xml.find('content_item',recursive=False)
@@ -157,6 +147,52 @@ def parse_book(book_xml):
     # A chapter's editors are the book's
     article.editors.extend(book_editors)
     return article
+
+def parse_conference(conference_xml):
+    """A paper in a proceedings volume.  The DOI of a whole volume is skipped."""
+    #   <event_metadata><conference_name>...</conference_name></event_metadata>
+    #   <proceedings_series_metadata>               (or proceedings_metadata)
+    #       <series_metadata>
+    #           <titles><title>SPIE Proceedings</title></titles>
+    #           <issn>0277786X</issn>
+    #       </series_metadata>
+    #       <proceedings_title>Fourth International Conference on ...</proceedings_title>
+    #       <volume>7522</volume>
+    #       <publisher><publisher_name>SPIE</publisher_name></publisher>
+    #       <publication_date media_type="online"><year>2009</year></publication_date>
+    #   </proceedings_series_metadata>
+    #   <conference_paper>...as a journal_article...</conference_paper>
+    metadata_xml=conference_xml.find(['proceedings_series_metadata','proceedings_metadata'],recursive=False)
+    paper_xml=conference_xml.find('conference_paper',recursive=False)
+    if metadata_xml==None or paper_xml==None:
+        LOG.debug('CrossRef conference record has no paper')
+        return None
+    issue=parse_volume(metadata_xml,tostr(metadata_xml.find('proceedings_title',recursive=False)))
+    article=parse_document(paper_xml,issue)
+    article.type=xlstore.PROCEEDINGS_ARTICLE
+    return article
+
+def parse_volume(metadata_xml,title):
+    """
+    The Issue for a book or proceedings volume.  Its journal is the series,
+    or the volume itself when it is not in one.
+    """
+    journal=Journal('','')
+    issue=Issue('','')
+    issue.journal=journal
+    issue.title=title
+    series_xml=metadata_xml.find(['series_metadata','set_metadata'],recursive=False)
+    if series_xml!=None:
+        journal.title=title_of(series_xml)
+        add_issns(journal,series_xml)
+    else:
+        journal.title=title
+    issue.volume=tostr(metadata_xml.find('volume',recursive=False))
+    issue.publisher=tostr(metadata_xml.find('publisher_name'))
+    isbns={i.attrs.get('media_type',''):tostr(i) for i in metadata_xml.find_all('isbn',recursive=False)}
+    issue.isbn=isbns.get('print') or next(iter(isbns.values()),'')
+    add_publications(issue,metadata_xml)
+    return issue
 
 def parse_document(document_xml,issue):
     """The journal_article, content_item or book: title, pages, dates and people"""
@@ -182,8 +218,8 @@ def parse_document(document_xml,issue):
     first_page=None
     last_page=None
     if pages_xml!=None:
-        first_page=to_int(pages_xml.find('first_page'))
-        last_page=to_int(pages_xml.find('last_page'))
+        first_page=page_of(pages_xml.find('first_page'))
+        last_page=page_of(pages_xml.find('last_page'))
     article=Article(doi_number,title_of(document_xml),url,'',first_page,last_page)
     article.issue=issue
     add_publications(article,document_xml)
@@ -198,7 +234,11 @@ def contributors_of(xml):
     editors=[]
     contributors_xml=xml.find('contributors',recursive=False)
     if contributors_xml!=None:
-        for person_xml in contributors_xml.find_all('person_name'):
+        # Records list people in any order and mark the first with
+        # sequence="first"; the rest keep the order they are listed in
+        persons=sorted(contributors_xml.find_all('person_name'),
+                       key=lambda p: p.attrs.get('sequence')!='first')
+        for person_xml in persons:
             person=Author(tostr(person_xml.given_name),tostr(person_xml.surname))
             role=person_xml.attrs.get('contributor_role','author')
             if role=='author':
@@ -228,11 +268,18 @@ def add_publications(item,xml):
                                          tostr(pub_date.month),
                                          tostr(pub_date.day)))
 
-def to_int(node):
-    try:
-        return int(tostr(node))
-    except ValueError:
+def page_of(node):
+    """
+    A page number as an int, or as text for article numbers such as SPIE's
+    '75226L'.  None when there is none.
+    """
+    page=tostr(node)
+    if page=='':
         return None
+    try:
+        return int(page)
+    except ValueError:
+        return page
 
 def tostr(node,html=True):
     str=''

@@ -68,6 +68,17 @@ class LibraryTest(unittest.TestCase):
     def count(self, table):
         return self.query('SELECT COUNT(*) FROM %s' % table)[0][0]
 
+    def import_dois(self, dois):
+        """Imports captured DOIs that have no test PDF: any PDF stands in"""
+        filenames = {}
+        for doi in dois:
+            pdf = os.path.join(self.settings.download_dir, 'download.pdf')
+            shutil.copy(os.path.join(fixtures.PDF_DIR, 'book.pdf'), pdf)
+            article = fixtures.parse_fixture(doi)
+            cmd.import_article(article, pdf)
+            filenames[doi] = article.filename
+        return filenames
+
     def store(self, doi, journal, volume, issue):
         article = xlstore.Article(doi, 'Title of ' + doi, 'http://example.org', doi + '.pdf', 1, 2)
         article.issue = xlstore.Issue(volume, issue)
@@ -152,17 +163,7 @@ class ImportTests(LibraryTest):
 
 
 class BookImportTests(LibraryTest):
-    """Whole books and chapters, which have no test PDFs: any PDF stands in"""
-    def import_dois(self, dois):
-        filenames = {}
-        for doi in dois:
-            pdf = os.path.join(self.settings.download_dir, 'download.pdf')
-            shutil.copy(os.path.join(fixtures.PDF_DIR, 'book.pdf'), pdf)
-            article = fixtures.parse_fixture(doi)
-            cmd.import_article(article, pdf)
-            filenames[doi] = article.filename
-        return filenames
-
+    """Whole books and chapters"""
     def test_book_and_its_chapter_share_the_book(self):
         self.import_dois(['10.7551/mitpress/6703.001.0001', '10.7551/mitpress/6703.003.0008'])
         self.assertEqual(self.count('journal'), 1)
@@ -259,4 +260,63 @@ class BookImportTests(LibraryTest):
                          '  url={https://www.nature.com/articles/nature09828},\n'
                          '  doi={10.1038/nature09828}\n'
                          '}\n')
+
+
+class ProceedingsImportTests(LibraryTest):
+    """Conference papers (issue #3)"""
+    def test_papers_are_stored_with_their_proceedings(self):
+        self.import_dois(['10.1109/FPL.2006.311191', '10.1117/12.849647'])
+        self.assertEqual(sorted(self.query('SELECT doi, type FROM article')),
+                         [('10.1109/FPL.2006.311191', 'proceedings-article'),
+                          ('10.1117/12.849647', 'proceedings-article')])
+        self.assertEqual(sorted(self.query('SELECT j.title, i.volume, i.title FROM issue i '
+                                           'JOIN journal j ON i.journal_id=j.id')),
+                         [('2006 International Conference on Field Programmable Logic and Applications', '',
+                           '2006 International Conference on Field Programmable Logic and Applications'),
+                          ('SPIE Proceedings', '7522',
+                           'Fourth International Conference on Experimental Mechanics')])
+
+    def test_article_number_survives_the_database(self):
+        filenames = self.import_dois(['10.1117/12.849647'])
+        paper = self.settings.store.get_article_by_filename(filenames['10.1117/12.849647'])
+        self.assertEqual((paper.first_page, paper.last_page), ('75226L', None))
+
+    def test_bibtex_for_a_paper_in_a_series(self):
+        filenames = self.import_dois(['10.1117/12.849647'])
+        self.assertEqual(cmd.bibtex(list(filenames.values()), tex.BIBTEX_KEY),
+                         '@inproceedings{su2009,\n'
+                         '  title={{Thin film thickness measurement of whole field based on spatial '
+                         'carrier frequency interferometry}},\n'
+                         '  author={Su, Junhong and Yang, Lihong and Ge, Jinman},\n'
+                         '  editor={Quan, Chenggen and Qian, Kemao and Asundi, Anand K. and Chau, Fook S.},\n'
+                         '  booktitle={Fourth International Conference on Experimental Mechanics},\n'
+                         '  series={SPIE Proceedings},\n'
+                         '  volume={7522},\n'
+                         '  pages={75226L},\n'
+                         '  publisher={SPIE},\n'
+                         '  month={dec},\n'
+                         '  year={2009},\n'
+                         '  url={http://proceedings.spiedigitallibrary.org/proceeding.aspx?doi=10.1117/12.849647},\n'
+                         '  doi={10.1117/12.849647}\n'
+                         '}\n')
+
+    def test_bibtex_for_the_issue_example(self):
+        filenames = self.import_dois(['10.1109/FPL.2006.311191'])
+        self.assertEqual(cmd.bibtex(list(filenames.values()), tex.BIBTEX_KEY),
+                         '@inproceedings{callanan2006,\n'
+                         '  title={{High Performance Scientific Computing Using FPGAs with IEEE Floating '
+                         'Point and Logarithmic Arithmetic for Lattice QCD}},\n'
+                         '  author={Callanan, Owen and Gregg, David and Nisbet, Andy and Peardon, Mike},\n'
+                         '  booktitle={2006 International Conference on Field Programmable Logic and Applications},\n'
+                         '  pages={1--6},\n'
+                         '  publisher={IEEE},\n'
+                         '  year={2006},\n'
+                         '  isbn={1-4244-0312-X},\n'
+                         '  url={http://ieeexplore.ieee.org/document/4100953/},\n'
+                         '  doi={10.1109/FPL.2006.311191}\n'
+                         '}\n')
+
+    def test_first_author_names_the_file(self):
+        filenames = self.import_dois(['10.22323/1.336.0154'])
+        self.assertEqual(filenames['10.22323/1.336.0154'], 'Nikolaev,etal-J-2019-10.22323\\1.336.0154.pdf')
 

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1115" timestamp="2019-09-01 10:31:15">
+    <crossref>
+      <conference>
+        <event_metadata>
+          <conference_name>ASME 1984 International Gas Turbine Conference and Exhibit</conference_name>
+          <conference_acronym>GT1984</conference_acronym>
+          <conference_sponsor>International Gas Turbine Institute</conference_sponsor>
+          <conference_location>Amsterdam, The Netherlands</conference_location>
+          <conference_date start_month="06" start_year="1984" start_day="04" end_year="1984" end_month="06" end_day="07">Jun. 04 - 07, 1984</conference_date>
+        </event_metadata>
+        <proceedings_metadata>
+          <proceedings_title>Volume 4: Heat Transfer; Electric Power</proceedings_title>
+          <publisher>
+            <publisher_name>American Society of Mechanical Engineers</publisher_name>
+          </publisher>
+          <publication_date media_type="print">
+            <month>06</month>
+            <day>04</day>
+            <year>1984</year>
+          </publication_date>
+          <isbn media_type="print">978-0-7918-7949-8</isbn>
+        </proceedings_metadata>
+        <conference_paper>
+          <contributors>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>M. F.</given_name>
+              <surname>Blair</surname>
+              <affiliation>United Technologies Research Center, East Hartford, CT</affiliation>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>J. C.</given_name>
+              <surname>Bennett</surname>
+              <affiliation>University of Connecticut, Storrs, CT</affiliation>
+            </person_name>
+          </contributors>
+          <titles>
+            <title>Hot-Wire Measurements of Velocity and Temperature Fluctuations in a Heated Turbulent Boundary Layer</title>
+          </titles>
+          <abstract>
+            <p>This paper describes the development of a multi-element hot-wire anemometry system designed to measure the fluctuating velocity and temperature in non-isothermal boundary layer flows. Special features of this system were that it utilized only standard constant-temperature anemometers and standard, commercially-available sensors. Although maximum frequency response for the present system was limited by the available signal digitization rates the probe/anemometry combination itself was shown to be capable of resolving signals to approximately 50 KHz. The performance of the system was evaluated by comparing velocity and temperature statistics measured in an equilibrium turbulent boundary layer flow with similar results from other investigations.</p>
+          </abstract>
+          <publication_date media_type="print">
+            <month>06</month>
+            <day>04</day>
+            <year>1984</year>
+          </publication_date>
+          <publication_date media_type="online">
+            <month>04</month>
+            <day>15</day>
+            <year>2015</year>
+          </publication_date>
+          <publisher_item>
+            <item_number item_number_type="article_number">V004T09A020</item_number>
+          </publisher_item>
+          <crossmark>
+            <crossmark_version>2</crossmark_version>
+            <crossmark_policy>10.1115/CrossmarkPolicy-ASME</crossmark_policy>
+            <crossmark_domains>
+              <crossmark_domain>
+                <domain>asmedigitalcollection.asme.org</domain>
+              </crossmark_domain>
+            </crossmark_domains>
+            <crossmark_domain_exclusive>true</crossmark_domain_exclusive>
+            <custom_metadata>
+              <program name="AccessIndicators">
+                <free_to_read start_date="2019-04-11" />
+              </program>
+            </custom_metadata>
+          </crossmark>
+          <doi_data>
+            <doi>10.1115/84-GT-234</doi>
+            <resource>https://asmedigitalcollection.asme.org/GT/proceedings/GT1984/79498/Amsterdam,%20The%20Netherlands/236775</resource>
+            <collection property="crawler-based">
+              <item crawler="iParadigms">
+                <resource>http://asmedigitalcollection.asme.org/GT/proceedings-pdf/doi/10.1115/84-GT-234/2395618/v004t09a020-84-gt-234.pdf</resource>
+              </item>
+            </collection>
+          </doi_data>
+          <component_list />
+        </conference_paper>
+      </conference>
+    </crossref>
+  </doi_record>
+</doi_records>

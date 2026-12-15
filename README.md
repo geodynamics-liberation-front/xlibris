@@ -24,8 +24,8 @@ Importing
     xlibris import https://doi.org/10.1038/nature09828
     xlibris import https://example.org/paper.pdf   # a link to a PDF
 
-DOIs can be of journal articles, book chapters or whole books. Metadata
-comes from CrossRef.
+DOIs can be of journal articles, book chapters, whole books or conference
+papers. Metadata comes from CrossRef.
 
 For a link, the DOI is taken from the link itself when it holds one, so
 the page is not needed. Otherwise the page is read for a DOI. Many
