@@ -1,29 +1,23 @@
 import re
-from collections import OrderedDict
 
 # DOI regular expressions
-doiurl_re=re.compile("doi:\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U)   # Matches doi:(10. ... )
-doispace_re=re.compile("doi\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U)   # Matches doi (10. ... )
-dx_re=re.compile("dx.doi.org/(10\.[a-z0-9\-._:;()/<>]+)",re.U) # Matches dx.doi.org/(10. ...)
-doi_re=re.compile("(?:\s|^)(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U) # Mathces (10. ... )
+doiurl_re=re.compile("doi:\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi:(10. ... )
+doispace_re=re.compile("doi\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi (10. ... )
+dx_re=re.compile("dx.doi.org/(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Matches dx.doi.org/(10. ...)
+doi_re=re.compile("(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Mathces (10. ... )
+#doi_re=re.compile("(?:\s|^)(10\.[0-9.]+/[a-z0-9\-._:;()/<>]+)",re.U|re.I) # Mathces (10. ... )
 
-def doi_from_text(text):
+def doi_from_string(s):
     doi_numbers=[]
-    for line in text.splitlines():
-        line=line.lower()
-        if 'doi' in line:
-            for d in doiurl_re.findall(line):
-                doi_numbers.append(clean_doi(d))
-            for d in doispace_re.findall(line):
-                doi_numbers.append(clean_doi(d))
-            for d in dx_re.findall(line):
-                doi_numbers.append(clean_doi(d))
-        elif "10." in line:
-            for d in doi_re.findall(line):
-                doi_numbers.append(clean_doi(d))
-
-    doi_numbers=list(OrderedDict.fromkeys(doi_numbers))
-    return doi_numbers
+    if 'doi' in s.lower():
+        doi_numbers.extend([clean_doi(d) for d in doiurl_re.findall(s)])
+        doi_numbers.extend([clean_doi(d) for d in doispace_re.findall(s)])
+        doi_numbers.extend([clean_doi(d) for d in dx_re.findall(s)])
+    if "10." in s:
+        doi_numbers.extend([clean_doi(d) for d in doi_re.findall(s)])
+    unique_doi=[]
+    [unique_doi.append(d) for d in  doi_numbers if d not in unique_doi]
+    return unique_doi
 
 def clean_doi(d):
     """

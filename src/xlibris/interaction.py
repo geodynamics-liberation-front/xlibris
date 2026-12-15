@@ -1,0 +1,209 @@
+import crossref
+import os
+import settings
+import sys
+import pdf as xpdf
+from subprocess import call,Popen
+from . import LOG
+
+PROXY='__proxy__'
+
+class NullProgress(object):
+    def start(self):
+        pass
+    def end(self):
+        pass
+    def progress(self,amt=None):
+        pass
+
+class TerminalProgress(object):
+    def __init__(self,width=80,out=sys.stdout):
+        self.width=int(width)-2
+        self.out=out
+        self._val=-2
+        self._step=1
+
+    def start(self):
+        call(['setterm','-cursor','off'])
+        self.out.write('[')
+        self.out.write(' '*self.width)
+        self.out.write(']')
+        self.out.flush()
+
+    def end(self):
+        self.out.write('\n')
+        call(['setterm','-cursor','on'])
+
+    def progress(self,amt=None):
+        if amt==None:
+            val=self._val+self._step
+            if val==(self.width-1) or val==0:
+                self._step*=-1
+            if val<0:
+                val=0
+            s=' '*(val)
+            s=s+'*'
+        else:
+            val=int((self.width-1)*amt)
+            s='='*(val+1)
+        if val!=self._val:
+            self.out.write('\b'*(self.width+1))
+            self.out.write(s)
+            self.out.write(' '*(self.width-len(s)))
+            self.out.write(']')
+            self.out.flush()
+            self._val=val
+    
+class TerminalInteraction(object):
+    def __init__(self,out=sys.stdout,err=sys.stderr):
+        self.output=out
+        self.err=err
+
+    def writeln(self,s=''):
+        self.output.write(s+'\n')
+
+    def write(self,s):
+        self.output.write(s)
+        self.output.flush()
+
+    def error(self,s=''):
+        self.err.write(s)
+        self.err.write('\n')
+        self.err.flush()
+
+    def read(self,s=''):
+        return raw_input(s)
+
+    def event(self,event):
+        self.output.write("%s\n" % event )
+        return TerminalProgress(out=self.output)
+
+    def edit_file(self,f):
+        try:
+            editor=os.environ['EDITOR']
+        except KeyError:
+            self.writeln("Default editor not set.\nSelect editor or [enter] to skip")
+            editor=self.read("editor: ")
+        if editor!="":
+            Popen([editor,f]).wait()
+            
+    def no_doi(self,source):
+        LOG.debug("Found 0 DOI in %s",source)
+        article=None
+        while article==None:
+            self.write("Could not find DOI in %s, manually enter DOI or [Enter] to skip.\n"%source)
+            doi_number=self.read('DOI: ').strip()
+            if doi_number=='':
+                break
+            article=self._get_input_article(doi_number)
+        return article
+
+    def verify_doi(self,article):
+        a=None
+        LOG.debug("Found 1 DOI: %s",article.doi)
+        if settings.settings.prompt_doi:
+            while a==None:
+                self.write("%s : '%s'\n"%(article.doi,article.title))
+                authors=', '.join(["%s %s"%(author.given_name,author.surname) for author in article.authors])
+                self.write('%s    by %s\n'%(' '*len(article.doi),authors))
+                self.write('%s    %s (%s)\n'%(' '*len(article.doi),article.issue.journal.title,article.get_publication_year()))
+                self.write('\n')
+                self.write("[Enter] to accept, 's' to skip or 'doi:[doi_number]' to enter manually.\n")
+                input_str=self.read('DOI: ').strip()
+                if input_str=='':
+                    a=article
+                elif input_str=='s' or input_str=='S':
+                    break
+                else:
+                    a=self._get_input_article(input_str)
+        else:
+            a=article
+        return a
+
+    def select_doi(self,articles,source):
+        LOG.debug("Got multiple DOIs: %s"%[a.doi for a in articles])
+        article=None
+        if settings.settings.prompt_doi:
+            while article==None:
+                sys.stderr.write("Multiple DOI found, select the correct DOI for %s.\n"%source)
+                for n,a in enumerate(articles):
+                    self.write("[%3d] %s : '%s'\n"%(n,a.doi,a.title))
+                    authors=', '.join(["%s %s"%(author.given_name,author.surname) for author in a.authors])
+                    self.write('      %s    by %s\n'%(' '*len(a.doi),authors))
+                    self.write('      %s    %s (%s)\n'%(' '*len(a.doi),a.issue.journal.title,a.get_publication_year()))
+                    self.write('\n')
+                self.write("Select DOI 0 to %d, 's' to skip or 'doi:[doi_number]' to enter manually\n"%(len(articles)-1))
+                input_str=self.read('DOI [0]: ').strip()
+                if input_str=='':
+                    article=articles[0]
+                elif input_str=='s' or input_str=='S':
+                    break
+                else:
+                    try:
+                        article=articles[int(input_str)]
+                    except ValueError:
+                        article=self._get_input_article(input_str)
+                    except:
+                        pass
+        else:
+            article=articles[0]
+        return article
+
+    def no_pdf(self,source):
+        pdf=None
+        self.write("Undable to download PDF for %s.\n"%source)
+        while pdf == None:
+            input_str=self.read("'s' to skip, path to PDF  or '[enter]' to import with proxy PDF\n")
+            if input_str=='s':
+                break
+            elif input_str == '':
+                pdf=xpdf.get_proxy(source)
+            else:
+                if os.path.exists(input_str):
+                    pdf=input_str
+        return pdf
+
+    def verify_pdf(self,pdf):
+        return pdf
+
+    def select_pdf(self,pdfs,source):
+        LOG.debug("Got multiple pdfs: %s" % pdfs )
+        pdf=None
+        if settings.settings.prompt_pdf:
+            while pdf==None:
+                self.write("Multiple PDFs found, select the correct PDF for %s.\n"%source)
+                for n,p in enumerate(pdfs):
+                    sys.stderr.write("[%3d] %s '\n"%(n,p))
+                self.write("Select PDF 0 to %d, 's' to skip, 'p' for proxy PDF or or compete path to PDF\n"%(len(pdfs)-1))
+                input_str=self.read('PDF [0]: ').strip()
+                if input_str=='':
+                    pdf=pdfs[0]
+                elif input_str=='p' or input_str=='P':
+                    pdf=PROXY
+                elif input_str=='s' or input_str=='S':
+                    break
+                else:
+                    try:
+                        pdf=pdfs[int(input_str)]
+                    except ValueError:
+                        if os.path.exists(input_str):
+                            pdf=input_str
+                    except:
+                        pass
+        else:
+            pdf=pdf[0]
+        return pdf
+
+    def _get_input_article(self,doi_number):
+        doi_number=doi_number.strip()
+        if doi_number.lower().startswith('http') and not doi_number.lower().startswith('http://dx.doi.org/'): # a url
+            pass
+        else: 
+            # stip any prefix doi: "doi " dx.doi.org/  http://dx.doi.org
+            doi_number[doi_number.index('10.'):]
+        
+        article=crossref.get_article_from_doi(doi_number)
+        if article==None:
+            self.error("Unable to get metadata for DOI: %s\n"%doi_number)
+
+        return article

@@ -1,0 +1,275 @@
+from . import LOG
+import crossref
+import os
+import shutil
+import sys
+import settings
+import stat
+import traceback
+import urllib
+import www
+import xlibris.tex as xtex
+import pdf as xpdf
+import xlibris_fs as xlfs
+import xlibris_store as xlstore
+from cStringIO import StringIO
+from collections import defaultdict
+
+
+_interaction = None
+
+def get_all_articles(dois,metadata):
+    LOG.debug("Fetching metadata")
+    LOG.debug("doi: %s" % dois)
+    progress=_interaction.event("Extracting metadata from CrossRef")
+    progress.start()
+    # Get a unique set of DOIs maintaining the order
+    articles=[]
+    tot=float(len(dois))
+    for n,d in enumerate(dois):
+        progress.progress(float(n)/tot)
+        try:
+            a=crossref.get_article_from_doi(d)
+            if a.title==None or a.title=='':
+                LOG.debug('Missing title, applying metadata')
+                a.title=metadata['title'][0]
+            if a!=None:
+                articles.append(a)
+        except:
+            LOG.debug("Exception getting metadata for %s\n%s",d,traceback.format_exc())
+    progress.progress(1)
+    progress.end()
+
+    return articles
+
+def get_article(pdf):
+    article=None
+    try:
+        LOG.debug("Extracting DOI from %s",pdf)
+        #TODO: make this get_metadata_from_pdf as was done for import_url
+        dois=xpdf.get_doi_from_pdf(pdf)
+        LOG.debug("DOIs: %s"%dois)
+        articles=get_all_articles(dois,defaultdict(lambda: []))
+        LOG.debug("Articles: %s"%articles)
+
+        if len(articles)==0:
+            article=_interaction.no_doi(pdf)
+        elif len(articles)==1:
+            article=_interaction.verify_doi(articles[0])
+        else:   
+            article=_interaction.select_doi(articles,pdf)
+        if article==None:
+            return None              
+        LOG.debug("Using DOI: %s"%article.doi)
+        _interaction.write(u"Importing %s as '%s' (doi:%s)\n" %
+            (pdf,article.title,article.doi) )
+    except:
+        LOG.exception("Exception processing %s",pdf)
+    return article
+
+def import_doi(doi_number):
+    LOG.debug("Importing DOI '%s'", doi_number)
+    url="http://dx.doi.org/%s" % urllib.quote_plus(doi_number)
+    import_url(url,doi_number)
+
+def import_url(url,doi_number=None):
+    LOG.debug("Importing URL '%s'"%url)
+    meta_progress=_interaction.event('Extracting metadata from web page')
+    meta_progress.start()
+    metadata=www.get_metadata(url,meta_progress)
+    LOG.debug("Webpage metadata %s'"%metadata)
+    meta_progress.end()
+    if doi_number != None:
+        metadata['doi']=[doi_number]
+       
+    dois=metadata['doi']
+    LOG.debug("DOIs: %s"%dois)
+    articles=get_all_articles(dois,metadata)
+    LOG.debug("Articles: %s"%articles)
+
+    if len(articles)==0:
+        article=_interaction.no_doi(url)
+    elif len(articles)==1:
+        article=_interaction.verify_doi(articles[0])
+    else:   
+        article=_interaction.select_doi(articles,url)
+    if article==None:
+        _interaction.error("Unable to get article metadata, skipping.\n\n\n")
+        return
+
+    # Try to get the PDF from the 'official' url
+    download_progress=_interaction.event('Downloading PDF')
+    download_progress.start()
+    pdfs=www.get_pdf(article.url,download_progress)
+    if len(pdfs) == 0:
+        # We couldn't find a PDF from the official url, so use the one passed in
+        pdfs=www.get_pdf(url,download_progress)
+    download_progress.end()
+
+    if len(pdfs) == 0:
+		pdf = _interaction.no_pdf(url)
+    elif len(pdfs) == 1:
+        pdf = _interaction.verify_pdf(pdfs[0])
+    else:
+        pdf=_interaction.select_pdf(pdfs,url)
+
+    if pdf!=None:
+        import_article(article,pdf)
+        os.unlink(pdf)
+
+def import_file(f):
+    LOG.debug("Importing file '%s'",f)
+    article=get_article(f)
+    if article==None:
+        _interaction.error("Unable to get article metadata, skipping.\n\n\n")
+        return
+    import_article(article,f)
+
+def import_article(article,f):
+    store=settings.settings.store
+    
+    # Check for journal abbreviation
+    LOG.debug("Looking for journal using ISSNs %s"%article.issue.journal.issn.values())
+    store_journal=store.get_journal_from_issn(article.issue.journal.issn.values())
+    if store_journal: 
+        LOG.debug('Found journal "%s"'%store_journal.title)
+        article.issue.journal=store_journal
+    journal=article.issue.journal
+    if journal.abbreviation=='':
+        _interaction.write('Enter abbreviation for "%s":\n'%journal.title)
+        journal.abbreviation=_interaction.read()
+    
+    # Copy/move the PDF file 
+    ext=os.path.splitext(f)[1]
+    filename=settings.settings.format_filename(article)+ext
+    LOG.debug("Formated filename: %s",filename)
+    dest=os.path.abspath(os.path.join(settings.settings.doc_dir,filename))
+    LOG.debug("Destination: %s",dest)
+    article.filename=filename
+    if settings.settings.move_file:
+        LOG.debug("Moving %s to %s",f,dest)
+        shutil.move(f,dest)
+    else:
+        LOG.debug("Copying %s to %s",f,dest)
+        shutil.copy(f,dest)
+    # Set the permissions of the destination
+    os.chmod(dest,stat.S_IRUSR|stat.S_IWUSR|stat.S_IRGRP|stat.S_IROTH)
+
+    # Save the article metadata
+    store.store_article(article)
+    _interaction.write("Import complete.\n\n\n")
+
+def alias(source,dest):
+    store=settings.settings.store
+    dest_surname,dest_given_name=dest
+    dest_author=store.get_author_by_name(dest_given_name, dest_surname)
+    if dest_author != None:
+        for src_surname,src_given_name in source:
+            LOG.debug('Aliasing "%s, %s" to "%s, %s"',src_surname,src_given_name,dest_surname,dest_given_name)
+            src_author=store.get_author_by_name(src_given_name, src_surname)
+            if dest_author != None:
+                store.alias_author(src_author, dest_author)
+            else:
+                _interaction.error('Unable to find author %s (surname: "%s", given_name: "%s")'
+                    % (source, src_given_name, src_surname))
+    else:
+        _interaction.error('Unable to find author (surname: "%s", given_name: "%s")'
+            % (src_given_name, src_surname))
+        
+def bibtex(filenames,bibtex_key):
+    LOG.debug("Generate BIBTex")
+    b=StringIO()
+    articles=[]
+    for filename in filenames:
+        article=settings.settings.store.get_article_by_filename(filename)
+        if article!=None:
+            articles.append(article)
+        else:
+            _interaction.error("Article not found : %s" % filename)
+    references=xtex.article_to_bibtex(articles,bibtex_key=bibtex_key)
+    keys=sorted(references.keys())
+    for k in keys:
+        try:
+            b.write(references[k])
+        except UnicodeEncodeError:
+            LOG.exception("BibTeX Key : %s",k)
+        b.write('\n')
+    return b.getvalue()
+
+def tag(filenames,tags):
+    for filename in filenames:
+        article=settings.settings.store.get_article_by_filename(filename)
+        if article != None:
+            for name in tags:
+                t=xlstore.Tag(name)
+                settings.settings.store.tag_article(article,t)
+        else:
+            _interaction.error('Unable to find article for file %s' 
+                % os.path.basename(filename))
+
+def untag(filenames,tags=[]):
+    store=settings.settings.store
+    ts=[store.get_tag_by_name(tag) for tag in tags]
+    for filename in filenames:
+        article=store.get_article_by_filename(filename)
+        if article != None:
+            if len(ts)==0:
+                ts=[tag for tag in article.tags]
+            for t in ts:
+                store.untag_article(article,t)
+        else:
+            _interaction.error('Unable to find article for file %s' 
+                % os.path.basename(filename))
+
+def remove(filenames):
+    for filename in filenames:
+        article=settings.settings.store.get_article_by_filename(filename)
+        if article != None:
+            filename=os.path.abspath(os.path.join(settings.settings.doc_dir,article.filename))
+            # remove the article from the database
+            settings.settings.store.remove_article(article)
+            # remove the article from the filesystem
+            os.remove(filename)
+        else:
+            _interaction.error('Unable to find article for file %s' 
+                % os.path.basename(filename))
+
+def mount(mountpoint,fuse_args):
+    LOG.debug("Mount filesystem")
+    LOG.debug("mountpoint: %s",mountpoint)
+    LOG.debug("original sys.argv: %s",sys.argv)
+    sys.argv=[sys.argv[0],mountpoint]+fuse_args
+    LOG.debug("modified sys.argv: %s",sys.argv)
+    fs=xlfs.XLibrisFS(settings.settings.store,settings.settings)
+    fs.parse(errex=1)
+    fs.main()
+
+def setup(rc):
+    settings.settings.write_default(rc)
+    # prompt to edit settings file
+    _interaction.edit_file(rc)
+
+    # Get create the directories
+    settings.settings.create_dirs(rc)
+    # Check the newly created settings
+    try:
+        settings.check(rc)
+        return 0
+    except settings.SettingsException as e:
+        print_setting_exception(e)
+        return 2
+
+def check(rc):
+    try:
+        settings.check(rc)
+        _interaction.write("All settings look ok.\n")
+        return 0
+    except settings.SettingsException as e:
+        print_setting_exception(e)
+        return 2
+
+def print_setting_exception(e):
+    _interaction.error("Encountered problems with setting file %s:\n"%e.value)
+    for p in e.problems:
+        _interaction.error('\t%s' % p)
+    _interaction.error("Please correct the problems or run 'setup' to start with the default settings")

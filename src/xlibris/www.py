@@ -5,9 +5,19 @@ import urlparse
 import zlib
 import settings as xlsettings
 import tempfile
-from bs4 import BeautifulSoup
 from . import LOG
-from collections import OrderedDict
+from bs4 import BeautifulSoup
+from collections import defaultdict
+from cStringIO import StringIO
+from interaction import NullProgress
+
+BS4_PARSER="html.parser"
+try:
+    import html5lib
+    html5lib
+    BS4_PARSER="html5lib"
+except:
+    pass
 
 DX_URL="http://dx.doi.org/%s"
 #def download_paper(article):
@@ -49,10 +59,26 @@ DX_URL="http://dx.doi.org/%s"
 
 
 class WebPage(object):
-    def __init__(self,url):
+    def __init__(self,url,progress=NullProgress()):
         self.response=get_response(url)
-        self.source=self.response.read()
-        self.soup=BeautifulSoup(self.source)
+        try:
+            buffer=StringIO()
+            download(self.response,buffer,progress)
+            self.source=buffer.getvalue()
+        except urllib2.HTTPError as e: 
+            # Some journals (hmm, Nature, hmm) return a 401 if the article needs to be purchased 
+            # but still provides the metadata necessary to extract the DOI
+            if e.code==401:
+                buffer=StringIO()
+                download(e,buffer,progress)
+                # Check if it is gzipped
+                if e.info().getheader('Content-Encoding')=='gzip':
+                    self.source=zlib.decompress(buffer.getvalue(),16+zlib.MAX_WBITS)
+                else:
+                    self.source=buffer.getvalue()
+            else:
+                LOG.debug('Unable to get page %s : %s',url,e)
+        self.soup=BeautifulSoup(self.source,BS4_PARSER)
         self.original_url=url
         self.url=self.response.url
 
@@ -67,11 +93,12 @@ class TagExtractor(object):
         self._ua=url_attr
         self._f=filter
 
-    def __call__(self,page):
+    def __call__(self,page,progress=NullProgress()):
         url=[]
         t=page.soup.find(self._t,attrs={self._a:self._v})
         if t != None:
             url.append(self._f(t[self._ua]))
+        progress.progress()
         return url
 
 class AnchorExtractor(TagExtractor):
@@ -84,18 +111,19 @@ class IFrameExtractor(TagExtractor):
 
 class MetaExtractor(TagExtractor):
     def __init__(self,value,filter=same):
-        TagExtractor.__init__(self,'iframe','name',value,'content',filter)
+        TagExtractor.__init__(self,'meta','name',value,'content',filter)
 
 class FrameExtractor(object):
     def __init__(self,frame_number,filter=same):
         self._fn=frame_number
         self._f=filter
 
-    def __call__(self,page):
+    def __call__(self,page,progress=NullProgress()):
         url=[]
         f=page.soup.findAll('frame')
         if len(f)>self._fn:
             url.append(self._f(f[self._fn]['src']))
+        progress.progress()
         return url
 
 class QueryStringExtractor(object):
@@ -103,9 +131,10 @@ class QueryStringExtractor(object):
         self._v=value
         self._f=filter
 
-    def __call__(self,page):
+    def __call__(self,page,progress=NullProgress()):
         qs=urlparse.parse_qs(urlparse.urlparse(page.url).query)
         url=[qs[self._f(self._v)]]
+        progress.progress()
         return url
 
 class TextSearchExtractor(object):
@@ -113,9 +142,10 @@ class TextSearchExtractor(object):
         self._v=values
         self._f=filter
 
-    def __call__(self,page):
+    def __call__(self,page,progress=NullProgress()):
         url=[]
         for anchor in page.soup.findAll('a'):
+            progress.progress()
             if anchor.string != None and any([v.lower() in anchor.string.lower() for v in self._v]):
                 url.append(self._f(anchor['href']))
         return url
@@ -124,25 +154,27 @@ class ChainedPDFExtractor(object):
     def __init__(self,extractors):
         self._e=extractors
 
-    def __call__(self,page):
+    def __call__(self,page,progress=NullProgress()):
         pages=[page]
         for e in self._e:
             url=[]
             for p in pages:
-                url.extend([urlparse.urljoin(p.url,u) for u in e(p)])
+                progress.progress()
+                url.extend([urlparse.urljoin(p.url,u) for u in e(p,progress)])
             LOG.debug("Intermediate url : %s",url)
-            pages=[WebPage(u) for u in url]
+            pages=[WebPage(u,progress) for u in url]
         return url
 
 class TryExtractor(object):
     def __init__(self,extractors):
         self._e=extractors
 
-    def __call__(self,page):
+    def __call__(self,page,progress=NullProgress()):
         url=[]
         for e in self._e:
+            progress.progress()
             LOG.debug('Trying %s',e)
-            url.extend(e(page))
+            url.extend(e(page,progress))
             if len(url)>0:
                 break
         return url
@@ -151,7 +183,7 @@ _extractors={}
 _extractors['royalsocietypublishing.org']=AnchorExtractor('rel','view-full-text.pdf',lambda s: s[:-5] if s[-5:]=='+html' else s)
 _extractors['oxfordjournals.org']=AnchorExtractor('rel','view-full-text.pdf',lambda s: s[:-5] if s[-5:]=='+html' else s)
 _extractors['gsapubs.org']=AnchorExtractor('rel','view-full-text.pdf',lambda s: s[:-5] if s[-5:]=='+html' else s)
-_extractors['nature.com']=AnchorExtractor('class','download-pdf')
+_extractors['nature.com']=TryExtractor([AnchorExtractor('id','download-pdf'),AnchorExtractor('class','download-pdf')])
 _extractors['sciencemag.org']=MetaExtractor('citation_pdf_url')
 _extractors['sciencedirect.com']=AnchorExtractor('id','pdfLink')
 _extractors['onlinelibrary.wiley.com']=ChainedPDFExtractor([AnchorExtractor('id','journalToolsPdfLink'),IFrameExtractor('id','pdfDocument')])
@@ -161,7 +193,7 @@ _extractors['springer.com']=AnchorExtractor('id','action-bar-download-pdf-link')
 _extractors['opticsinfobase.org']=ChainedPDFExtractor([MetaExtractor('citation_pdf_url'),QueryStringExtractor('gotourl')])
 _default_extractor=TryExtractor([MetaExtractor('citation_pdf_url'),TextSearchExtractor(['full text','pdf'])])
 
-def extract_pdf_url(url):
+def extract_pdf_url(url,progress=NullProgress()):
     LOG.debug("Extracting PDF url for %s",url)
     page=WebPage(url)
     LOG.debug("%s resolved to %s",page.original_url,page.url)
@@ -178,24 +210,30 @@ def extract_pdf_url(url):
         LOG.debug('Using the default extractor')
         extractor = _default_extractor
 
-    pdf_url=extractor(page)
+    pdf_url=extractor(page,progress)
+    LOG.debug("Extraction resulted in : %s",pdf_url)
     urls=[urlparse.urljoin(page.url,url) for url in pdf_url]
     # Make the list unique
-    urls=list(OrderedDict.fromkeys(urls))
-    return urls
+    unique_urls=unique(urls)
+    LOG.debug("Reduced to unique set: %s",unique_urls)
+    return unique_urls
 
-def download_pdf(url):
+def download(http_response,out,progress=NullProgress()):
+    while True:
+        progress.progress()
+        buffer = http_response.read(8192)
+        if not buffer:
+            break
+        out.write(buffer)
+
+def download_pdf(url,progress=NullProgress()):
     pdf = None
     try:
-        page=get_response(url)
-        content_type=page.info().getheader('content-type').split(';')[0]
+        response=get_response(url)
+        content_type=response.info().getheader('content-type').split(';')[0]
         if content_type == 'application/pdf':
             f=tempfile.NamedTemporaryFile(suffix='.pdf',dir=xlsettings.settings.download_dir,delete=False)
-            while True:
-                buffer = page.read(8192)
-                if not buffer:
-                    break
-                f.write(buffer)
+            download(response,f,progress)
             f.close()
             pdf=f.name
         else:
@@ -204,50 +242,158 @@ def download_pdf(url):
         LOG.exception('Problem downloading %s',url)
     return pdf
 
-def get_pdf(url):
+def get_pdf(url,progress=NullProgress()):
     pdfs=[]
-    pdf_url=extract_pdf_url(url)
+    pdf_url=extract_pdf_url(url,progress)
     for u in pdf_url:
-        pdf=download_pdf(u)
+        pdf=download_pdf(u,progress)
         if pdf != None:
             pdfs.append(pdf)
     return pdfs
 
-def get_doi(url):
-    #TODO: extract the doi from the URL if it is present
-    doi_numbers=[]
-    html_src = None
-    try:
-        page=get_response(url)
-        html_src=page.read()
-    except urllib2.HTTPError as e:
-        # Some journals (hmm, Nature, hmm) return a 401 if the article needs to be purchased 
-        # but still provides the metadata necessary to extract the DOI
-        if e.code==401:
-            # Check if it is gzipped
-            if e.info().getheader('Content-Encoding')=='gzip':
-                html_src=zlib.decompress(e.read(),16+zlib.MAX_WBITS)
-            else:
-                html_src=e.read()
-        else:
-            LOG.debug('Unable to get page %s : %s',url,e)
-    # First look for a meta tag
-    # works for: Nature, Science, Wiley, Springer, Oxford Journals, GSA Pubs,
-    #            Royal Society Publishing
-    if html_src != None:
-        html=BeautifulSoup(html_src)
-        meta=html.find('meta',attrs={'name':'citation_doi'})
-        if meta == None:
-            meta=html.find('meta',attrs={'name':'dc.Identifier','scheme':'doi'})
-        if meta != None:
-            doi_number=meta['content']
-            # remove the occasional doi: prefix
-            doi_numbers.extend(doi.doi_from_text(doi_number))
-        else:
-            # ScienceDirect (Elsevier) and other journals that can't be bothered to 
-            # include meta-data in their HTML : scan line by line
-            doi_numbers.extend(doi.doi_from_text(html_src))
-    return doi_numbers
+"""
+Possible meta data sources from HTML:
+<meta name="prism.copyright" content="&#169; 1998 Nature Publishing Group" />
+<meta name="prism.rightsAgent" content="permissions@nature.com" />
+<meta name="prism.publicationDate" content="1998-04-02" />
+<meta name="prism.volume" content="392" />
+<meta name="prism.number" content="6675" />
+<meta name="prism.section" content="Review" />
+<meta name="prism.startingPage" content="461" />
+<meta name="prism.endingPage" content="468" />
+<meta name="prism.publicationName" content="Nature" />
+<meta name="prism.issn" content="0028-0836" />
+<meta name="prism.eIssn" content="1476-4687" />
+
+
+Atricle Title
+<meta name="citation_title" content="The core|[ndash]|mantle boundary layer and deep Earth dynamics" />
+<meta name="dc.title" content="The core|[ndash]|mantle boundary layer and deep Earth dynamics" />
+
+Pages
+<meta name="citation_firstpage" content="461" />
+<meta name="prism.startingPage" content="461" />
+<meta name="prism.endingPage" content="468" />
+
+Authors
+<meta name="citation_authors" content="Thorne Lay, Quentin Williams, Edward J. Garnero" />
+<meta name="dc.creator" content="Thorne Lay" />
+<meta name="dc.creator" content="Quentin Williams" />
+<meta name="dc.creator" content="Edward J. Garnero" />
+
+Journal Name
+<meta name="citation_journal_title" content="Nature" />
+<meta name="prism.publicationName" content="Nature" />
+
+Journal ISSN
+<meta name="prism.issn" content="0028-0836" />
+<meta name="prism.eIssn" content="1476-4687" />
+
+Volume
+<meta name="citation_volume" content="392" />
+<meta name="prism.volume" content="392" />
+
+Issue
+<meta name="citation_issue" content="6675" />
+<meta name="prism.number" content="6675" />
+
+Publication Date
+<meta name="citation_date" content="1998-04-02" />
+<meta name="dc.date" content="1998-04-02" />
+<meta name="prism.publicationDate" content="1998-04-02" />
+
+DOI
+<meta name="citation_doi" content="doi:10.1038/33083" />
+<meta name="dc.identifier" content="doi:10.1038/33083" />
+
+"""
+
+def unique(o):
+    """ 
+    Returns a copy of 'o' that is unique and free of None values 
+    """
+    l=[]
+    [l.append(v) for v in o if v!=None and v not in l]
+    return l
+
+def find_meta(soup,name,progress):
+    v=[]
+    metas=soup.findAll('meta',attrs={'name':name})
+    for meta in metas:
+        progress.progress()
+        v.append(meta['content'])
+    return v
+
+def add_meta(page,meta,name,meta_names,progress):
+    l=[]
+    for meta_name in meta_names:
+        l.extend(find_meta(page.soup,meta_name,progress))
+    meta[name]=unique(l)
+
+def get_metadata(url,progress=NullProgress()):
+    LOG.debug('Getting metadata from webpage : %s',url)
+    page=WebPage(url,progress)
+    meta=defaultdict(lambda:[])
+    # Get the metadata from the page
+    add_meta(page,meta,'title',['citation_title','dc.title'],progress)
+    add_meta(page,meta,'first_page',['citation_firstpage','prism.startingPage'],progress)
+    add_meta(page,meta,'last_page',['citation_firstpage','prism.startingPage'],progress)
+    add_meta(page,meta,'authors',['citation_firstpage','prism.startingPage'],progress)
+    add_meta(page,meta,'journal',['citation_journal_title','prism.publicationName'],progress)
+    add_meta(page,meta,'issn_print',['prism.issn'],progress)
+    add_meta(page,meta,'issn_electronic',['prism.eIssn'],progress)
+    add_meta(page,meta,'volume',['citation_volume','prism.volume'],progress)
+    add_meta(page,meta,'issue',['citation_issue','prism.number'],progress)
+    add_meta(page,meta,'publication_date',['citation_date','dc.date','prism.publicationDate'],progress)
+    add_meta(page,meta,'doi',['citation_doi','dc.identifier'],progress)
+    authors=[]
+    # Parse the author data
+    for author in meta['author']:
+        for a in author.split(','):
+            given_name,surname=a.rsplit(' ',1)
+            authors.append( (given_name,surname) )
+    authors=unique(authors)
+    meta['authors']=authors
+    # Parse the doi data
+    d=[]
+    map(d.extend,[doi.doi_from_string(doi_number) for doi_number in meta['doi']])
+    meta['doi']=unique(d)
+    if len(meta['doi'])==0:
+        #TODO: extract the doi from the URL if it is present
+        doi_numbers=[]
+        LOG.debug('Scaning HTML for DOI')
+        for line in page.source.splitlines(): 
+            progress.progress()
+            doi_numbers.extend(doi.doi_from_string(line))
+        meta['doi']=unique(doi_numbers)
+    return meta
+
+#def get_doi(url,progress=NullProgress()):
+#    #TODO: extract the doi from the URL if it is present
+#    doi_numbers=[]
+#    page=WebPage(url,progress)
+#    # First look for a meta tag
+#    # works for: Nature, Science, Wiley, Springer, Oxford Journals, GSA Pubs,
+#    #            Royal Society Publishing
+#    meta=page.soup.find('meta',attrs={'name':'citation_doi'})
+#    if meta == None:
+#        progress.progress()
+#        meta=page.soup.find('meta',attrs={'name':'dc.Identifier','scheme':'doi'})
+#    if meta != None:
+#        progress.progress()
+#        doi_number=meta['content']
+#        LOG.debug('Got DOI from <meta> tag: %s' % doi_number)
+#        # remove the occasional doi: prefix
+#        doi_numbers.extend(doi.doi_from_string(doi_number))
+#    else:
+#        # ScienceDirect (Elsevier) and other journals that can't be bothered to 
+#        # include meta-data in their HTML : scan line by line
+#        LOG.debug('Scaning HTML for DOI')
+#        for line in page.source.splitlines(): 
+#            progress.progress()
+#            doi_numbers.extend(doi.doi_from_string(line))
+#    unique_doi=unique(doi_numbers)
+#    return unique_doi
 
 proxy_user = None
 proxy_password = None

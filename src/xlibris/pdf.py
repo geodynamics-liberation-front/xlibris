@@ -17,9 +17,15 @@ def pdf_to_text_ps2ascii(pdf):
     with open(os.devnull) as nul:
         return subprocess.check_output(["ps2ascii",pdf],stderr=nul)
 
+def pdf_to_text_pdfminer(pdf):
+    pass
+
 def get_doi_from_pdf(pdf):
     doi_numbers=[]
-#    for line in subprocess.check_output(["pdftotext",pdf,'-'],stderr=open(os.devnull)).splitlines():
+    #
     for line in pdf_to_text(pdf).splitlines():
-        doi_numbers.extend(doi.doi_from_text(line))
-    return doi_numbers
+        doi_numbers.extend(doi.doi_from_string(line))
+    unique_doi=[]
+    [unique_doi.append(d) for d in  doi_numbers if d not in unique_doi]
+    return unique_doi
+
