@@ -31,7 +31,7 @@ email. Without it, nothing is sent and Unpaywall isn't used.
 
 Each request names xlibris, its version and this project's page, plus that
 email if it is set, as CrossRef's API etiquette asks:
-`xlibris/1.0.0 (https://github.com/geodynamics-liberation-front/xlibris;
+`xlibris/0.1.0 (https://github.com/geodynamics-liberation-front/xlibris;
 mailto:you@example.org)`. With an email, CrossRef can contact you rather
 than block xlibris, and serves it from their more reliable pool. Requests
 go one at a time, a quarter of a second apart, and when a service is busy
