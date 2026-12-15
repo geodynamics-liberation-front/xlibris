@@ -1,0 +1,19 @@
+{
+  "message": {
+    "facets": {},
+    "items": [
+      {
+        "DOI": "10.1016/0040-1951(93)90087-z"
+      }
+    ],
+    "items-per-page": 20,
+    "query": {
+      "search-terms": null,
+      "start-index": 0
+    },
+    "total-results": 1
+  },
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "status": "ok"
+}

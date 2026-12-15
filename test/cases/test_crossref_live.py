@@ -63,3 +63,12 @@ class LiveFormatTests(unittest.TestCase):
                            if name != 'error' and captured.get(name) and not read]
                 self.assertEqual(missing, [], 'read from the capture but not from live CrossRef. %s'
                                  % current.get('error', ''))
+
+    def test_pii_lookups_still_find_their_dois(self):
+        for pii in fixtures.captured_alternative_ids():
+            with self.subTest(pii=pii):
+                live = crossref.fetch_alternative_id(pii)
+                self.assertIsNotNone(live, 'the lookup failed')
+                captured = crossref.parse_alternative_id(fixtures.captured_alternative_id(pii))
+                self.assertEqual([d.lower() for d in crossref.parse_alternative_id(live)],
+                                 [d.lower() for d in captured])

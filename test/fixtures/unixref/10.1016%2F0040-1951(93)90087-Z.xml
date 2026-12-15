@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.1016" timestamp="2025-09-08 15:15:38">
+    <crossref>
+      <journal>
+        <journal_metadata language="en">
+          <full_title>Tectonophysics</full_title>
+          <abbrev_title>Tectonophysics</abbrev_title>
+          <issn media_type="print">00401951</issn>
+        </journal_metadata>
+        <journal_issue>
+          <publication_date media_type="print">
+            <month>11</month>
+            <year>1993</year>
+          </publication_date>
+          <journal_volume>
+            <volume>227</volume>
+          </journal_volume>
+          <issue>1-4</issue>
+        </journal_issue>
+        <journal_article publication_type="full_text">
+          <titles>
+            <title>Narrow subducting slabs and the origin of backarc basins</title>
+          </titles>
+          <contributors>
+            <person_name sequence="first" contributor_role="author">
+              <given_name>Jack</given_name>
+              <surname>Dvorkin</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Amos</given_name>
+              <surname>Nur</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Gary</given_name>
+              <surname>Mavko</surname>
+            </person_name>
+            <person_name sequence="additional" contributor_role="author">
+              <given_name>Zvi</given_name>
+              <surname>Ben-Avraham</surname>
+            </person_name>
+          </contributors>
+          <publication_date media_type="print">
+            <month>11</month>
+            <year>1993</year>
+          </publication_date>
+          <pages>
+            <first_page>63</first_page>
+            <last_page>79</last_page>
+          </pages>
+          <publisher_item>
+            <item_number item_number_type="sequence-number">004019519390087Z</item_number>
+            <identifier id_type="pii">004019519390087Z</identifier>
+          </publisher_item>
+          <crossmark>
+            <crossmark_policy>10.1016/elsevier_cm_policy</crossmark_policy>
+            <crossmark_domains>
+              <crossmark_domain>
+                <domain>elsevier.com</domain>
+              </crossmark_domain>
+              <crossmark_domain>
+                <domain>sciencedirect.com</domain>
+              </crossmark_domain>
+            </crossmark_domains>
+            <crossmark_domain_exclusive>true</crossmark_domain_exclusive>
+            <custom_metadata>
+              <assertion name="publisher" label="This article is maintained by ">Elsevier</assertion>
+              <assertion name="articletitle" label="Article Title">Narrow subducting slabs and the origin of backarc basins</assertion>
+              <assertion name="journaltitle" label="Journal Title">Tectonophysics</assertion>
+              <assertion name="articlelink" label="CrossRef DOI link to publisher maintained version">https://doi.org/10.1016/0040-1951(93)90087-Z</assertion>
+              <assertion name="content_type" label="Content Type">converted-article</assertion>
+              <assertion name="copyright" label="Copyright">Copyright © 1993 Published by Elsevier B.V.</assertion>
+              <program name="AccessIndicators">
+                <license_ref applies_to="tdm">https://www.elsevier.com/tdm/userlicense/1.0/</license_ref>
+                <license_ref applies_to="tdm">https://www.elsevier.com/legal/tdmrep-license</license_ref>
+                <license_ref start_date="2004-04-10" applies_to="vor">http://creativecommons.org/licenses/by-nc-nd/4.0/</license_ref>
+              </program>
+            </custom_metadata>
+          </crossmark>
+          <doi_data>
+            <doi>10.1016/0040-1951(93)90087-Z</doi>
+            <resource>https://linkinghub.elsevier.com/retrieve/pii/004019519390087Z</resource>
+            <collection property="text-mining">
+              <item>
+                <resource mime_type="text/xml">https://api.elsevier.com/content/article/PII:004019519390087Z?httpAccept=text/xml</resource>
+              </item>
+              <item>
+                <resource mime_type="text/plain">https://api.elsevier.com/content/article/PII:004019519390087Z?httpAccept=text/plain</resource>
+              </item>
+            </collection>
+            <collection property="link-header">
+              <item link_header_relationship="dul">
+                <resource>https://dul.usage.elsevier.com/doi/</resource>
+              </item>
+            </collection>
+          </doi_data>
+        </journal_article>
+      </journal>
+    </crossref>
+  </doi_record>
+</doi_records>

@@ -163,6 +163,26 @@ ARTICLES.update({
         publisher='Sissa Medialab'),
 })
 
+# Elsevier articles found by PII (issue #5), journal articles like the rest
+ARTICLES.update({
+    '10.1016/S0031-9201(01)00218-7': dict(
+        title='Subduction zones: observations and geodynamic models',
+        authors=[('Scott D.', 'King')],
+        journal='Physics of the Earth and Planetary Interiors', issn={'print': '00319201'},
+        volume='127', issue='1-4', pages=(9, 24), year='2001'),
+    '10.1016/0040-1951(93)90087-Z': dict(
+        title='Narrow subducting slabs and the origin of backarc basins',
+        authors=[('Jack', 'Dvorkin'), ('Amos', 'Nur'), ('Gary', 'Mavko'), ('Zvi', 'Ben-Avraham')],
+        journal='Tectonophysics', issn={'print': '00401951'},
+        volume='227', issue='1-4', pages=(63, 79), year='1993'),
+    '10.1016/j.tecto.2009.10.008': dict(
+        title='Interactions of 3D mantle flow and continental lithosphere near passive margins',
+        authors=[('R.J.', 'Farrington'), ('D.R.', 'Stegman'), ('L.N.', 'Moresi'),
+                 ('M.', 'Sandiford'), ('D.A.', 'May')],
+        journal='Tectonophysics', issn={'print': '00401951'},
+        volume='483', issue='1-2', pages=(20, 28), year='2010'),
+})
+
 
 def parse(text):
     import xlibris.crossref as crossref

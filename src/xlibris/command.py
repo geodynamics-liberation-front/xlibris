@@ -1,6 +1,7 @@
 from . import LOG
 from . import crossref
 from . import doi
+from . import pii as xpii
 import os
 import shutil
 import sys
@@ -50,6 +51,10 @@ def get_article(pdf):
         LOG.debug("Extracting DOI from %s",pdf)
         #TODO: make this get_metadata_from_pdf as was done for import_url
         dois=xpdf.get_doi_from_pdf(pdf)
+        if len(dois)==0:
+            # Older Elsevier PDFs print a PII instead of a DOI
+            for pii in xpdf.get_pii_from_pdf(pdf):
+                dois.extend(d for d in dois_for_pii(pii) if d not in dois)
         LOG.debug("DOIs: %s"%dois)
         articles=get_all_articles(dois,defaultdict(lambda: []))
         LOG.debug("Articles: %s"%articles)
@@ -74,13 +79,46 @@ def import_doi(doi_number):
     url="https://doi.org/%s" % urllib.parse.quote(doi_number,safe='/')
     import_url(url,doi_number)
 
+def dois_for_pii(pii):
+    """
+    The DOIs for a PII: those CrossRef records it for, or else the DOI an
+    older Elsevier article would have, if CrossRef knows it.
+    """
+    pii=xpii.normalize(pii)
+    if pii==None:
+        return []
+    dois=crossref.dois_for_alternative_id(pii)
+    if len(dois)==0:
+        derived=xpii.elsevier_doi(pii)
+        if crossref.get_doi_xml(derived)!=None:
+            dois=[derived]
+    LOG.debug('DOIs for PII %s: %s',pii,dois)
+    return dois
+
 def find_doi_in_url(url):
-    """The DOI in a URL, if CrossRef knows it.  No page is fetched."""
+    """
+    The DOI in a URL, or of the PII in it, if CrossRef knows it.  No page
+    is fetched.
+    """
     for candidate in doi.doi_candidates_from_url(url):
         if crossref.get_doi_xml(candidate)!=None:
             LOG.debug('Found DOI %s in %s',candidate,url)
             return candidate
+    for pii in xpii.pii_from_url(url):
+        dois=dois_for_pii(pii)
+        if dois:
+            LOG.debug('Found DOI %s for PII %s in %s',dois[0],pii,url)
+            return dois[0]
     return None
+
+def import_pii(pii):
+    """Imports the article with a PII, such as S0031920101002187"""
+    LOG.debug("Importing PII '%s'", pii)
+    dois=dois_for_pii(pii)
+    if len(dois)==0:
+        _interaction.error("No DOI found for PII %s, skipping.\n"%pii)
+        return
+    import_doi(dois[0])
 
 def import_url(url,doi_number=None):
     """

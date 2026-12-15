@@ -26,6 +26,7 @@ import xlibris.xlibris_store as xlstore  # noqa: E402
 
 PDF_DIR = os.path.join(TEST_DIR, 'pdf')
 UNIXREF_DIR = os.path.join(TEST_DIR, 'fixtures', 'unixref')
+ALTERNATIVE_ID_DIR = os.path.join(TEST_DIR, 'fixtures', 'alternative-id')
 
 
 def fixture_path(doi):
@@ -48,16 +49,41 @@ def captured_unixref(doi):
     """
     Stands in for crossref.fetch_unixref.  Never touches the network: a DOI
     without captured XML is unknown, as CrossRef answers for a DOI it does
-    not have.  To capture one: test/update_fixtures.py DOI
+    not have.  DOIs match in any case, as at CrossRef.  To capture one:
+    test/update_fixtures.py DOI
     """
-    if not os.path.exists(fixture_path(doi)):
+    captured = {d.lower(): d for d in captured_dois()}
+    if doi.lower() not in captured:
         return None
-    return read_fixture(doi)
+    return read_fixture(captured[doi.lower()])
+
+
+def alternative_id_path(alternative_id):
+    return os.path.join(ALTERNATIVE_ID_DIR, urllib.parse.quote(alternative_id, safe='') + '.json')
+
+
+def captured_alternative_ids():
+    return sorted(urllib.parse.unquote(f[:-len('.json')])
+                  for f in os.listdir(ALTERNATIVE_ID_DIR) if f.endswith('.json'))
+
+
+def captured_alternative_id(alternative_id):
+    """
+    Stands in for crossref.fetch_alternative_id, from the captured JSON.  An
+    id without a capture fails, as a lookup without the network would.  To
+    capture one: test/update_fixtures.py PII
+    """
+    path = alternative_id_path(alternative_id)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding='utf-8') as f:
+        return f.read()
 
 
 def offline_crossref():
-    """Patches CrossRef lookups to read the captured XML."""
-    return mock.patch.object(crossref, 'fetch_unixref', captured_unixref)
+    """Patches CrossRef lookups to read the captured XML and JSON."""
+    return mock.patch.multiple(crossref, fetch_unixref=captured_unixref,
+                               fetch_alternative_id=captured_alternative_id)
 
 
 def parse_fixture(doi):

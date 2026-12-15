@@ -9,6 +9,7 @@ for t in  \
 	duplicate_author  \
 	duplicate_issue  \
 	duplicate_journal  \
+	article_pii  \
 	book ; do
 		echo $t
 		pdflatex $t.tex

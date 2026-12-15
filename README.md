@@ -23,12 +23,15 @@ Importing
     xlibris import 10.1038/nature09828             # a DOI
     xlibris import https://doi.org/10.1038/nature09828
     xlibris import https://example.org/paper.pdf   # a link to a PDF
+    xlibris import S0031920101002187               # an Elsevier PII
 
 DOIs can be of journal articles, book chapters, whole books or conference
 papers. Metadata comes from CrossRef.
 
 For a link, the DOI is taken from the link itself when it holds one, so
-the page is not needed. Otherwise the page is read for a DOI. Many
+the page is not needed. ScienceDirect links hold a PII, Elsevier's own
+identifier, which CrossRef turns into the DOI; so do PIIs printed on older
+Elsevier PDFs that have no DOI. Otherwise the page is read for a DOI. Many
 publishers block scripts. If a page can't be read, import by DOI, or save
 the PDF from your browser and import the file.
 

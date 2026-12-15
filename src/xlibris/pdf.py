@@ -1,4 +1,5 @@
 from . import doi
+from . import pii
 import os
 import subprocess
 import tempfile
@@ -53,6 +54,10 @@ def get_proxy(article):
     with tempfile.NamedTemporaryFile(suffix='.pdf',delete=False) as f:
         f.write(out.encode('ascii'))
     return f.name
+
+def get_pii_from_pdf(pdf):
+    """PIIs labelled 'PII' in a PDF, as older Elsevier articles print them"""
+    return pii.pii_from_string(pdf_to_text(pdf))
 
 def get_doi_from_pdf(pdf):
     doi_numbers=[]

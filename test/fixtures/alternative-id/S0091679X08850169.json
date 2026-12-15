@@ -1,0 +1,15 @@
+{
+  "message": {
+    "facets": {},
+    "items": [],
+    "items-per-page": 20,
+    "query": {
+      "search-terms": null,
+      "start-index": 0
+    },
+    "total-results": 0
+  },
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "status": "ok"
+}

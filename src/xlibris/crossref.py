@@ -1,4 +1,5 @@
 # vim: set fileencoding=utf-8 :
+import json
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,6 +31,37 @@ def fetch_unixref(doi_number):
         LOG.debug('Lookup for %s failed: %s',doi_number,e)
         return None
     return page.read().decode('utf-8')
+
+ALTERNATIVE_ID_URL="https://api.crossref.org/works?%s"
+
+def fetch_alternative_id(alternative_id):
+    """
+    Downloads CrossRef's JSON list of works recorded with an alternative id,
+    such as an Elsevier PII.  Returns the JSON text, or None on failure.
+    """
+    url=ALTERNATIVE_ID_URL % urllib.parse.urlencode(
+        {'filter':'alternative-id:%s'%alternative_id,'select':'DOI','rows':20})
+    LOG.debug("Fetching CrossRef works from: %s",url)
+    try:
+        with urllib.request.urlopen(url) as page:
+            return page.read().decode('utf-8')
+    except (urllib.error.URLError,OSError) as e:
+        LOG.debug('Lookup for %s failed: %s',alternative_id,e)
+        return None
+
+def parse_alternative_id(text):
+    """The DOIs in a works list from fetch_alternative_id"""
+    if text==None:
+        return []
+    return [item['DOI'] for item in json.loads(text)['message']['items'] if 'DOI' in item]
+
+def dois_for_alternative_id(alternative_id):
+    """
+    The DOIs of the works CrossRef records with an alternative id.  The id
+    must be written exactly as the publisher deposited it: for a PII, the
+    compact upper case form.
+    """
+    return parse_alternative_id(fetch_alternative_id(alternative_id))
 
 def parse_unixref(text):
     """
