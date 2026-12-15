@@ -17,6 +17,25 @@ Install
     pip install .
     xlibris setup
 
+Settings
+--------
+
+`xlibris setup` writes `~/.xlibrisrc.py`, a Python file of settings (`--rc
+FILE` uses another). To be identified to CrossRef, add your email to it:
+
+    crossref_email = 'you@example.org'
+
+Each request to CrossRef names xlibris, its version and this project's
+page, plus that email if it is set, as CrossRef's API etiquette asks:
+`xlibris/1.0.0 (https://github.com/geodynamics-liberation-front/xlibris;
+mailto:you@example.org)`. With an email, CrossRef can contact you rather
+than block xlibris, and serves it from their more reliable pool. Requests
+go one at a time, a quarter of a second apart, and when CrossRef is busy
+xlibris waits as long as it is asked to before trying again.
+
+`xlibris --version` gives the version, which follows semantic versioning
+(https://semver.org/).
+
 Importing
 ---------
 

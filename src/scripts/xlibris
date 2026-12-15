@@ -7,6 +7,7 @@ import os
 import readline
 import sys
 import xlibris.command as cmd
+import xlibris.crossref as crossref
 import xlibris
 import xlibris.interaction as interaction
 import xlibris.lookup as lookup
@@ -170,6 +171,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser('xlibris')
     parser.add_argument('--rc',required=False,help='The initalization file to use',default=rcfile)
     parser.add_argument('-v',dest='verbose',action='store_true',help='Verbose output')
+    parser.add_argument('--version',action='version',version='xlibris %s'%xlibris.__version__)
     parser.add_argument('-l',dest='log',action='store_true',help='Log to file')
     parser.add_argument('--test', action='store_true', help=argparse.SUPPRESS)
     subparsers = parser.add_subparsers(help='The command to execute')
@@ -279,6 +281,8 @@ if __name__ == "__main__":
     try:
         settings.db=xldb.XLibrisDB(settings.db_file)
         settings.store=xlstore.XLibrisStore(settings.db)
+        if not crossref.set_contact_email(getattr(settings,'crossref_email',None)):
+            sys.stderr.write("crossref_email in the settings isn't an email address; none is sent to CrossRef\n")
         args.func(args)
     except KeyboardInterrupt:
         sys.stderr.write("\nCancled")

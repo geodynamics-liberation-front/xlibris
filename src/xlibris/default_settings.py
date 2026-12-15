@@ -45,6 +45,11 @@ bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{art
 #www.proxy_address = 'proxy.example.com'
 #www.proxy_port = 8080
 
+# Your email, sent to CrossRef with each request so that they can contact
+# you about xlibris's requests rather than block them; it also gets their
+# more reliable service.  Nothing is sent if this is left out.
+#crossref_email = 'you@example.org'
+
 # A new journal's abbreviation, used in filenames, is made from its title:
 # PEPI for Physics of the Earth and Planetary Interiors, Sci for Science,
 # NatGeo for Nature Geoscience.  To use your own rule instead:
