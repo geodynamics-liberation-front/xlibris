@@ -1,0 +1,380 @@
+%PDF-1.7
+%ĞÔÅØ
+4 0 obj
+<<
+/Type /Metadata /Subtype /XML 
+/Length 14710     
+>>
+stream
+<?xpacket begin="ï»¿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+                     xmlns:pdf="http://ns.adobe.com/pdf/1.3/"
+                     xmlns:xmpRights="http://ns.adobe.com/xap/1.0/rights/"
+                     xmlns:dc="http://purl.org/dc/elements/1.1/"
+                     xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+                     xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+                     xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+                     xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"
+                     xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/"
+                     xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/"
+                     xmlns:pdfx="http://ns.adobe.com/pdfx/1.3/"
+                     xmlns:prism="http://prismstandard.org/namespaces/basic/3.0/"
+                     xmlns:jav="http://www.niso.org/schemas/jav/1.0/"
+                     xmlns:xmpTPg="http://ns.adobe.com/xap/1.0/t/pg/"
+                     xmlns:stFnt="http://ns.adobe.com/xap/1.0/sType/Font#"
+                     xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/"
+                     xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/"
+                     xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#"
+                     xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"
+                     xmlns:pdfaType="http://www.aiim.org/pdfa/ns/type#"
+                     xmlns:pdfaField="http://www.aiim.org/pdfa/ns/field#">
+      <pdfaExtension:schemas>
+        <rdf:Bag>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>Adobe PDF Schema</pdfaSchema:schema>
+            <pdfaSchema:prefix>pdf</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://ns.adobe.com/pdf/1.3/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>Trapped</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Indication if the document has been modified to include trapping information</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>XMP Media Management Schema</pdfaSchema:schema>
+            <pdfaSchema:prefix>xmpMM</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://ns.adobe.com/xap/1.0/mm/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>DocumentID</pdfaProperty:name>
+                  <pdfaProperty:valueType>URI</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>UUID based identifier for all versions and renditions of a document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>InstanceID</pdfaProperty:name>
+                  <pdfaProperty:valueType>URI</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>UUID based identifier for specific incarnation of a document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>VersionID</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Document version identifier</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>RenditionClass</pdfaProperty:name>
+                  <pdfaProperty:valueType>RenditionClass</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>The manner in which a document is rendered</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+          </rdf:li>
+          <rdf:li rdf:parseType="Resource">
+            <pdfaSchema:schema>PRISM Basic Metadata</pdfaSchema:schema>
+            <pdfaSchema:prefix>prism</pdfaSchema:prefix>
+            <pdfaSchema:namespaceURI>http://prismstandard.org/namespaces/basic/3.0/</pdfaSchema:namespaceURI>
+            <pdfaSchema:property>
+              <rdf:Seq>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>complianceProfile</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>PRISM specification compliance profile to which this document adheres</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>publicationName</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication name</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>aggregationType</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication type</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>bookEdition</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Edition of the book in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>volume</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication volume number</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>number</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Publication issue number within a volume</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>pageRange</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Page range for the document within the print version of its publication</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>issn</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>ISSN for the printed publication in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>eIssn</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>ISSN for the electronic publication in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>isbn</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>ISBN for the publication in which the document was published</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>doi</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Digital Object Identifier for the document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>url</pdfaProperty:name>
+                  <pdfaProperty:valueType>URL</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>URL at which the document can be found</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>byteCount</pdfaProperty:name>
+                  <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Approximate file size in octets</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>pageCount</pdfaProperty:name>
+                  <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+                  <pdfaProperty:category>internal</pdfaProperty:category>
+                  <pdfaProperty:description>Number of pages in the print version of the document</pdfaProperty:description>
+                </rdf:li>
+                <rdf:li rdf:parseType="Resource">
+                  <pdfaProperty:name>subtitle</pdfaProperty:name>
+                  <pdfaProperty:valueType>Text</pdfaProperty:valueType>
+                  <pdfaProperty:category>external</pdfaProperty:category>
+                  <pdfaProperty:description>Document's subtitle</pdfaProperty:description>
+                </rdf:li>
+              </rdf:Seq>
+            </pdfaSchema:property>
+          </rdf:li>
+        </rdf:Bag>
+      </pdfaExtension:schemas>
+      <pdf:Producer>pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) kpathsea version 6.4.1</pdf:Producer>
+      <pdf:Keywords></pdf:Keywords>
+      <pdf:PDFVersion>1.7</pdf:PDFVersion>
+      <dc:format>application/pdf</dc:format>
+      <dc:title>
+        <rdf:Alt>
+          <rdf:li xml:lang="x-default">Ice</rdf:li>
+        </rdf:Alt>
+      </dc:title>
+      <dc:date>
+        <rdf:Seq>
+          <rdf:li>2026-12-15T07:09:31-08:00</rdf:li>
+        </rdf:Seq>
+      </dc:date>
+      <dc:type>
+        <rdf:Bag>
+          <rdf:li>Text</rdf:li>
+        </rdf:Bag>
+      </dc:type>
+      <dc:source>article_metadata_xmp.tex</dc:source>
+      <dc:identifier>info:doi/10.1038/nature09839</dc:identifier>
+      <xmp:CreateDate>2026-12-15T07:09:31-08:00</xmp:CreateDate>
+      <xmp:ModifyDate>2026-12-15T07:09:31-08:00</xmp:ModifyDate>
+      <xmp:MetadataDate>2026-12-15T07:09:31-08:00</xmp:MetadataDate>
+      <xmp:CreatorTool>LaTeX with hyperref</xmp:CreatorTool>
+      <xmpMM:DocumentID>uuid:339bb6ce-fdc9-45f2-8595-9b1d13959bb6</xmpMM:DocumentID>
+      <xmpMM:InstanceID>uuid:90546c4c-4139-4bb6-a626-c90059bbb62b</xmpMM:InstanceID>
+      <xmpMM:VersionID>1</xmpMM:VersionID>
+      <xmpMM:RenditionClass>default</xmpMM:RenditionClass>
+      <prism:complianceProfile>three</prism:complianceProfile>
+      <prism:doi>10.1038/nature09839</prism:doi>
+      <prism:pageCount>1</prism:pageCount>
+      <xmpTPg:NPages>1</xmpTPg:NPages>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+                                                               
+<?xpacket end="w"?>
+
+endstream
+endobj
+6 0 obj
+<<
+/Length 135       
+/Filter /FlateDecode
+>>
+stream
+xÚ-M»Â İùŠ;ÂPäòj5ÑÁÁ‰Mˆ ² i1úù¦é<sÎÎ“ÍAIpÜYiÁßõÄG”`ÍÈ¥2à#œé–J)ºÜB))®BÓwx¤fs}6V^-Ë1&'ZóE NsKséX—V«éWÙÕAÀ€Èéw§P?s—qí½'¨)+Á
+endstream
+endobj
+12 0 obj
+<<
+/Length1 1679
+/Length2 12391
+/Length3 0
+/Length 13476     
+/Filter /FlateDecode
+>>
+stream
+xÚ·PZ-Š»;ÁwîîînİX€Æ]ƒ»Bğ Á5X€àîîî!¸;+3sgş¯z¯ºªû¬mgËÚ§ª©ÉU5˜Å€`s4ØÁ•™… ¡¤ÎÎ`cãdacã@¢¦Ö´qµı-F¢Ö9»Ø€øÿa á2s}“Iš¹¾Ù) ònv vN ;7?;?€ƒï_†`g~€¤™» Ä;€\¨%À^Î6VÖ®o×üë ³ °óññ0ıé³9ÛX˜9 ”Ì\­Aöo7Z˜Ù4À6 W¯ÿ
+A'híêêÈÏÊêááÁbfïÂv¶¦gxØ¸ZÔA. gwğGÁ e3{Ğ_•± Q4­m\ş’k€-]=ÌœA€7ÈÁåÍÃÍr¼]ĞS¨8‚ş2VüË€	ğwo ì,ìÿ÷·÷lşt6³° Û;š9xÙ8X,mì@ iEWOW&€™ğC3;ğ›¿™»™™ù›ÁŸ™›¤ÅÔ foş]‹…³£«‹‹İ%²şæ­ËR@	°½=ÈÁÕéü$mœAom÷bık²À>K åE İYµlœÜ@r’›¼‰ş#³¹¸ØØØxø8 ' ÈÓÂšõğš^ ?•ìˆß*ğóq;,ßŠ ùÙX‚Ş~|\ÌÜA Wg7ŸÏ?ÿØÙ@W€9ÈÊÆé?ÑßÄ Ë¿ğÛğm<loÜc°ıñù÷Éè^@°ƒ×Ìÿœ/«²²Š¬œã_ÿ['.öø0¿g0sp±Øÿ ÏÛÁï¿Ã¨šÙüÆ?|å,Á ¾¿²}kÓ¿2vÿ› t/=à¿c)ƒßXĞı‡ä†l\lo_ìÿÏTÿÓåÿáDù¿‘ü’v³³ûSM÷§şÿ£6³·±óúÛà´n®o ~[‡ÿ5Õıµ´J  ›ıÿjå\ÍŞAÌÁÊîßm´q‘¶ñUm\-¬ÿbË_r­?¶ÌÎÆ¤
+v±ùãY0¿æto«eñáíépy£äŸ*ĞÛæü÷•R`à+ÆÁÅ0sv6óBzòâø°¿í"äù'‰¬,`×7À[y~ K°3Òåæ°Šı!úñğ¾±èßˆÀjöÄ`µø7ú#WVà? ;€ôÈ`µ´ù‡–ÀjõøÀjıø–Ã?ŒßÈËêğøüoøş-‹·Çôê·«ÿßB;ÿ¾…vùä°ºş¾õ”ÕÕüõ[Ánÿ€owyü£¦7sÏÿ$òÖ*oó_Şÿ57gç·WéÏ¥y›×¿ğŸO ä	²@Zœ[„ØÖ†´ŞU‹y0ï	MSïê|¦göYtşéö€ÿ‰¾*óãºóØ§Á.Œ•m)ºkÑ%²gŸß?êàÃ›“ÕZ}ŸLÕ'w[&ğúÆ~‹}ï%A$fÖİó}vòÕú ı²]:×ÉMõ+öGŒç÷ŞÒå‘°¹]µ½*nä§Ò)æX­Ã ¢ê<ó¬Y
+8Wf¬3Oô™ë›i¬œñW2ùDF$¿£XÎBı¸ûYïÕrM—B*B}èk¬‘IñƒTyüyŸâÂ•¾Ï‚…d9¨Li+Ì,U6êÑİ5î#‹mì;¹Ÿ !´D}Ø;É5%8&Î*¸U-&ÑØ®5œ@$m–â«­7Ú–¶iÄK|Sß_3¨zÖ¿›:}ëœV‡ú˜oÃÒšï‡¶;ıtŠDzEˆ­<Ø¤¬¢V–ù3HÒ`K]G¡:t@r8LKîŸxŸ`ÍB}>‹?¼cß*`cÓç…í†!>áÊõ=ó«¨?SnÛ˜Áœ·óÀ2
+~æV~5oO;;+ ´æ”2Í£ËËêŒÌ[‹§U¨ÕÏ—²mTà±H–x‘)&mq-œ÷S¾—“éŞ¯Œ2üèe{Ï—Ïr¢]¡Õ’À•¯F¾sÍ<zP4 ÚÃw<Øº)+7ÆıÖ¾?«ğˆŒÛÔä	É‹lSÌépQI—‹†úv»=ÛhNy¬)îNnß®£)ô°=ÚñíÉƒ©TN’š¶pQ©Wá—`¸ï¢Ñ‚da7au (^äuc GíO•;:”LŒÕ8êÌ½ehJ“ŸƒÚç/ïÄ‰44ï¾Rzo@tÏOn“OnSùØU½ïipÅ¤CÛ%ÒÏo~¹\¢‹‰z±ŒjZÓò«["®É˜é­ŒÀˆSÂÿädÃ;’”Ğf®)2â¼Î%gÛnyg‰>Å7	UºÖ®á\†–	vèAR­KŠDh"Nì=qÊ™ò”ÉSsè/#úE¸cSE=—’M>?‰¤È_cıój»0€<Æ2T÷#‚Åf4Ä¶à,-Î@m|ê¹:¶*§Ty3&-æÆË„š<zìbO­„ü„¼k)M·\weöD÷DÇïÙ9ÙY¢äËhÖ’!4éy+
+i®”xs*ßª× °šàØşX2ò¤©ƒ`);[‰/Bú«`Ë/ûÓºÆû…ÌµAë³µÜõŠ_õõÕÕ"ƒ„¦"—<©¿ñMFra>µ]òzª
+¾gŸ%¹r¿“…XBGàNÿÑäç¬àÆş‹óñ‹–¬Í¼:Y×ŠÚÉi¿/Ò¹RjÃu§Ó@Ãææ½÷*ïİÉ2Lnåš¿VŸ~¯zÂíÛ³ˆ~Ç¶NRv¡$¯”£ÇV>ïîÃ½N2gx×€rÎqüBÁI(t’¥9¥§À²¢@p8HßÉ„/3¤àc!¡/.“ı‰”Äk™-J6¬›C…mZ;­’[N•ŠÊîñ×Cys2ş†AÁïĞè`ô]ÿ;B…‘yj«ó*ïğ[ùÂt&7°¿R9G÷š[Rznø7Ã—†o¨½]¨e“¯|ícÅë"=ù
+)xôÃã·›†gV9®4"%Ûqã=Wpš¿=~&ïµRå•%š2
+Æ–TnæÆEu8<ÉxÈS•ÛDàßş;ìÚ¬1âB¢5WÇälIzy`ï{ªãû‰Ûş@êŠöÉA\ÍµM#pi÷: ÒäYDÎzİí OÜşDŸ¿a!ˆP2àÅ}û±ci@"ZB èÀ¥qáASÂü{ºº*[Æû®˜ï@h€6i‡nä¹UîÉZù¡nÎgG€ö™ZÑİbÖÖ¦ş[Í …ÒÑ¡}h£ÎlXAA…ıŠ95ÛâgX†Ó/¿á{ò’×“Y-¯»³ì~R«Jqäñ“j‹Ñkˆ+²î	–âpa—Jd‹å¯ßfÙ	Túw ÓQ6/èÂ:HÃ%Q DC|†áõQ_ 'avöhâÓí˜èœA™‹½(ø‚•M°ç¦Ót0×_ˆ¢zí(¼r–åÖÿ¼5sÍ&CUaÿÇš!}N–ÒÀéEJ™¾m®¤4?!Ó«ÿ¼j m_şÚì=# ‡ˆeWz_FÑ%/\	‚YĞ×'öÛ×¦O€YÑX¶!dÊ;Z+:UÇÂkÂ+üÙ"Û]úS5‹åà§"Ìd çÌ7ƒ1]íLüşË+µÜ*TMÕ×k÷àÜ{$ĞS’ãËÒ»`ç ëä‡¦d7¼ó„SF;Ÿw· µÛ¹QK|nÎw²ëªfî“Ş„Z£¸&Õ9£8}úeì¤¥;ı±XUñJŒıæa>«¥#ˆAjœxÚÚy­£Óh¨X•*,*Ù6L­¼¼es¤ÁGİa¡V9B†B¢Ò
+ÒwšyæŸÛ´ƒâìèì¬*;³–Ì§*bWÉ›JgSg‡7ŸïÍŞ«±ãWøÊø¶œ´›ŠF
+I.Æ¿º ã2Ğ¼;à+ò÷øçˆ³½	â0ÏJ‘£
+¿–»+K¶E+ÉğğQÉ)Ú¼Ğ$‹-Xm:Øq{A†Ë#ÆK«Ô_* îşV-P‰#rKX›²ûJ³_§·;_G»8¡³4±LÓñ•-HğBˆû…ÕÑfqÊÑ<û]—o·˜lál'$’Ë…A®ç­UWv1·ŠÒ,G±qƒ÷ùæ)Œ ×’‚eĞ;kbÉ‘ÚUä^ŠtrRÿ2FGÃOB,½-$ãU.©ÊÑ•ƒd\,â“•©2õ·›g¿éHÅPì±'OØMWxİX.İO¶).…Î˜¼ë&©‘À-Uë¹ĞlŸ]>bÎbé°K{ŸÌ¤­¬^ìcë=µ½®ë—0'³(Œ(½ı	ÒŠİ/:Q³HÂÓoz‹YœÅù"©pšô$*$Øz\K¢”·Å¼”Ãg¢ª!s§ò;g’í‚¤èàb”/£¾A
+ll_Ê»!“*0ÖZ£û¾å}ÚîÅÁ.…véøÆ'X/*!eªıë«õÆÏÁj\µä1éB°êÏ­IÌà ªÒ„Ÿ“œœ­·ª|ó|Gú±.|á´¦Û¤¨GÎK:÷üÊ)…G.Ó×ı)d¢p–Á(™Æ$:«¡4ï=°Jì¼‘÷¨f8tN±k=VCûTøÌ_ów)T¾å`êt3Hc­²~3õ*Q«AŒL1TûÔE$ÍPºb£‰w{`¬¸šä+™„iPk~WnVà‰¯B`TOŸ;2p.ÌxĞ»îÅ>ÖsùµÖ,£Fß.è…«>\!ICjI}=º|‰9›Vî˜E—¡­­†ÔWC—[Üp¥ÎßyMÍì0(¦çé¡i{ÊµsÈB©!ü¥G;³lÖÕ Ù}N«ë0³Îê`âğ	Z^1.U©v?wxâRE½2‰‚tıúò™ñ‡óµ.‡C¼cSÅª|#„e³­<È½>OXî[§Šë+Í{_ß'_±¦
+Àv¶{=qù„ÓÕwyá ¿ÍŞ"Tr;är}ÎÀ1õIôšCF — ‹öÁ·@`Ñ	Ğo8:%İcÃw@Ş0wµrQı¤b4¼©›É Qtl‡ÁjB·ÃFñıáŸQÇ{ğÀ2Ø“ÚÀh9ÖïíUìL¶iR+î]9vÅ!â>ÓŠ uxÙz=Ş­i–OÎK8[`”ºN`å±H„pÇ³+¨'ê¥aäš•^qoŸûUŒH–šåNÎvĞ%òeuıá¤DjİÌ â£åªçû@ÙĞ\\ßCx§:eÒ9=l
+Nñ+®ÅË§½»MYCŠé2¸;öÔ±ôc.å;¾RGaùñçËzVè“¨+º«O\5&4WaƒÊ-ŞÑd—Ş¦ ~2u*>#nšˆ{¯Jz›zÂ(÷Á_¶]7:ÅÑŠ=êâÆ$êâfví¿=¿›äÎëeñ×r)UÁ¬ï,ãœFÁcÇµT ×?²Ú„nô.æ‘û­™¦œü–¤Ñ!(İ™SÓıA'»^´>â*WPÑŠ00Ë²¨G|.ºà€[æœŠaruä°Ô…€Ú¦ò´í*¦Ë¬ˆê&k²†glºl…“TïŸ×/kJZ=q\¬ ¾vÆêiè\!«JlBN9°kWsL{Wö5`š¾#¬!ë¾¾ğ‚5V ^ƒÅøÇ5ÿ+Œ|­è!gÙ÷`):6™!±fÜe5'¨¸’ş”š´?Î²1²œˆvÜ‚\í%Ø“u{ \£ïÒœç{œ¦
+ƒDv¢'¼Ù%4;ˆóUÙ»ıIAƒP£Èœeò©JKC!ŸìèÎ§ë©H›Aƒj»¬öÊ\
+<:Ï (_úîå…5³(ÙÔŠıÓUïİbµüÚ{{ö»¯Šáp´ “äÃ©zŸ!îÉg åfôv‹§s¨,
+¥ªšH3„ÄGäŒˆ5àØo”—ÓÍ˜Öh#jaŠÖ¥zÌ»ı5œ_¼Ì¸ Jªz2%³¤|0±ÄF0%“øzxÑ¡¢\I«ë“tïî2…‘³ºƒ%emÃ¿bl»à:ã~ô\IEÚcé^š˜«ªÊÿV¹d×#@“ZE)¸¿ô¥ú”@o9¹#íaÚØß(òu[ÎBTC–&Uğ¶5éäî Á‹”%ı‘Øp[»¦”³÷Ò¬BŒÜË«u›ÿ|š'Û‚<ßó6õ£ù¸ÒË\ä&«¥çzjÆïáoıÛ2%©˜û´–J.“ğ3dº:ZÏ~O7õMz=õ±ÆÈ3óÔ¶£ıä²m§Ñ*²¯ƒ£qd&÷Ñáµc‰[òMîyhµAF+”HT‹ğ¥èË´Ö"A\é‚!Ï$-ÇÃÕç¢ÉYˆ_ÌÊë™qÒÅ,¢Â~Ùu ë”è.âáœ!‹(—Mç'ô|l—M9}í ÜI*M›iåìrŸ6jÈwëò®§U»†|R¾ÂIU}>s4;0FZ°ş­òÚ4«ñ$cÛñî¥‚×Ík…Êù"uõò“’¥Ÿ…S7#W§—?ùóªÑlÖÑ]ÇšSd›k.ı¿ìEn›JhÏ2]¥	H%è‰´vÛ‹Óp¹ÛÁF³Äæywpvh†¬¾!u¼Ö±ûB)ê„÷¶1ÁÆ°x¬u ²æVS§A¥îï‘V{ù¤;<æiÎ[›íyYÑ•„ ËñàçMê,¿3®ŸİiûíY°hG5¶»$[Fí¼Èx’ñ¾¢è]ÏI|¯èµÿUoÜP%ãÆe"“W¿Èşíİ•5fùe#vdëiã}d{…C„É£¤°Ÿ#ãe©Ÿ5ÉCq/¤‘è©Ò½é‚ñÔ…®2¸şß-0;rÎN§bÅœ–b×õ0mÜÊ»Vwº/~NMaé9cü"‘¼¾á]’Â«B¯’Å\1Q~3—&0áĞo5›•6[oóÌ¹½"hìğ)$†`öh*”˜éRíxX&7¨lAyF9õç{ÁÈÑ¥¾¶Úbp)•ÊuXÔûùZ“vP%zKnakw%x´èÅ2ş|.×ç;İï/èÍdo¿¨·XuõCšºİ‰B½ó…)?"Ã[‰8¨ûÒg¼ÄMtÂší5ùhjv–‡õm 5Ê j,
+ÃtªmD*;¿Ëã]'ì‘)J÷Í…¢Y>–ŸíPõş èc~Ô®_o€'úŞ©N,|ú®C¸KÜg64´*;ıïËèOCXÑÂMû¼ÇdÌŠ“4ùĞ§
+¦Â Óºbê.ÓÔ¯'«íƒ.¥"ÍîÃ-}Æ†O‘I¸sÏjC›ÅÊæ–¡ŒË­mk!Ù`
+ÄØÅ"-ÄVïÉK«C«Q³¸·:éÜÉtÁnlİ¯Õ¦Òò	¨†V¨«›×÷"ºF]	ï‹e¿Œ~Í˜¿øbÜ9á¤×f~Ö:¾ôG¹-LJšà>¢ï+¸L—uHÈ†j.®ã¡øå#¦.ÈÊáú¬ÔÛuï²û-ğñŸœîU’e~Iæ$ôÖëøó##öâ7]©£¢TŒ–ÃMò‰n
+ùe´%=Ò*âØSÛeTš©E±yÆ²½ˆö-XKXB×©Êy»TÜîµï4õ0#)—	*Ó^ßì‹d@ŒÓŞİvßHãµeç˜÷ñ\pËe^
+6ŒY›Jœêºao ­czÑËïïõIË½C$K\EQ8oAX_2r”D…méu¬Mw”Z#„_ç¿¾úo‚6µ%åg}Óš›uÑı&‹$œ£ğû4Ä-	¡>ç'¥¨ú	ÀFQL·*ÜLS%jæ6¢Iß>î¿{¾5I†&y,Øá{¨4ìùˆ*ë6ÃıªÖû<ñ™6KsÀ\À“²)Œó’Lc„¿ÔÖóx™ºÉU>Ux(Oåõ$“ÄY{-¨‹ĞÓ¨ú\«0ıÖiNg½Q ]Ö=4¸Ã`?oBZ ƒI™¦˜Û¦$Ê°FY­SîBvfôj‚¬CD“ÿXtAú_ù^C·s•­F°œ¾ÅzCg.èç{ËÒ’ÖñË,ß5¡è5`'™IC<ü™#ô•›¤p'$ ¯ªn‘õcÕaAõŞ]37gœ­S†H®Ç//z›\¦ñøÒş&±ÁĞZÙ¾Ñ´ºIõıá!2¢èZsÜrÈ†dé!û+7ÂOüƒÚ&PƒÂ³ßøäØüğ¦ë)|pN9µ–¼ûÎİv¤3-¡GB¯U×‹‡è¥"xÑ?>if>xĞWYaGã:Íğo m)T­àFXÃ;õ#f¶º€Q™ˆ&!)@ËğÄoSTøªM„Cí•>ìô/¼]|C?úå÷(ÎÖi`GòZ–ÎÚ·u‰qÆÏi sô&Î|6.$?Ég®|Ç#­ ¾À³8Z"|ºG÷…vm³eŸìËÛw~‰Â­ì˜¬|!‘wïbR ó…D¼¨ÿ¤½–‰ôù)C-¤Î`eMP«S—ŸæãÒ²ˆãõFâ±rËŠ¸_Ø]pçwÈØÒlŠî¹ÌïVš¿ZWwŒÍKtzà–éj¨ 1påwô¸Q1ÉÛ¡Æ8ÊäÎİzŞ…‚…a4øÎib@9	"SÖˆ ?$f[ $··á°İúÈsT¦Âûw£A
+Ì„ó«:…»ªÑ£•b¥2´Á=x=+øß'¦F¤N9&dUy:ñ«Hõvt™k¥±¤”ç¾ˆGnåPaAsPªıØÛòßƒ¶6Ş$İş5rTßO¹Ôïüæè1Baó`sHFàsNÕòqğöãÖ0ºR5Ù>ÆŠ¬×´ªi:ª*«Eİª€uT¸KY€}›ïDÉ÷çÓÄŒßUâï+ W®H4
+P»®ŒÌ…¶°Âîi06ét¢4açP£|“§4ŸfC"ó—¹G–ˆ+%H‡QN›’nÅí¸Ú‚ïî­{%¼ %e9Õ¶v‘Fw˜FĞ¬ğ$hPzs lr|_^.A¿ê\„¸dŞIô”»ü`"’°‡\ë}…ÕÃ`ı6+Kl<cÑ8`ot* íÖG¬/S±ù3w¬\¥ã×}¤Å“¶íB%`¨ÒUYh
+M›v¹‡}„ôÊØYlæá2eREÖ¹€ÿA:ò^•h1µiëdÛ,,h¨8Ëâ™6È ¯”«ô«”ìiˆ€xCz/¥Ø½š·Ê-ùÆä¢–á¸^‡î—“•‚$Dï§ÏQS“W+¬u¢¹CÜªÉ0^ ¥Ê+Gï¸dÏ)•”ÏŸæœ§?:r‚v‚	›Â}Znp|>+
+¼¯ËkMA«òdZôÏÊä­ÓJ©°>‘:\Ånª\g³§¥êÉâÌæ1aäÕÖ³­;˜_urMãkwıâW+F©áâ¯Ï,èÿú,™0ÿíö‹ <*ÕzÛÅ»íN‘¡VeĞ5-‘®ÑõOqÂ«ìƒşÈ’Ö U”(£K¼oùÙIvß‰ê¦íÂ =–m¶c*KÚ—Š?¿Ç¶Åÿş{ş…_‚rõ½N½„’= ÆNH×‹’kÔšL³Ÿş„à®›6ôëw‹gĞ-=]f'ú)ÀF¹'¦ZğüPEë6eGG5.GË½-™Ä5_bo•‚hóY±¬N¹‹}L«òÌ?…1•¹}Ğöƒ_ã0¤FªvnKXÊëğ=ÙœFİ©w:Ş'CAW<…*¿Rd•y×›`‰ŒÍk¹¹šMĞ.æªª£È’pR†ú</%°¦á€X‚‡N| £‡oÃq/[ç—+&½ÓLê`æÿAÿáQfò¨‰1áæÜ˜zğ«Ç²w3¼R>İö-è¹`GéŠ*˜œô&ÑK¶hÌŞ“—èv*¿"_…æğRá~<3Ç&d­(½ùß²RäNÚ°Té¸à]íÇ’<iSøFseH¼Q„ÂìÛl#ï/ç«Ÿùô¿FİfçÒQ@L‰TIœ`8…8Qj9 è_¨øÜ³¬Ö~TÄ„‘&ìr0íƒ’Ÿ¥œQ„¤‚³h7\6L¨öóWë¾¡87ĞÂä‡¸Xìó^P¯Ø}ü¬b­RN­Ôõ`ã;skY»çLn§|ÉïÆ5{è¾¾Øåù©ĞÈ9É:“zøOnÑ@ %‚áø~Uj2B#‹!`R† Ü9Dy†S_–¦€Gë;¾Qß­W[µG Õ?z!şismÛûd$¬¬û^î°¢?1^J„—jì±ÉdŠª–Îb)µ”¡¦Ù€éŠ NÒŠ=.–Ë`Y¥“Õ;î3 àwt”û:ÏéË6ô´EìzœÂ¯|ŒB$0Må5¬ˆ«Ğ×h“ïb·¸[Ä‡Ãh[(072•<«—P‰1ı8-VaN î.³à°RQ ú’õù>9Ã»´~”²»¨İÙ:4‰3ôŠ>n¥«ÿax‹¹ğ}+\‰^ı©«d˜à¥ÙÔ-Gÿ}9º<‰ÆsP¡0,ºCÔ}­A…ƒí“¨!m®[ĞÏoWÓÚZ)}è€X˜Ç¦­9ßİ#>­ì¿»üñBTÁoëI?'¤nH-<?LxÂR´×š}Ğ	CQÀÍ¹ö$ÒòV®§×úÜ2æ¶ce,X×Õ/>”&ñùrÉÇŒÏäqŒ¨Ñûqÿ*rğ…Mù˜ïÕ¼„ÈÆÎ(3¦~ŒKˆuoù´ô:‚Ç“ÓÓ —X7évÆïç"üRqßÿûô¤¦s—íƒp3Rku7òä%¨
+¬ífÛ#v3èsôèâuW*~15ÔËØ’/ù—wøü…	ƒ,´,êÉc©i+àë7œ$õ›—À¾)ùõÁ~iN™ÖOéP›Ox/ùN˜«²y¤DÁ‰ç…‰}Kx~Š©!yæï)ŸdDÁZí¢8÷—'á’éØ¡/™Ó@$êvWW×&üÀ ¢—›·€ô—a½#Û™ñãá?1™&Ôo<EÄp%wÁ#ˆ~½`sšóÏÚF¹‚)HÚql]w"sBï˜&y?ÂÄÔÚTÊ¦'‘ŒC4hTÖ'G~ÁÔ›ÌÉjIëoŸ9‡ú}ÆÔ~G}	5€H@Jaƒ7eóS,ø<OxfäWö‹«éüŒ:b–ÄÎjN0Ó-”
+5–Er"Ìlè·MG&Ëm[Ò0-kÏ¶8®šı¦—ŠA†0*ºÎ/<ê¢´ğ[¿¶ËñLYrQ ÿùT»3*C_zß„6bãÊÊåµ¡:øR¼yªÂ¡şÌ‰Š'xvşØLøû«÷âŠäRB£-lÚuv„WşïC]Úµy[ç–ÛåÄöê¶rt©1$¾‹lŒİaßÌ­lAíIw¨^ı3åc«‡ïû	j¦vàí¬…ã*}8Ğ+…âS³â;x*¦|2ş–Åš¤Øóó­LJcN·<Ÿ3ÏO•_"dfW¯B%{Æ…tûÒz<lS¤{4 ÉÌ²¸J‰\æÖ©ÜTùâL¯ñ”AD.ÁæğCe'®ElìÃ‚UòÈò6 VÜI÷›qìPT|ç¼shŠRÔ>W\‰2"°.[4(ÇáØ¸ÀS./"<¶¦åV‰âú‹¾1-¯º\soX‚0’¾›ãmx ß}«°ágs«O,HŒk´ş’OíÀğûŞº–Aä†	g„qKùO&îÄEëƒ6G˜C–N†:NQ.l_PP9Fä>U…lÚÅ}ijªÀVê`â´Ğ_ƒ?Ó¶MäCÒµCv'j·>ö›—Z»4Óù^j˜R88zrq—ÆÔÏ'·¥éPqø¬KdäÆ‘¸t JAOğ0jürI³mÕxt½¾%©ò$HæªAı&LDÒs“@h‹k×\Hg’}ÂLûŒlÄ‰q‰Ì>øSMkOş®˜²8Æß…aˆ7<ÎÉ]˜gÚzf?øˆ‘ÊÎ¿!¤¦¡ŞÀûI‚Õ±-Äà³HN&'¨e-MÏ›=dKû«ùÒü€´Çj(¥û‚v|öñÛJİ=©%Œ:’BL¤–´¨Oõ†ÍŒ¨.DELUZèÒğBâÅ¥;ßîªkùÓ¥3Æ³¢°V¬JÒ6Ôt¨7/›HÕqÂûÉ¹ş^Ş¡Kî$`MöÛ¯ª´ÉÇâúğÛíœ®H ^Âéz.½Ò†–—äïÀí‡Ô0gN¢šX†Ÿ6fYıƒ«tHû,œŒğÊöc$ù†îâR/÷)†Œ/×–ÁJ{Vtğß<sªŸvÇE}ĞdIÜ)¤L²«GPô5Hî=îğ…ºõı‰/äí¶5’ğë,áÉSF€[:,­ºµ¨¾_Qƒ‹¿¦ïûhVÅ%Şt‰ÈİX[k­yŠWIÆ^ØÍ.Ø@Š®
+ qûØÙïí”Ï‰ÛªNd2A@*‰Cx^HÈÖ£ğú¡ºö•;õpìÁ	[%È/+/÷sÔâ#%Å=ÄW­<êp£Ü™ŸnûófS@<¢f€òÚú¬Çv/Äs¹‚­^lyŠ†¡ô"š‘mjf
+ºÈĞWœµøn„EÕPT×”~6ØºßÂ>”Õj,Œ	Á<r;ù{óRØ7ï»¨tî´)D@P6À!b­BêE ÆûÄöjõh»èÚà*ÍÉ—"í¶yä
+DT8ö3ˆš
+Ü‹ Ü,M
+…yRRÕ‘!8BZs«Y¹`Âª«4ˆî?äÜÔÜ²—ïj"°
+L;ó	}(K€Q&¼#P»†cMfä¥pZ§§¸'õôğE˜Ğ˜Ï¡fH‡”\CÑÇ5ó+ü”vlÁ§WŞÙ“ÌÁ•ebÎMŒ,{éÆïšŞ‹Á¨,Zá®Hädæ=1¾h˜\×…Ã~Vtæ•‚¯ÓYøÆ¼¡Ñ¢‚öµoó1l»Å„9îÑ É7™#òšY}Ü.™¨ø:8‘÷SÒ'­3—Y7tsÅ­ıùúVûÃİ¦ÕÔª,B?ï±7“»¡Ns·#¤]Ú/óğm–EÚ£Ì7O¥9õ>ÔwqS¸Š]Ç(Å5xbY+)Z„»ˆ+ï½¤¡¹Ò)@×Ì”$€#’ğÈl]µ—0vFÒe,\ôóF¹¼s^÷Õñ—Ç9œjQGLãaÎİúêKd[DE¨À–`@®D»(£^öª
+Â\´grQD­ó—ş¨Î7‚Pöp$q¤é„‰Z3mö4°T;íë4–³€Ç¤úºàßjï‰ïÒB3Ö,»"Ã¥Ñë’ì|`²oé,˜±_VÎL5ÌÃË,'Zì‡ã5M¢,Ô2öÀ‡¡q"´]j](×	^\¥fããlöiÊJUwå‹Y»¤ÕÆlˆ¡wúOë{ÃIçà¢-KK•$Ù[av¶!ĞOèˆR¹÷<´)Ù,©R‡ÙÂ„k»Ìíeªºz^Êš¥<ŠÊ¦?3.øyMĞ·zĞø®#ÙùªòÊwƒÜIÂïSÛ+‡^"Ga ñ=Ö®%vD«\qÕ¡tbêvprX–Š7ò(y=W#$lZ( +ÌP l§æ!LUÛØ¦…$¾2aÀÒÜÎÇ¢O/2{|XB_Ğ\jÛËì°ÂÈæËuß‘Èz¹ÅÍ5‡Š«FGÇW7&Ó‹Ÿö4»ìSfw¸ÉÚECÇ‰ãˆü:Gü7‡Ğß5`ğ´ìs,¶°y2Ñ>w‰I/ÜîH&½‡V×÷5ş&Œø‹“â¡â–Œ[êÕ°ZÓlæ8Nï×Gù™Ö>9šÆsìFµƒY_¶Ë[ü4Z55¦<¥õT]JàÇUËÔğÓÍÓêOOô	’|ĞÚ2‘d
+ÜJŞõâB™Ş«wa«0İŠ"œë½U 0
+Ä1tÁjüÙß+çªÄ,¥˜€¥SáÅ}C¼{û¶éğ3;L@1î¸ÂF‘1³Ò©t|l‰~Äå˜Te`]ŸPI­’)fL&ê»Æûd»‰rCçmæßñ¶dUÙ*F2-ØkzĞsÏ©!ö5šGs·6†Ôc9È¬_· åZ_YÊç*CR1¶|åŠãqŞ1ü ± íhùëiªjŸØ×n&µ*œeİ}Ô`¢aAüLÂ¶øOÚ˜`Îáï8=$¸¢GŞ”½Dßv½C$äœ¢_˜ÖsÎë^—zúÕaá¹Ú™N šŞŠ8×sùG¯´WÕ^E¤ßåí¡ «‘’á–.»“İ¡—a:ä¾}YÚµÎÃ®>¼¿kíh5“‘Dq×Ä IKÍ#%ÕY
+Âl|äñ­+à†Tˆû‘—ÁÎø;#H½òËä¤rÆÕ®ë6æ­6¦ÃŒ¨0§gK~Â9]Hùb_³¦Ÿ¦Ô'Z¤VŸGlSô§ªHú¼šFEñlÜJ)$‚]ÁI ê•Ü#{×W’ŸßŸĞB0ljyäd—÷£Jbw$#XtEf3ˆÕZ#¹•9ÇFÖs	º˜»èõ*<)k*ì¯?h’T—ÛÌ¬Ø…*4© ~^¨ò¢EÂõ¯Á+Ìî*wÚ¸'-Há|©"r/õ)µ›·œBóT6HÄqñùji÷şOÖw¹VaİYÃOïyûfKÛ'Ğ•IÒQì‰e•´ñyß•!5ô}Õí•Tza7Ã¿/'F¡c=Ò“¦¦®0ŞšHT”<¨W„s-ÿ&cpŒ˜5v
+fØfSÖŒçılŸ%S¼¨ÁÚYÇ.×g
+üw;Ä£æCSğŒĞ„Ry‘#¼ü_Ñƒ&¿s?”:ãbÛK½zEÖ@wOV*àĞåƒºü(óï„$„BkLD!tğÀ;{NÓ\(–Û3âòÑœJ½õÚo/Ë,ºN‚uˆÕš¬˜sÍŸ±qnº .ƒ~Yq¡`yılÌw$â:ÕÆŞïíÎµ’áx·óµ;N¨ÌıÄ:fáXXH§Çı©…H¼hH#@ªÜTÅ'ã¢Îà¦¹àËP5ÄÌéÄ¢yaÕïîSÚÙ5éè9W³½c»~Ã"c‡°BÒ%ù&î¬D>9zcïDLQJj-kúšßä«ñ›hq záÅO±·mc¸jÇ,±VÈ@ê=¿[ ½¾ö¹Â°­©´"To‹è´âşĞ‡w%Ö$„J}4‡p(¤ÉJ’ëÕ­èHìõàí{†¹_ln?5ıäÜ:~}<*“îõC¥ø~:RNÄºD]oö‘2é,b„’àL³q¹ÏÚ¶^±Håz:é<øùp
+-˜_îğ ’Hê#q7!Aæˆï¥”öç;Î÷•—#`|·×XÑ5QVg… (æXù“£}%‰Í®Q\+"_•´£mZ1K·µÚ­\!°á‚&-Äù™é‡N><Nã|šÙ¶üÙàV–ï"‰ÛÚÊÉÜË-ğ²6h¡î:hÁY¯†µª·ìi“5mGÏİ†h^¼©›wÆuâ”‚\¯×x
+rj£›ï6bj»9s8¹Z™¼¬{2Ëx4uï¹»~T²ty¶Ó¬÷làñL•ë
+îw¤´Y¥õLXŒÿ¸òºSş¾»©¨é|l¨?vZoE—ØŒ^ŒÕ®ãyTËq¬¯p3ÉË•ô÷Pz0?Ù!»1:Ê2×‘¨wúFâfÃ£C>bk.^lD{p›y•ÃùĞl,B]d³TÁç¥aÂ§øÏı÷i£hnŸ­£ÄK^ÍCfYÍˆ€P£ä¹sÉÇòP÷Şã.—OŸåÊÄœİV<Ë÷ÀLÏf˜?EŠï¼»ACÖ¶ÁŸtØ7© †‰’´
+.WØjßÓøpttâ¡ûAòÛõàôPøıxıG¼lĞ4ö ¢¤y¯Ş¯PJY¥8›ÖlÙâÅ˜Ò0ˆÓîDHß­§­şÈ» ¸Æ¥r,Ğ€ÑñÓ	êK>kÊèH?â¨½=åç2z>µpØĞ¿úù¬
+gÕKÃÄ¾cT({ÛæÑm¶_&BEÀâ°ÅTTğCgáÉÄÍ•úmN¶Âz:]yWÁ¤»†`á÷+^fIeõÇŒ2iÎ–Ò×Èó¸ôá¿NĞéÀñ‘(ª#ş©…®Ãë"w<¦\rÂ0ùºÉ'ØŸLtÓú´ –ÚnyAyƒ³¼C«[Ç%GQñÁÍ7jï%dt^ıYs‘ópç1]–†V­§¤-h"Öú6	‰0G€aìèh¹C%)8-ÕŒÑyø -=•«O§ |®v:ÆW»R©efa‰.#/5G)]€ß‡/ÊÑ´FœÕ\— 1¬‚oÓ<!¿Jşb·\B‹teÇ2ä\6&Ø1Ê<ó #¤‘ïãÒ–¾pCÙÎk‹‘³(›Ås™'ŠÙÓR­İôÌıl.µä£Ã«‰k@fh=LH¥È<ï“¸]`‡OZÿà9 3Ú;Ç,\Bìw×ÑÎŞ3g«Ñ«Fì{¼ºX»µ¬SŸ•=g‰µpõ’™´tP½p”Ùpìhk‚Ô?âOKoÙb—¿5¸å?ÏÜÜĞ“|ïK>€¶ò¢,]öêb:~M#î@Ô¼Ôw@’+¸œ£­O›ÁñßÃùJ{2¾‹‰Ùw°¡¯ l:WÒŒï¡$)¬í¹#ûpÀ=µ}x±Cà³ç•e¢¦&Ç›å1#g>ÌÙY~¤§3A-ô³2‚å¼k;Là—…iwLúü"ç[n~îV×ïâá³\‡0sŒ$ÊÈSÍV«8²º…~ºË,+ç¾‹DR¶ìYÂ¹R“Ò·U;€¸¢>šî_Çta„âÓX=>¥ÃÇ^N@‡f_Æ\ÆÓæ‰*JT0ÉÈæà×í,ÙiÑ<Cí	iÒòx°ùÓZ*ÄH±ñ¦;¹g	{Õç&3fXô3œŸŒÓß’b›QÅk·/˜»M]„é_8íOÛ±r2 …eå[²¥Â)´6L55FÊ&$`jë°Spà‘[,xÂ+$JØ
+šŞÛŒg±ìó	ø¸jÆ`<Dœtô1e=s÷LĞ4JÂG¿·Şú
+¶(Ô6¬ˆçÀï”Vh¡!Á›yáù#ÌPÆVÛ|óVÖç…4ªÕì0ª2”†#.´àÛÀÈw®—
+Òt_Kú%]z ´•«{pï÷­rzÔûä ş\Ï²…z2=ß¬÷í<Ja£é«ŸT—bŒ°mõxİXÏ2£>:nJCö¤%Äæ}O¯PCÅ™«È·Ì!ëœ¨/sVíÓMùAPXÏ³i=ósÃdœ{{7¼?:˜v¶¨Ã‡Ï6_SêØJ×÷ ²ò•KÔïjİÙ²eó¶<¿’¢eéQzìE2ë¢~@ÍÑRS«}ÈŠd²åw“Ãƒ… „q£1ª&­ã6/ Ÿ4ó<n'|ºáE®Zz
+Ø!(v…B…õŒ’	GïB•-æ„á`Â|²GV×F1,±#á;ÅÀMÂLÏåÁÙkoımøù¶"Sk98‰L¤¢„:xLÁš€îr¢æx–Æ.mƒİ\Ñ	ô©b9Ï28üµ™éN†•«¹ó.ê¶KgŸnâ¥÷ı‚¦«ÚÑ’‚iÇ•VMkOÑ¬úyOBulÛuŸ4§ôÌƒ]À(]µ>ôTÚCwM®Y¯Ï†™
+î¯Ú\ÈÔ[†÷RËÜ(ë#x®‘q'.İdâ¢=_²©ÿôH9
+endstream
+endobj
+14 0 obj
+<<
+/Length 739       
+/Filter /FlateDecode
+>>
+stream
+xÚmUMoâ0¼çWx•ÚÅvHU„dçCâ°mUªÕ^!1İH ı÷ëñ#xÙö ?ŸgìÁÜıx]OTİmÍ$|äìÍœºs_™Iössîîò®:L;<S›zœ==±×¾«Öf`÷Ù*_µÍğ`É«¶ÚŸk3²¾'ióÑ´‚}Øı»ù=©½à“í¹ÙM;áà¾7ÃŞr¾›f¶ÆnjÌ-ùeúSÓµOL<rÎm¡hë¬;ÀÃ)˜^t°é¨l×´uÃ¶Éê¦.#÷]ìa`ñúó4˜ÃªİuAš²é›<ı§SøL_úÚôMûÁîo”Ù™õùxÜ¨`<X.Ymv¶¡õş¼96ıÎà•òşy4Lº± UUW›ÓqS™~Ó~˜ å|ÉÒ²\¦­ÿ›KhÅv7RKås|…*Z©-–1
+Üb[Àd¨©0·…°´8¢‚ÅA‹å
+i‚É$C#.ĞC¡‡Z\w±ºFÉ|TTıÙôí<\`Gc)y,©<$¬g„àˆvàÀ1a×ç²³[RH×“LÄ1>g~¼À8÷ããâşÈ)okà	çA„8ö$`I\èÎ×3`çAfã<ÈZ]ƒÂ!‹„ê
+xNkÇyã¹ãĞğ"œ7Á¿ _¥ã“§Ìq
+âH`òáö•‚nú¥¤kÌÂğRONH=CpB:#=Ñ%8“ˆ88QA~¡!*ÉzÆœøĞäT?!~>	étw©8éÄy*ás£¤Ï
+}nÔÌçFE>7*ö¹Q‰ÏR>7Š²¢ G]¼;~îó¤ŠÛ<©ò6OšßæI‹¯yÒòktèó¤g>O:òyÒ±Ï“N|ôÜçI/|´òyÒÚçIg>O:÷yÒ…Ï“.}2îó”	Ÿ§Lú<e³ë¹_¾û¥ãmÂ;z}õªsßÛÑ=¶î¡Ã×´æú»#V¹{ÈÇ¿Œ^Êà/ñó¨P
+endstream
+endobj
+18 0 obj
+<<
+/Title(\376\377\000I\000c\000e)/Subject()/Creator(LaTeX with hyperref)/Producer(pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) kpathsea version 6.4.1)
+/CreationDate (D:20261215070931-08'00')
+/ModDate (D:20261215070931-08'00')
+/Trapped /False
+/PTEX.Fullbanner (This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025/Debian) kpathsea version 6.4.1)
+>>
+endobj
+2 0 obj
+<<
+/Type /ObjStm
+/N 12
+/First 80
+/Length 770       
+/Filter /FlateDecode
+>>
+stream
+xÚuTÛnÛ0}÷Wğ±ÅPS_ @/È6¬M‹^ÖmA<GK¤v`)h·¯)¹ÛnQ$ò:¤Ì#A€-!©$ 3)(‘” Ò¤†"É6¢$· \BKJÿ…Š$á4£(^çe4™ ^~ìn:ÀS˜kÊ8mÜÉáÍï¼¬V&Â“®u¦u2ÆExel·íkc‰ƒ7œ›eSwO0dÈ¤‚¼T‹ˆÂ{Šc:2ïîûöıñQq‹4¦rÚíz½øR{d–å±¤"_A§D¸¬©VÔ"^ö]}mÌ©”Ó)àyràƒæišÆ„µ ÔzXUÇhá½B¼ûå©€$Iâ$œ”Š©ZÃçR¨˜û/u\f5Z®ÙíÆ(]VŸ~ìÑû±ÿıÔ;!k’3õ°—–‹‚9…²2®"+µ"K¹°¼HâÜãt&c	é¨ÎL¥PÊlğ6;d×Gø†ùÓĞN)ÔËõ)?œzWèÛİ¨>Ùğ£ıèõ¼õÕ›ª]á)Ò×è€Ğ¥¤Rtéó…yC~¿Í†§ÆÖ}³q]>ËYõ@ÙìâÓç»'çWR}]­,$pì'ç€æõ@ùnˆ’û@ósdkŸ¬$äIµùdšÕ=M³a‚ï@²ó³«ÖM}Ô®Ö(ıµ3_),ÂoCL¢%¥¸¯z†=<ÂVXãşjp…÷Ø`‹v­ÁöhÑ¡{ìp‹ø„Lßí²Ó†® ô®tºyûÓù#éÊãÊ?›oğªQ,_^H¦MoÓ¤+"<«^r×,İ½eÁóĞ›î¶mênIl’÷lX¸,+×–õ'Â/ÍÒjò¢ü0dÜ;íêƒkWõnŸ”••coCÑñ>©­‡ãYóĞ¸7È³Ó*c	"Ó÷TN*zœnNÏb8Ü.Ieß9ƒ·Ö\lİºi%YuÕ’¢Áè1gÕO³¶“	Î¶v.hs¹·x¸`±»Ø˜ö¨vM×‚|¦ñ«ƒ{T
+endstream
+endobj
+19 0 obj
+<<
+/Type /XRef
+/Index [0 20]
+/Size 20
+/W [1 2 1]
+/Root 17 0 R
+/Info 18 0 R
+/ID [<59F2195913282DCB653B30CA17DC7F21> <59F2195913282DCB653B30CA17DC7F21>]
+/Length 69        
+/Filter /FlateDecode
+>>
+stream
+xÚc``øÏÄÀÄÀXÒ$™øA4£å=ÍÄÌ@ÌÄ@ÌÊhµ$ÎÆ˜Ds1s3330–ÿf   v´
+endstream
+endobj
+startxref
+30715
+%%EOF

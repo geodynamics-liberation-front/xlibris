@@ -26,6 +26,12 @@ Importing
     xlibris import S0031920101002187               # an Elsevier PII
     xlibris import "Mantle convection with a brittle lithosphere"   # a title
 
+For a PDF, a DOI or PII in its metadata (title, keywords, subject and
+XMP) is used first, then one printed in its text. If there is none, the
+title in its metadata is searched for, and only works with a closely
+matching title are offered. `pdfinfo`, from poppler-utils like
+`pdftotext`, reads the metadata.
+
 A title, of at least three words, is searched for in CrossRef and the best
 matches are offered to choose from; `-t` searches for a shorter one. When a
 PDF names no DOI, xlibris asks for one, and a PII or title can be typed

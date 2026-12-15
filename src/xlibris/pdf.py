@@ -1,6 +1,8 @@
 from . import doi
 from . import pii
+import html
 import os
+import re
 import subprocess
 import tempfile
 import textwrap
@@ -54,6 +56,64 @@ def get_proxy(article):
     with tempfile.NamedTemporaryFile(suffix='.pdf',delete=False) as f:
         f.write(out.encode('ascii'))
     return f.name
+
+# Fields of the document information dictionary read for identifiers.
+# Custom fields are read too: Elsevier, for one, adds 'doi'.
+INFO_SKIPPED=('Creator','Producer','CreationDate','ModDate','Tagged','UserProperties',
+    'Suspects','Form','JavaScript','Pages','Encrypted','Page size','Page rot','File size',
+    'Optimized','PDF version','Custom Metadata','Metadata Stream','Trapped')
+
+def _pdfinfo(pdf,*options):
+    """pdfinfo's output, or '' when it fails or is not installed"""
+    try:
+        with open(os.devnull,'w') as nul:
+            return subprocess.check_output(['pdfinfo',*options,pdf],stderr=nul).decode('utf-8','replace')
+    except (OSError,subprocess.CalledProcessError):
+        return ''
+
+def get_pdf_info(pdf):
+    """The PDF's document information, {field: value}, custom fields included"""
+    info={}
+    for line in _pdfinfo(pdf,'-custom','-enc','UTF-8').splitlines():
+        key,sep,value=line.partition(':')
+        if sep and key.strip() not in INFO_SKIPPED and value.strip():
+            info[key.strip()]=value.strip()
+    return info
+
+def get_pdf_xmp_text(pdf):
+    """The text of each element of the PDF's XMP metadata, one per line"""
+    xmp=_pdfinfo(pdf,'-meta')
+    return '\n'.join(t.strip() for t in re.findall(r'>([^<>]+)<',xmp) if t.strip())
+
+# Titles that tools write instead of the document's: 'Microsoft Word -
+# paper.doc', 'untitled', a file name
+_NOT_A_TITLE=re.compile(r'^(microsoft (word|powerpoint)|untitled|title|document\d*)\b'
+    r'|\.(docx?|tex|dvi|pdf|ps|eps|indd|qxd|rtf|txt)\b',re.I)
+
+_JOURNAL_DOI=re.compile(r'/\(ISSN\)',re.I)
+
+def plausible_title(title):
+    """Whether a metadata title looks like an article's title"""
+    return (title!=None and len(title.split())>=3
+            and not _NOT_A_TITLE.search(title.strip()) and doi.doi_from_string(title)==[])
+
+def get_metadata_from_pdf(pdf):
+    """
+    Identifiers in a PDF's metadata, which can hold them when its text does
+    not: {'doi': [...], 'pii': [...], 'title': title or None}.  The title
+    is only given when it looks like an article's.
+    """
+    info=get_pdf_info(pdf)
+    lines=['%s: %s'%(k,v) for k,v in info.items()]+get_pdf_xmp_text(pdf).splitlines()
+    dois=[]
+    piis=[]
+    for line in lines:
+        # Wiley adds the journal's own DOI, 10.1002/(ISSN)1944-8007
+        dois.extend(d for d in doi.doi_from_string(line) if d not in dois and not _JOURNAL_DOI.search(d))
+        piis.extend(p for p in pii.pii_from_string(line) if p not in piis)
+    # Some publishers write entities: 'Long&hyphen;Lived', 'World&apos;s'
+    title=html.unescape(info['Title']) if 'Title' in info else None
+    return {'doi':dois,'pii':piis,'title':title if plausible_title(title) else None}
 
 def get_pii_from_pdf(pdf):
     """PIIs labelled 'PII' in a PDF, as older Elsevier articles print them"""

@@ -2,6 +2,7 @@ from . import LOG
 from . import crossref
 from . import doi
 from . import pii as xpii
+from . import lookup
 from .lookup import dois_for_pii, dois_for_title
 import os
 import shutil
@@ -46,18 +47,36 @@ def get_all_articles(dois,metadata):
 
     return articles
 
+def get_titled_articles(title):
+    """
+    The works CrossRef finds for a title from a PDF's metadata, keeping only
+    those whose titles are close to it: a search always finds something.
+    """
+    articles=get_all_articles(dois_for_title(title),defaultdict(lambda: []))
+    close=[a for a in articles if lookup.title_similarity(a.title,title)>=lookup.TITLE_SIMILARITY]
+    LOG.debug("Works titled like '%s': %s",title,[a.doi for a in close])
+    return close
+
 def get_article(pdf):
     article=None
     try:
         LOG.debug("Extracting DOI from %s",pdf)
         #TODO: make this get_metadata_from_pdf as was done for import_url
-        dois=xpdf.get_doi_from_pdf(pdf)
+        # The metadata names this document; the text may also cite others
+        metadata=xpdf.get_metadata_from_pdf(pdf)
+        LOG.debug("PDF metadata: %s",metadata)
+        dois=list(metadata['doi'])
+        dois.extend(d for d in xpdf.get_doi_from_pdf(pdf) if d not in dois)
         if len(dois)==0:
             # Older Elsevier PDFs print a PII instead of a DOI
-            for pii in xpdf.get_pii_from_pdf(pdf):
+            piis=list(metadata['pii'])
+            piis.extend(p for p in xpdf.get_pii_from_pdf(pdf) if p not in piis)
+            for pii in piis:
                 dois.extend(d for d in dois_for_pii(pii) if d not in dois)
         LOG.debug("DOIs: %s"%dois)
         articles=get_all_articles(dois,defaultdict(lambda: []))
+        if len(articles)==0 and metadata['title']:
+            articles=get_titled_articles(metadata['title'])
         LOG.debug("Articles: %s"%articles)
 
         if len(articles)==0:

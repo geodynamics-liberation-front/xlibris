@@ -2,6 +2,11 @@
 Finding DOIs from other things that identify an article: an Elsevier PII
 or a title.  Both are answered by CrossRef.
 """
+import difflib
+import re
+
+from unidecode import unidecode
+
 from . import LOG
 from . import crossref
 from . import pii as xpii
@@ -39,3 +44,17 @@ def dois_for_title(title, rows=TITLE_MATCHES):
     dois = crossref.dois_for_bibliographic(title, rows)
     LOG.debug('DOIs for title %r: %s', title, dois)
     return dois
+
+
+# How alike a found title must be to one read from a PDF's metadata for the
+# work to be offered, 0 to 1
+TITLE_SIMILARITY = 0.8
+
+
+def _letters(title):
+    return re.sub(r'[^a-z0-9]', '', unidecode(title or '').lower())
+
+
+def title_similarity(a, b):
+    """How alike two titles are, 0 to 1, ignoring case, spacing and punctuation"""
+    return difflib.SequenceMatcher(None, _letters(a), _letters(b)).ratio()

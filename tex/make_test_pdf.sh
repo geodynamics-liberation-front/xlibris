@@ -10,6 +10,9 @@ for t in  \
 	duplicate_issue  \
 	duplicate_journal  \
 	article_pii  \
+	article_metadata_doi  \
+	article_metadata_title  \
+	article_metadata_xmp  \
 	book ; do
 		echo $t
 		pdflatex $t.tex
