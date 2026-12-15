@@ -1,4 +1,6 @@
 from . import crossref
+from . import lookup
+from . import pii as xpii
 import os
 from . import settings
 import sys
@@ -90,7 +92,7 @@ class TerminalInteraction(object):
         LOG.debug("Found 0 DOI in %s",source)
         article=None
         while article==None:
-            self.write("Could not find DOI in %s, manually enter DOI or [Enter] to skip.\n"%source)
+            self.write("Could not find DOI in %s, enter a DOI, PII or title, or [Enter] to skip.\n"%source)
             doi_number=self.read('DOI: ').strip()
             if doi_number=='':
                 break
@@ -107,7 +109,7 @@ class TerminalInteraction(object):
                 self.write('%s    by %s\n'%(' '*len(article.doi),authors))
                 self.write('%s    %s (%s)\n'%(' '*len(article.doi),article.issue.journal.title,article.get_publication_year()))
                 self.write('\n')
-                self.write("[Enter] to accept, 's' to skip or 'doi:[doi_number]' to enter manually.\n")
+                self.write("[Enter] to accept, 's' to skip, or enter a DOI, PII or title.\n")
                 input_str=self.read('DOI: ').strip()
                 if input_str=='':
                     a=article
@@ -131,7 +133,7 @@ class TerminalInteraction(object):
                     self.write('      %s    by %s\n'%(' '*len(a.doi),authors))
                     self.write('      %s    %s (%s)\n'%(' '*len(a.doi),a.issue.journal.title,a.get_publication_year()))
                     self.write('\n')
-                self.write("Select DOI 0 to %d, 's' to skip or 'doi:[doi_number]' to enter manually\n"%(len(articles)-1))
+                self.write("Select DOI 0 to %d, 's' to skip, or enter a DOI, PII or title.\n"%(len(articles)-1))
                 input_str=self.read('DOI [0]: ').strip()
                 if input_str=='':
                     article=articles[0]
@@ -147,6 +149,15 @@ class TerminalInteraction(object):
         else:
             article=articles[0]
         return article
+
+    def _get_titled_article(self,title):
+        """The article chosen from those best matching a title"""
+        articles=[a for a in (crossref.get_article_from_doi(d) for d in lookup.dois_for_title(title))
+                  if a!=None]
+        if len(articles)==0:
+            self.error("No article found titled '%s'\n"%title)
+            return None
+        return self.select_doi(articles,"'%s'"%title)
 
     def no_pdf(self,source):
         pdf=None
@@ -194,14 +205,23 @@ class TerminalInteraction(object):
         return pdf
 
     def _get_input_article(self,doi_number):
+        """The article for a DOI, PII or title typed in"""
         doi_number=doi_number.strip()
         if doi_number.lower().startswith('http') and not doi_number.lower().startswith(('http://dx.doi.org/','https://doi.org/','https://dx.doi.org/')): # a url
             pass
         elif '10.' in doi_number:
             # strip any prefix doi: "doi " dx.doi.org/  http://dx.doi.org
             doi_number=doi_number[doi_number.index('10.'):]
+        elif xpii.is_pii(doi_number):
+            dois=lookup.dois_for_pii(doi_number)
+            if len(dois)==0:
+                self.error("No DOI found for PII %s\n"%doi_number)
+                return None
+            doi_number=dois[0]
+        elif lookup.is_title(doi_number):
+            return self._get_titled_article(doi_number)
         else:
-            self.error("'%s' is not a DOI\n"%doi_number)
+            self.error("'%s' is not a DOI, PII or title\n"%doi_number)
             return None
 
         article=crossref.get_article_from_doi(doi_number)

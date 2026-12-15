@@ -2,6 +2,7 @@ from . import LOG
 from . import crossref
 from . import doi
 from . import pii as xpii
+from .lookup import dois_for_pii, dois_for_title
 import os
 import shutil
 import sys
@@ -79,22 +80,6 @@ def import_doi(doi_number):
     url="https://doi.org/%s" % urllib.parse.quote(doi_number,safe='/')
     import_url(url,doi_number)
 
-def dois_for_pii(pii):
-    """
-    The DOIs for a PII: those CrossRef records it for, or else the DOI an
-    older Elsevier article would have, if CrossRef knows it.
-    """
-    pii=xpii.normalize(pii)
-    if pii==None:
-        return []
-    dois=crossref.dois_for_alternative_id(pii)
-    if len(dois)==0:
-        derived=xpii.elsevier_doi(pii)
-        if crossref.get_doi_xml(derived)!=None:
-            dois=[derived]
-    LOG.debug('DOIs for PII %s: %s',pii,dois)
-    return dois
-
 def find_doi_in_url(url):
     """
     The DOI in a URL, or of the PII in it, if CrossRef knows it.  No page
@@ -167,21 +152,41 @@ def import_url(url,doi_number=None):
     if article==None:
         _interaction.error("Unable to get article metadata, skipping.\n\n\n")
         return
+    import_with_pdf_from_web(article,url)
 
-    # Look for the PDF from the DOI's landing page, then from the URL given
+def import_title(title):
+    """Imports an article found by its title, chosen from the best matches"""
+    LOG.debug("Importing title '%s'", title)
+    articles=get_all_articles(dois_for_title(title),defaultdict(lambda: []))
+    if len(articles)==0:
+        _interaction.error("No article found titled '%s', skipping.\n"%title)
+        return
+    article=_interaction.select_doi(articles,"'%s'"%title)
+    if article==None:
+        _interaction.error("Unable to get article metadata, skipping.\n\n\n")
+        return
+    import_with_pdf_from_web(article)
+
+def import_with_pdf_from_web(article,url=None):
+    """
+    Imports an article with its PDF from the DOI's landing page or, failing
+    that, from url.  Without one the user is asked for a PDF, or a proxy is
+    used.
+    """
+    doi_url=www.DX_URL % urllib.parse.quote(article.doi,safe='/')
     download_progress=_interaction.event('Looking for the PDF')
     download_progress.start()
-    pdfs=www.get_pdf(www.DX_URL % urllib.parse.quote(article.doi,safe='/'),download_progress)
-    if len(pdfs) == 0 and doi.doi_candidates_from_url(url)[:1]!=[article.doi]:
+    pdfs=www.get_pdf(doi_url,download_progress)
+    if len(pdfs) == 0 and url!=None and doi.doi_candidates_from_url(url)[:1]!=[article.doi]:
         pdfs=www.get_pdf(url,download_progress)
     download_progress.end()
 
     if len(pdfs) == 0:
-        pdf = _interaction.no_pdf(url)
+        pdf = _interaction.no_pdf(url or doi_url)
     elif len(pdfs) == 1:
         pdf = _interaction.verify_pdf(pdfs[0])
     else:
-        pdf=_interaction.select_pdf(pdfs,url)
+        pdf=_interaction.select_pdf(pdfs,url or doi_url)
 
     if pdf == PROXY:
         pdf=xpdf.get_proxy(article)

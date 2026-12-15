@@ -183,6 +183,24 @@ ARTICLES.update({
         volume='483', issue='1-2', pages=(20, 28), year='2010'),
 })
 
+# Found by title (issue #6)
+ARTICLES.update({
+    '10.1046/j.1365-246X.1998.00521.x': dict(
+        title='Mantle convection with a brittle lithosphere: thoughts on the global '
+              'tectonic styles of the Earth and Venus',
+        authors=[('Louis', 'Moresi'), ('Viatcheslav', 'Solomatov')],
+        journal='Geophysical Journal International',
+        issn={'print': '0956540X', 'electronic': '1365246X'},
+        volume='133', issue='3', pages=(669, 682), year='1998'),
+    # The title has a U+2010 hyphen
+    '10.1029/JB095iB09p14105': dict(
+        title='Mantle dynamics in Mars and Venus: Influence of an immobile lithosphere on '
+              'three\u2010dimensional mantle convection',
+        authors=[('G.', 'Schubert'), ('D.', 'Bercovici'), ('G. A.', 'Glatzmaier')],
+        journal='Journal of Geophysical Research: Solid Earth', issn={'print': '01480227'},
+        volume='95', issue='B9', pages=(14105, 14129), year='1990'),
+})
+
 
 def parse(text):
     import xlibris.crossref as crossref

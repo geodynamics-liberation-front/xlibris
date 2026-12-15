@@ -27,6 +27,7 @@ import xlibris.xlibris_store as xlstore  # noqa: E402
 PDF_DIR = os.path.join(TEST_DIR, 'pdf')
 UNIXREF_DIR = os.path.join(TEST_DIR, 'fixtures', 'unixref')
 ALTERNATIVE_ID_DIR = os.path.join(TEST_DIR, 'fixtures', 'alternative-id')
+BIBLIOGRAPHIC_DIR = os.path.join(TEST_DIR, 'fixtures', 'bibliographic')
 
 
 def fixture_path(doi):
@@ -80,10 +81,38 @@ def captured_alternative_id(alternative_id):
         return f.read()
 
 
+def bibliographic_path(text):
+    """Searches are saved by a hash of their text, which may be long"""
+    import hashlib
+    return os.path.join(BIBLIOGRAPHIC_DIR, hashlib.sha1(text.encode('utf-8')).hexdigest()[:16] + '.json')
+
+
+def captured_searches():
+    """{search text: CrossRef's response text} for every captured search"""
+    import json
+    searches = {}
+    for f in sorted(os.listdir(BIBLIOGRAPHIC_DIR)):
+        if f.endswith('.json'):
+            with open(os.path.join(BIBLIOGRAPHIC_DIR, f), encoding='utf-8') as fh:
+                capture = json.load(fh)
+            searches[capture['query']] = json.dumps(capture['response'])
+    return searches
+
+
+def captured_bibliographic(text, rows):
+    """
+    Stands in for crossref.fetch_bibliographic, from the captured JSON.  A
+    search without a capture fails, as it would without the network.  To
+    capture one: test/update_fixtures.py --title TEXT
+    """
+    return captured_searches().get(text)
+
+
 def offline_crossref():
     """Patches CrossRef lookups to read the captured XML and JSON."""
     return mock.patch.multiple(crossref, fetch_unixref=captured_unixref,
-                               fetch_alternative_id=captured_alternative_id)
+                               fetch_alternative_id=captured_alternative_id,
+                               fetch_bibliographic=captured_bibliographic)
 
 
 def parse_fixture(doi):
@@ -100,9 +129,17 @@ class QuietInteraction(interaction.TerminalInteraction):
         self.out = io.StringIO()
         self.answers = {'DOI': doi, "'s' to skip": missing_pdf}
         self.abbreviation = abbreviation
+        self.reads = 0
         interaction.TerminalInteraction.__init__(self, out=self.out, err=self.out)
 
+    # A prompt that keeps rejecting the same answer would loop forever
+    MAX_READS = 50
+
     def read(self, s=''):
+        self.reads += 1
+        if self.reads > self.MAX_READS:
+            raise AssertionError('Still prompting after %d answers; the last prompt was %r'
+                                 % (self.MAX_READS, s))
         for prompt, answer in self.answers.items():
             if s.startswith(prompt):
                 return answer

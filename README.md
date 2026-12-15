@@ -24,6 +24,12 @@ Importing
     xlibris import https://doi.org/10.1038/nature09828
     xlibris import https://example.org/paper.pdf   # a link to a PDF
     xlibris import S0031920101002187               # an Elsevier PII
+    xlibris import "Mantle convection with a brittle lithosphere"   # a title
+
+A title, of at least three words, is searched for in CrossRef and the best
+matches are offered to choose from; `-t` searches for a shorter one. When a
+PDF names no DOI, xlibris asks for one, and a PII or title can be typed
+there instead.
 
 DOIs can be of journal articles, book chapters, whole books or conference
 papers. Metadata comes from CrossRef.

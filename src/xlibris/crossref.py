@@ -32,28 +32,32 @@ def fetch_unixref(doi_number):
         return None
     return page.read().decode('utf-8')
 
-ALTERNATIVE_ID_URL="https://api.crossref.org/works?%s"
+WORKS_URL="https://api.crossref.org/works?%s"
 
-def fetch_alternative_id(alternative_id):
+def fetch_works(query):
     """
-    Downloads CrossRef's JSON list of works recorded with an alternative id,
-    such as an Elsevier PII.  Returns the JSON text, or None on failure.
+    Downloads a CrossRef works list, the DOIs only.  query holds the search
+    parameters, such as {'filter':...}.  Returns the JSON text, or None on
+    failure.
     """
-    url=ALTERNATIVE_ID_URL % urllib.parse.urlencode(
-        {'filter':'alternative-id:%s'%alternative_id,'select':'DOI','rows':20})
+    url=WORKS_URL % urllib.parse.urlencode(dict(query,select='DOI'))
     LOG.debug("Fetching CrossRef works from: %s",url)
     try:
         with urllib.request.urlopen(url) as page:
             return page.read().decode('utf-8')
     except (urllib.error.URLError,OSError) as e:
-        LOG.debug('Lookup for %s failed: %s',alternative_id,e)
+        LOG.debug('CrossRef works lookup %s failed: %s',query,e)
         return None
 
-def parse_alternative_id(text):
-    """The DOIs in a works list from fetch_alternative_id"""
+def parse_works(text):
+    """The DOIs in a works list from fetch_works, in CrossRef's order"""
     if text==None:
         return []
     return [item['DOI'] for item in json.loads(text)['message']['items'] if 'DOI' in item]
+
+def fetch_alternative_id(alternative_id):
+    """The works list for an alternative id, such as an Elsevier PII"""
+    return fetch_works({'filter':'alternative-id:%s'%alternative_id,'rows':20})
 
 def dois_for_alternative_id(alternative_id):
     """
@@ -61,7 +65,15 @@ def dois_for_alternative_id(alternative_id):
     must be written exactly as the publisher deposited it: for a PII, the
     compact upper case form.
     """
-    return parse_alternative_id(fetch_alternative_id(alternative_id))
+    return parse_works(fetch_alternative_id(alternative_id))
+
+def fetch_bibliographic(text,rows):
+    """The works list best matching a title or citation, best first"""
+    return fetch_works({'query.bibliographic':text,'rows':rows})
+
+def dois_for_bibliographic(text,rows=5):
+    """The DOIs of the works best matching a title or citation, best first"""
+    return parse_works(fetch_bibliographic(text,rows))
 
 def parse_unixref(text):
     """

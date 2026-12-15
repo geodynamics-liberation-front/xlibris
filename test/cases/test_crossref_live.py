@@ -69,6 +69,15 @@ class LiveFormatTests(unittest.TestCase):
             with self.subTest(pii=pii):
                 live = crossref.fetch_alternative_id(pii)
                 self.assertIsNotNone(live, 'the lookup failed')
-                captured = crossref.parse_alternative_id(fixtures.captured_alternative_id(pii))
-                self.assertEqual([d.lower() for d in crossref.parse_alternative_id(live)],
+                captured = crossref.parse_works(fixtures.captured_alternative_id(pii))
+                self.assertEqual([d.lower() for d in crossref.parse_works(live)],
                                  [d.lower() for d in captured])
+
+    def test_title_searches_still_find_the_paper_first(self):
+        # Later matches shift as CrossRef grows; the best one should not
+        for title, captured in fixtures.captured_searches().items():
+            with self.subTest(title=title):
+                live = crossref.fetch_bibliographic(title, 5)
+                self.assertIsNotNone(live, 'the search failed')
+                self.assertEqual(crossref.parse_works(live)[0].lower(),
+                                 crossref.parse_works(captured)[0].lower())

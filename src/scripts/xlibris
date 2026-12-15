@@ -9,6 +9,7 @@ import sys
 import xlibris.command as cmd
 import xlibris
 import xlibris.interaction as interaction
+import xlibris.lookup as lookup
 import xlibris.pii as xpii
 import xlibris.settings as xlsettings
 import xlibris.xlibris_db as xldb
@@ -38,6 +39,9 @@ def guess_source(s):
         return 'doi'
     elif xpii.is_pii(s):
         return 'pii'
+    elif lookup.is_title(s) and not s.lower().endswith('.pdf'):
+        # Words with spaces that aren't a file: 'xlibris import "Some title"'
+        return 'title'
     else:
         raise ValueError("Unknow source '%s'" % s)
 
@@ -55,6 +59,8 @@ def import_document(args):
             cmd.import_url(s)
         elif args.method=="pii":
             cmd.import_pii(s)
+        elif args.method=="title":
+            cmd.import_title(s)
         else: # try to guess
             try:
                 method=guess_source(s)
@@ -70,9 +76,13 @@ def import_document(args):
                 elif method=="pii":
                     LOG.debug("Trying %s as a PII"%s)
                     cmd.import_pii(s)
+                elif method=="title":
+                    LOG.debug("Trying %s as a title"%s)
+                    cmd.import_title(s)
             except ValueError:
-                sys.stderr.write("Unable to figure out what '%s' is, skipping.\nTry %s --help\n"%(s,sys.argv[0]))
-                LOG.exception("Unable to figure out what '%s' is, skipping",s)
+                sys.stderr.write("Unable to figure out what '%s' is, skipping.\n"
+                                 "Use -t to search for it as a title, or see %s import --help\n"%(s,sys.argv[0]))
+                LOG.debug("Unable to figure out what '%s' is, skipping",s,exc_info=True)
 
 def remove(args):
     LOG.debug("Remove documents")
@@ -169,7 +179,8 @@ if __name__ == "__main__":
     import_group.add_argument('-d',help='Import source as a DOI',dest='method',action='store_const',const='doi')
     import_group.add_argument('-u',help='Import source as a url',dest='method',action='store_const',const='url')
     import_group.add_argument('-p',help='Import source as an Elsevier PII',dest='method',action='store_const',const='pii')
-    parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII', nargs='+')
+    import_group.add_argument('-t',help='Search for source as a title',dest='method',action='store_const',const='title')
+    parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII, -t title', nargs='+')
     parser_import.set_defaults(cmd='import',func=import_document)
 
     parser_alias = subparsers.add_parser('alias', help='Alisa duplicate author entries, lookups for SOURCE becomes DEST')

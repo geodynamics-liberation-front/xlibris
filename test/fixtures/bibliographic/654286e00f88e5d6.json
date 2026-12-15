@@ -1,0 +1,34 @@
+{
+  "query": "Mantle convection with a brittle lithosphere: thoughts on the global tectonic styles of the Earth and Venus",
+  "response": {
+    "message": {
+      "facets": {},
+      "items": [
+        {
+          "DOI": "10.1046/j.1365-246x.1998.00521.x"
+        },
+        {
+          "DOI": "10.1007/978-3-0348-8197-5_10"
+        },
+        {
+          "DOI": "10.1007/s00024-002-8738-3"
+        },
+        {
+          "DOI": "10.1029/jb095ib09p14105"
+        },
+        {
+          "DOI": "10.5194/egusphere-egu22-9132"
+        }
+      ],
+      "items-per-page": 5,
+      "query": {
+        "search-terms": null,
+        "start-index": 0
+      },
+      "total-results": 37621
+    },
+    "message-type": "work-list",
+    "message-version": "1.0.0",
+    "status": "ok"
+  }
+}
