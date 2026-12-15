@@ -36,7 +36,8 @@ bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{art
 
 # Proxy information.  This can be used to access
 # journal websites behind a paywall when off
-# of a campus network.
+# of a campus network.  It is used for http and https.
+#import xlibris.www as www
 # username/password if the proxy requires authentication
 #www.proxy_user = 'your_user_name'
 #www.proxy_password = 'your_password'

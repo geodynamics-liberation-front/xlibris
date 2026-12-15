@@ -251,20 +251,30 @@ def get_metadata(page,progress=NullProgress()):
         meta['doi']=unique(doi_numbers)
     return meta
 
+# An HTTP proxy for every request, set from the settings file
 proxy_user = None
 proxy_password = None
 proxy_address = None
 proxy_port = None
+
+def proxy_handler():
+    """A handler sending http and https requests through the proxy, or None"""
+    if proxy_address == None:
+        return None
+    proxy_auth=''
+    if proxy_user != None:
+        proxy_auth="%s:%s@"%(urllib.parse.quote(proxy_user,safe=''),
+                             urllib.parse.quote(proxy_password or '',safe=''))
+    port=':%d'%proxy_port if proxy_port != None else ''
+    proxy='http://%s%s%s'%(proxy_auth,proxy_address,port)
+    # https goes through the same proxy, tunnelled with CONNECT
+    return urllib.request.ProxyHandler({'http':proxy,'https':proxy})
+
 def get_response(url):
     handlers=[]
-    # proxy
-    if proxy_address != None:
-        if proxy_user != None:
-            proxy_auth="%s:%s@"%(proxy_user,proxy_password)
-        else:
-            proxy_auth=''
-        handlers.append(urllib.request.ProxyHandler(
-            {'http': 'http://%s%s:%d' % (proxy_auth,proxy_address,proxy_port) }))
+    proxy=proxy_handler()
+    if proxy != None:
+        handlers.append(proxy)
     # Authorization Handler
     handlers.append(urllib.request.HTTPBasicAuthHandler())
     # Some sites like cookies
