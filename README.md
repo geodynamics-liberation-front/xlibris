@@ -16,6 +16,26 @@ Install
     pip install .
     xlibris setup
 
+Importing
+---------
+
+    xlibris import paper.pdf                       # a PDF that prints its DOI
+    xlibris import 10.1038/nature09828             # a DOI
+    xlibris import https://doi.org/10.1038/nature09828
+    xlibris import https://example.org/paper.pdf   # a link to a PDF
+
+DOIs can be of journal articles, book chapters or whole books. Metadata
+comes from CrossRef.
+
+For a link, the DOI is taken from the link itself when it holds one, so
+the page is not needed. Otherwise the page is read for a DOI. Many
+publishers block scripts. If a page can't be read, import by DOI, or save
+the PDF from your browser and import the file.
+
+xlibris downloads the PDF when the publisher's page links to one that it
+can fetch, which in practice means open access. Otherwise it asks for a
+PDF, or stores a one-page placeholder with a link to the article.
+
 Tests
 -----
 

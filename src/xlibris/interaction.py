@@ -150,7 +150,7 @@ class TerminalInteraction(object):
 
     def no_pdf(self,source):
         pdf=None
-        self.write("Undable to download PDF for %s.\n"%source)
+        self.write("Unable to download the PDF for %s.\n"%source)
         while pdf == None:
             input_str=self.read("'s' to skip, path to PDF  or '[enter]' to import with proxy PDF\n")
             if input_str=='s':

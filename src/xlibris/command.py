@@ -1,5 +1,6 @@
 from . import LOG
 from . import crossref
+from . import doi
 import os
 import shutil
 import sys
@@ -73,17 +74,48 @@ def import_doi(doi_number):
     url="https://doi.org/%s" % urllib.parse.quote(doi_number,safe='/')
     import_url(url,doi_number)
 
+def find_doi_in_url(url):
+    """The DOI in a URL, if CrossRef knows it.  No page is fetched."""
+    for candidate in doi.doi_candidates_from_url(url):
+        if crossref.get_doi_xml(candidate)!=None:
+            LOG.debug('Found DOI %s in %s',candidate,url)
+            return candidate
+    return None
+
 def import_url(url,doi_number=None):
+    """
+    Imports from a URL: a DOI link, a publisher's page, any page that names
+    a DOI, or a PDF.  The DOI is taken from the URL when it contains one, so
+    the page itself is only read when it does not.
+    """
     LOG.debug("Importing URL '%s'"%url)
-    meta_progress=_interaction.event('Extracting metadata from web page')
-    meta_progress.start()
-    metadata=www.get_metadata(url,meta_progress)
-    LOG.debug("Webpage metadata %s'"%metadata)
-    meta_progress.end()
-    if doi_number != None:
-        metadata['doi']=[doi_number]
-       
-    dois=metadata['doi']
+    metadata=defaultdict(lambda: [])
+    if doi_number==None:
+        doi_number=find_doi_in_url(url)
+    if doi_number!=None:
+        dois=[doi_number]
+    else:
+        progress=_interaction.event('Reading %s'%url)
+        progress.start()
+        try:
+            kind,value=www.open_url(url,progress)
+        except www.PageUnavailable as e:
+            progress.end()
+            _interaction.error("Unable to read %s, %s.\n"
+                "Import it by its DOI, or save the PDF from your browser and import the file.\n"%(e.url,e.reason))
+            return
+        progress.end()
+        if kind=='pdf':
+            # A link straight to a PDF: import it as a local file
+            try:
+                import_file(value)
+            finally:
+                if os.path.exists(value):
+                    os.unlink(value)
+            return
+        metadata=www.get_metadata(value)
+        LOG.debug("Webpage metadata %s'"%metadata)
+        dois=metadata['doi']
     LOG.debug("DOIs: %s"%dois)
     articles=get_all_articles(dois,metadata)
     LOG.debug("Articles: %s"%articles)
@@ -98,12 +130,11 @@ def import_url(url,doi_number=None):
         _interaction.error("Unable to get article metadata, skipping.\n\n\n")
         return
 
-    # Try to get the PDF from the 'official' url
-    download_progress=_interaction.event('Downloading PDF')
+    # Look for the PDF from the DOI's landing page, then from the URL given
+    download_progress=_interaction.event('Looking for the PDF')
     download_progress.start()
-    pdfs=www.get_pdf(article.url,download_progress)
-    if len(pdfs) == 0:
-        # We couldn't find a PDF from the official url, so use the one passed in
+    pdfs=www.get_pdf(www.DX_URL % urllib.parse.quote(article.doi,safe='/'),download_progress)
+    if len(pdfs) == 0 and doi.doi_candidates_from_url(url)[:1]!=[article.doi]:
         pdfs=www.get_pdf(url,download_progress)
     download_progress.end()
 

@@ -1,4 +1,5 @@
 import re
+import urllib.parse
 
 # DOI regular expressions
 doiurl_re=re.compile(r"doi:\s?(10\.[a-z0-9\-._:;()/<>]+)",re.U|re.I)   # Matches doi:(10. ... )
@@ -18,6 +19,33 @@ def doi_from_string(s):
     unique_doi=[]
     [unique_doi.append(d) for d in  doi_numbers if d not in unique_doi]
     return unique_doi
+
+# A DOI in a URL runs until a character that cannot be in one unescaped
+url_doi_re=re.compile(r"(10\.\d{4,9}/[^\s?#&\"'<>]+)",re.I)
+# Path endings publishers add after the DOI in their URLs
+URL_SUFFIXES=('/abstract','/full','/fulltext','/pdf','/epdf','/pdfdirect','/html','/summary','.pdf','.html')
+
+def doi_candidates_from_url(url):
+    """
+    The DOIs a URL might contain, most likely first.  A '/' may be part of a
+    DOI, so a URL such as .../doi/10.1029/2007JB005270/abstract gives both
+    10.1029/2007JB005270/abstract and 10.1029/2007JB005270; only a registry
+    can say which exists.
+    """
+    parts=urllib.parse.urlsplit(url)
+    candidates=[]
+    for text in (parts.path, parts.query):
+        for m in url_doi_re.finditer(urllib.parse.unquote(text)):
+            d=m.group(1).rstrip('/.,;')
+            # A known publisher ending makes the form without it most likely
+            forms=[d[:-len(s)].rstrip('/') for s in URL_SUFFIXES if d.lower().endswith(s)]
+            # Then the whole match, and each shorter form down to prefix/suffix
+            forms.append(d)
+            while '/' in d.partition('/')[2]:
+                d=d.rsplit('/',1)[0]
+                forms.append(d)
+            candidates.extend(f for f in forms if f not in candidates)
+    return candidates
 
 def clean_doi(d):
     """
