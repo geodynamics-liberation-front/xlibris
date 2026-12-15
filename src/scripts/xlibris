@@ -124,6 +124,10 @@ def untag(args):
             tags.append(tag)
     cmd.untag(filenames,tags)
 
+def edit(args):
+    if not cmd.edit(os.path.basename(args.source),args.fields):
+        sys.exit(1)
+
 def mount(args):
     LOG.debug("Mount filesystem")
     if args.mountpoint:
@@ -206,6 +210,14 @@ if __name__ == "__main__":
     parser_untag.add_argument('source',help='Document to untag')
     parser_untag.add_argument('tag',help='Tag to remove or no tag removes all tags',nargs='*')
     parser_untag.set_defaults(cmd='untag',func=untag)
+
+    parser_edit = subparsers.add_parser('edit', help="Edit an article's fields",
+        description="Edit an article's title, authors, year, journal and other fields. "
+                    "With no FIELD=VALUE, opens $EDITOR on a form of all the fields.")
+    parser_edit.add_argument('source',help='Document to edit')
+    parser_edit.add_argument('fields',nargs='*',metavar='FIELD=VALUE',
+        help="Fields to change, such as 'title=A better title' or 'authors=King, Scott D.'")
+    parser_edit.set_defaults(cmd='edit',func=edit)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem')
     parser_mount.add_argument('mountpoint',help='Directory to mount',nargs='?')

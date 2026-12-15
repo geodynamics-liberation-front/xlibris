@@ -51,6 +51,21 @@ xlibris downloads the PDF when the publisher's page links to one that it
 can fetch, which in practice means open access. Otherwise it asks for a
 PDF, or stores a one-page placeholder with a link to the article.
 
+Editing
+-------
+
+CrossRef's records are sometimes wrong: a title in capitals, a misspelled
+name. To fix one:
+
+    xlibris edit paper.pdf                         # opens $EDITOR on a form
+    xlibris edit paper.pdf 'title=A Better Title' 'authors=King, Scott D.'
+
+The fields are title, authors, editors, year, pages, journal, abbreviation,
+volume, issue, book_title, publisher, isbn, type and url. A journal's title
+and abbreviation change it for all its articles; changing the volume, issue
+or book title moves just this article. The PDF is renamed when its name
+changes.
+
 Tests
 -----
 

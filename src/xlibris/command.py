@@ -1,6 +1,7 @@
 from . import LOG
 from . import crossref
 from . import doi
+from . import edit as xedit
 from . import pii as xpii
 from . import lookup
 from .lookup import dois_for_pii, dois_for_title
@@ -337,6 +338,32 @@ def remove(filenames):
         else:
             _interaction.error('Unable to find article for file %s' 
                 % os.path.basename(filename))
+
+def edit(filename,assignments=None):
+    """
+    Edits an article's fields: from 'field=value' assignments, or in an
+    editor when there are none.  See the edit module for what each changes.
+    """
+    store=settings.settings.store
+    article=store.get_article_by_filename(filename)
+    if article==None:
+        _interaction.error('Unable to find article for file %s\n' % os.path.basename(filename))
+        return False
+    try:
+        if assignments:
+            values=xedit.parse_assignments(assignments)
+        else:
+            values=xedit.parse_form(_interaction.edit_text(xedit.form(article)))
+        changed=xedit.changes(article,values)
+    except xedit.EditError as e:
+        _interaction.error('Not changed: %s.\n' % e)
+        return False
+    if not changed:
+        _interaction.write('No changes.\n')
+        return True
+    for message in xedit.apply(store,settings.settings,article,changed):
+        _interaction.write(message+'.\n')
+    return True
 
 def mount(mountpoint,fuse_args):
     # Imported here so that only mounting needs FUSE installed

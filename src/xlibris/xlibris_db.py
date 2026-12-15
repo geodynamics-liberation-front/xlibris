@@ -393,15 +393,18 @@ class XLibrisDB(Database):
         return  None if len(rows)==0 else rows[0]
     def get_article_from_issue(self,issue_id):
         return self._get_rows("article",{},{"issue_id":issue_id})
-    def update_article(self,id,doi,title,url,filename,first_page,last_page,type='journal-article'):
+    def update_article(self,id,doi,title,url,filename,first_page,last_page,type='journal-article',issue_id=None):
+        values={'doi':doi,
+                'title':title,
+                'url':url,
+                'filename':filename,
+                'first_page':first_page,
+                'last_page':last_page,
+                'type':type}
+        if issue_id!=None:
+            values['issue_id']=issue_id
         return self._update('article',
-                           {'doi':doi,
-                            'title':title,
-                            'url':url,
-                            'filename':filename,
-                            'first_page':first_page,
-                            'last_page':last_page,
-                            'type':type},
+                           values,
                            {'id':id})
 
 #

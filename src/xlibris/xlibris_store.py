@@ -112,7 +112,7 @@ class Issue(object):
     def _load_publications(self):
         if not self._publications:
             if self._store:
-                self._publications=self._store.get_publications_from_issue(self)
+                self._publications=self._store.get_issues_publication_from_issue(self)
             else:
                 self._publications={}
 
@@ -191,14 +191,15 @@ class Article(object):
                 self._load_publications()
             return self._publications
         elif name=='authors':
-            if not self._authors:
+            # An empty list is an article without authors, not one to load
+            if self._authors is None:
                 if self._store:
                     self._authors=self._store.get_author_from_article(self,AUTHOR)
                 else:
                     self._authors=[]
             return self._authors
         elif name=='editors':
-            if not self._editors:
+            if self._editors is None:
                 if self._store and self.id!=None:
                     self._editors=self._store.get_author_from_article(self,EDITOR)
                 else:
@@ -448,7 +449,7 @@ class XLibrisStore(object):
                 article.id=article_row['id']
                 article._store=self
         if article.id != None:
-            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type)
+            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type,article.issue.id)
         else:
             article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id,article.type)
             article._store=self
@@ -466,7 +467,7 @@ class XLibrisStore(object):
                     pub.id=self.db.add_article_publication(pub.media_type,pub.year,pub.month,pub.day,article.id)
                     pub._store=self
         # Update the authors
-        if article._authors or article._editors:
+        if article._authors is not None or article._editors is not None:
             people={AUTHOR:list(article.authors),EDITOR:list(article.editors)}
             self.db.del_author_article_from_article(article.id)
             for role,persons in people.items():

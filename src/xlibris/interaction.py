@@ -88,6 +88,18 @@ class TerminalInteraction(object):
         if editor!="":
             Popen([editor,f]).wait()
             
+    def edit_text(self,text):
+        """Opens the user's editor on text and returns it as saved"""
+        import tempfile
+        with tempfile.NamedTemporaryFile('w',suffix='.txt',delete=False,encoding='utf-8') as f:
+            f.write(text)
+        try:
+            self.edit_file(f.name)
+            with open(f.name,encoding='utf-8') as edited:
+                return edited.read()
+        finally:
+            os.unlink(f.name)
+
     def no_doi(self,source):
         LOG.debug("Found 0 DOI in %s",source)
         article=None

@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='alias bibtex remove check import mount setup tag'
+    COMMANDS='alias bibtex edit remove check import mount setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\
@@ -39,6 +39,14 @@ _xlibris()
       remove)
         completions="$COMMON_OPTIONS $CERT_OPTIONS"
     	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
+        ;;
+      edit)
+		if [[ "${prev}" = "edit" ]]; then
+			_filedir '@(pdf)'
+		else
+			compopt -o nospace
+			COMPREPLY=( $( compgen -W "title= authors= editors= year= pages= journal= abbreviation= volume= issue= book_title= publisher= isbn= type= url=" -- $cur ))
+		fi
         ;;
       tag)
 		if [[ "${prev}" = "tag" ]]; then

@@ -26,6 +26,7 @@ _xlibris() {
 			"*:cmd:((\
 					alias\:Alias\ author\ names\
 					bibtex\:Create\ BibTeX\ reference\ file \
+					edit\:Edit\ a\ document\'s\ fields \
 					remove\:Remove\ file\ from\ library \
 					check\:Check\ the\ XLibris\ environment \
 					import\:import\ document \
@@ -46,6 +47,12 @@ _xlibris() {
 				(bibtex)
 					_arguments -s \
 					"*:file to reference:_files -g '*.pdf'" \
+					&& return 0
+				;;
+				(edit)
+					_arguments -s \
+					":file to edit:_files -g '*.pdf'" \
+					"*:field:(title= authors= editors= year= pages= journal= abbreviation= volume= issue= book_title= publisher= isbn= type= url=)" \
 					&& return 0
 				;;
 				(remove)
