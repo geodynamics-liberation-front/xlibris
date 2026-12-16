@@ -1,11 +1,12 @@
+import json
 import re
 from importlib import resources
-import pickle as pickle
 from unidecode import unidecode
 from . import LOG
 from . import xlibris_store as xlstore
 
-U_T_L=pickle.loads(resources.files(__package__).joinpath("utl.p").read_bytes())
+# Non-ASCII characters to LaTeX, built by tex/unicode/make_translation_table.py
+U_T_L=str.maketrans(json.loads(resources.files(__package__).joinpath("utl.json").read_text(encoding='utf-8')))
 MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 
 BIBTEX_KEY='{article.authors[0].surname}{article.earliest_publication.year:04d}{iter}'

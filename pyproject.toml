@@ -37,4 +37,4 @@ script-files = ["src/scripts/xlibris"]
 version = { attr = "xlibris.__version__" }
 
 [tool.setuptools.package-data]
-xlibris = ["hello_world.pdf", "utl.p"]
+xlibris = ["hello_world.pdf", "utl.json"]
