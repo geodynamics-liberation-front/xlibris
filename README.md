@@ -82,6 +82,11 @@ For a DOI, xlibris looks for the PDF in three places:
 
 1. Unpaywall, for a legal open-access copy (with `user_email` set).
 2. The publisher's page, which in practice works only for open access.
+   It is asked for with xlibris's own header first. Only if the site
+   refuses that (HTTP 403, or a page asking you to prove you are human) is
+   it asked once more as a browser, Firefox 24 by default
+   (`browser_user_agent` in the settings; `None` turns this off). A site
+   that refused is sent the browser header from then on.
 3. You. xlibris asks for a PDF, and `b` opens the article in your own
    browser, with your VPN and sign-ins; download the PDF there and xlibris
    imports it as soon as it appears in your downloads folder

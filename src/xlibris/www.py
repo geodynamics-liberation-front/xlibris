@@ -9,6 +9,7 @@ from bs4 import BeautifulSoup
 from collections import defaultdict
 from io import BytesIO
 from . import LOG
+from . import client
 from . import doi
 from . import settings as xlsettings
 from .interaction import NullProgress
@@ -23,16 +24,38 @@ except ImportError:
 
 DX_URL="https://doi.org/%s"
 
+# The header sent when a publisher refuses xlibris's own: an academic who
+# never updates their browser.  browser_user_agent in the settings
+# replaces it, and None there turns the second try off.
+BROWSER_USER_AGENT='Mozilla/5.0 (Macintosh; Intel Mac OS X 10.8; rv:24.0) Gecko/20100101 Firefox/24.0'
+
+# Sites that refused xlibris's header and are sent the browser's instead,
+# so they are not asked twice for each page
+_browser_hosts=set()
+
 # Text in a response that means a person has to prove they are not a script
 _CHALLENGE=re.compile(r'just a moment|captcha|are you a robot|verify you are human|'
                       r'enable javascript|unusual traffic|cf-chl',re.I)
 
 class PageUnavailable(Exception):
-    """A page could not be read, most often because the site blocks scripts"""
-    def __init__(self,url,reason):
+    """
+    A page could not be read, most often because the site blocks scripts.
+    refused is True when the site turned the request away (HTTP 403 or a
+    page asking to prove you are human), which another header might fix;
+    not for missing pages, logins or paywalls.
+    """
+    def __init__(self,url,reason,refused=False):
         Exception.__init__(self,'%s: %s'%(url,reason))
         self.url=url
         self.reason=reason
+        self.refused=refused
+
+def browser_user_agent():
+    """The header for the second try, or None when it is turned off"""
+    return getattr(xlsettings.settings,'browser_user_agent',BROWSER_USER_AGENT)
+
+def _host(url):
+    return urllib.parse.urlsplit(url).netloc.lower()
 
 class WebPage(object):
     def __init__(self,url,response,source):
@@ -47,9 +70,28 @@ def open_url(url,progress=NullProgress()):
     Fetches url.  Returns ('pdf', name of a temporary file) when it is a
     PDF, or ('page', WebPage) otherwise.  Raises PageUnavailable when it
     cannot be read.
+
+    It is asked for with xlibris's own header first.  Only if the site
+    refuses that is it asked once more, with the browser header, and that
+    site is then sent the browser header from the start.
     """
+    host=_host(url)
+    agent=browser_user_agent()
+    if agent and host in _browser_hosts:
+        return _open_url(url,progress,agent)
     try:
-        response=get_response(url)
+        return _open_url(url,progress,client.user_agent())
+    except PageUnavailable as e:
+        if not (e.refused and agent):
+            raise
+        LOG.info('%s refused xlibris, trying again as a browser',host)
+    result=_open_url(url,progress,agent)
+    _browser_hosts.add(host)
+    return result
+
+def _open_url(url,progress,user_agent):
+    try:
+        response=get_response(url,user_agent)
         status=response.status
     except urllib.error.HTTPError as e:
         # Some publishers answer 401 to readers without a subscription but
@@ -58,8 +100,8 @@ def open_url(url,progress=NullProgress()):
             with e:
                 body=e.read(65536)
             if _CHALLENGE.search(body.decode('utf-8','replace')):
-                raise PageUnavailable(url,'the site blocks automated access (HTTP %d)'%e.code)
-            raise PageUnavailable(url,'HTTP %d %s'%(e.code,e.reason))
+                raise PageUnavailable(url,'the site blocks automated access (HTTP %d)'%e.code,refused=True)
+            raise PageUnavailable(url,'HTTP %d %s'%(e.code,e.reason),refused=e.code==403)
         response=e
         status=e.code
     except (urllib.error.URLError,OSError) as e:
@@ -76,7 +118,7 @@ def open_url(url,progress=NullProgress()):
         f.close()
         return ('pdf',f.name)
     if status==202 or (len(source)<65536 and _CHALLENGE.search(source.decode('utf-8','replace'))):
-        raise PageUnavailable(url,'the site blocks automated access')
+        raise PageUnavailable(url,'the site blocks automated access',refused=True)
     return ('page',WebPage(url,response,source))
 
 def pdf_urls(page):
@@ -270,7 +312,7 @@ def proxy_handler():
     # https goes through the same proxy, tunnelled with CONNECT
     return urllib.request.ProxyHandler({'http':proxy,'https':proxy})
 
-def get_response(url):
+def get_response(url,user_agent):
     handlers=[]
     proxy=proxy_handler()
     if proxy != None:
@@ -281,7 +323,6 @@ def get_response(url):
     handlers.append(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     # Build the opener
     opener = urllib.request.build_opener(*handlers)
-    # F Elsivier for making me put in a fake agent-header
     req=urllib.request.Request(url)
-    req.add_header('User-Agent','Mozilla/5.0 (Macintosh; Intel Mac OS X 10.8; rv:24.0) Gecko/20100101 Firefox/24.0')
+    req.add_header('User-Agent',user_agent)
     return opener.open(req)

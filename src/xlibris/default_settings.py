@@ -53,6 +53,10 @@ bibtex_key='{article.authors[0].surname}{article.issue.journal.abbreviation}{art
 # Without it nothing is sent, and Unpaywall is not used.
 #user_email = 'you@example.org'
 
+# The browser header sent to a publisher that refuses xlibris's own, once
+# per page.  Without it, Firefox 24 on an old Mac; None never sends one.
+#browser_user_agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.8; rv:24.0) Gecko/20100101 Firefox/24.0'
+
 # Where your browser saves downloads, watched when you choose to download
 # a PDF in your browser.  Without it, your downloads folder (XDG's, or
 # ~/Downloads).

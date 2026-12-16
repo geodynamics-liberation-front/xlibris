@@ -50,7 +50,7 @@ class ProxyTests(unittest.TestCase):
 
     def fetch(self, url):
         with self.assertRaises(urllib.error.URLError) as raised:
-            www.get_response(url)
+            www.get_response(url, 'xlibris-test')
         if hasattr(raised.exception, 'close'):
             raised.exception.close()
         return RecordingProxy.requests[-1]

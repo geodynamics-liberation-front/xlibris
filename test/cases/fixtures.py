@@ -185,26 +185,38 @@ def temporary_library():
 class FakeWeb(object):
     """
     Stands in for www.get_response.  Pages are registered by URL; any other
-    URL is blocked with the kind of 403 challenge many publishers send.
+    URL is blocked with the kind of 403 challenge many publishers send.  A
+    page added with browser_only is refused the same way to xlibris's own
+    header, or with browser_only=(status, body) in that way instead.  requested lists the URLs asked for, and agents the headers.
     """
     CHALLENGE = b'<html><title>Just a moment...</title>Verify you are human</html>'
 
     def __init__(self):
+        import xlibris.www as www
         self.pages = {}
         self.requested = []
+        self.agents = []
+        # Forget which sites refused xlibris in earlier tests
+        www._browser_hosts.clear()
 
-    def add(self, url, body, content_type='text/html; charset=utf-8', status=200):
-        self.pages[url] = (status, content_type, body)
+    def add(self, url, body, content_type='text/html; charset=utf-8', status=200,
+            browser_only=False):
+        self.pages[url] = (status, content_type, body, browser_only)
 
-    def add_pdf(self, url, pdf_file):
+    def add_pdf(self, url, pdf_file, browser_only=False):
         with open(pdf_file, 'rb') as f:
-            self.add(url, f.read(), 'application/pdf')
+            self.add(url, f.read(), 'application/pdf', browser_only=browser_only)
 
-    def __call__(self, url):
+    def __call__(self, url, user_agent):
         import email.message
         import urllib.error
         self.requested.append(url)
-        status, content_type, body = self.pages.get(url, (403, 'text/html', self.CHALLENGE))
+        self.agents.append(user_agent)
+        status, content_type, body, browser_only = self.pages.get(
+            url, (403, 'text/html', self.CHALLENGE, False))
+        if browser_only and user_agent.startswith('xlibris/'):
+            status, body = browser_only if browser_only is not True else (403, self.CHALLENGE)
+            content_type = 'text/html'
         headers = email.message.Message()
         headers['Content-Type'] = content_type
         if status >= 400:
