@@ -54,6 +54,26 @@ class AbbreviateTests(unittest.TestCase):
     def test_no_title(self):
         self.check([('', 'J'), (None, 'J'), ('The', 'J')])
 
+    def test_taken_abbreviations_are_made_longer(self):
+        for title, taken, expected in [
+                ('Geoderma', ['Geo'], 'Geod'),
+                ('Geology', ['Geo', 'Geod'], 'Geol'),
+                ('Nature Geoscience', ['NatGeo'], 'NatGeos'),
+                ('Journal of Glaciology', ['JoG'], 'JoGl'),
+                ('Physics of the Earth and Planetary Interiors', ['PEPI'], 'PEPIn'),
+                ('Geochemistry, Geophysics, Geosystems', ['GGG'], 'GGGe'),
+                # Case is ignored
+                ('Geology', ['geo'], 'Geol'),
+                # Other journals' abbreviations change nothing
+                ('Geology', ['Sci', 'NatGeo', '', None], 'Geo')]:
+            self.assertEqual(abbreviate(title, taken), expected, (title, taken))
+
+    def test_a_number_when_nothing_longer_is_free(self):
+        self.assertEqual(abbreviate('Nature', ['Nat', 'Natu', 'Natur', 'Nature']), 'Nat2')
+        self.assertEqual(abbreviate('Nature', ['Nat', 'Natu', 'Natur', 'Nature', 'nat2']), 'Nat3')
+        self.assertEqual(abbreviate('IEEE', ['IEEE']), 'IEEE2')
+        self.assertEqual(abbreviate('', ['J']), 'J2')
+
 
 class ImportTests(LibraryTest):
     def setUp(self):
@@ -80,6 +100,20 @@ class ImportTests(LibraryTest):
         filenames = self.import_dois([SHARED_ISSUE])
         self.assertIn('-Nature-', filenames[SHARED_ISSUE])
         self.assertEqual(self.count('journal'), 1)
+
+    def test_a_new_journal_gets_an_abbreviation_of_its_own(self):
+        self.import_dois([JELLINEK])
+        cmd.edit(self.query("SELECT filename FROM article")[0][0], ['abbreviation=GJI'])
+        filenames = self.import_dois([GJI])
+        self.assertEqual(self.journal_abbreviations(),
+                         {'Nature': 'GJI', 'Geophysical Journal International': 'GJIn'})
+        self.assertIn('-GJIn-1998-', filenames[GJI])
+
+    def test_a_rule_from_the_settings_may_repeat_one(self):
+        # A rule of your own is used as it is
+        self.settings.abbreviate_journal = lambda title: 'X'
+        self.import_dois([JELLINEK, GJI])
+        self.assertEqual(set(self.journal_abbreviations().values()), {'X'})
 
     def test_a_rule_from_the_settings(self):
         self.settings.abbreviate_journal = lambda title: title.upper()[:4]

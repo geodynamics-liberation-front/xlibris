@@ -70,7 +70,9 @@ kept too, and exported to BibTeX as `address`, with biblatex's
 A journal's abbreviation, which goes in filenames, is made from its title
 the first time one of its articles is imported: PEPI for Physics of the
 Earth and Planetary Interiors, Sci for Science, NatGeo for Nature
-Geoscience, JoG for Journal of Glaciology. `xlibris edit FILE
+Geoscience, JoG for Journal of Glaciology. If another journal already
+has that abbreviation, a longer one is used: Geology is Geo, and Geoderma
+imported later is Geod. `xlibris edit FILE
 abbreviation=G3` changes it for the whole journal, and a settings file can
 define `abbreviate_journal(title)` to use its own rule.
 

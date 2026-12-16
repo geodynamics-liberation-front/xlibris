@@ -47,20 +47,59 @@ def _initial(word):
     return word[0].upper()
 
 
-def abbreviate(title):
-    """An abbreviation for a journal's (or a book's) title"""
+def _candidates(title):
+    """
+    Abbreviations for a title, the usual one first and then longer ones
+    for when it is taken: more of a single word (Geo, Geol, Geolo...), of
+    the second of two words (NatGeo, NatGeos...), or of the last word after
+    initials (PEPI, PEPIn...)
+    """
     marked = _words(title or '')
     words = [w for w, minor in marked if not minor]
     if not words:
-        return UNKNOWN
+        yield UNKNOWN
+        return
     if len(words) == 1:
         word = words[0]
-        return word if word.isupper() else word[:3].capitalize()
+        if word.isupper():
+            yield word
+            return
+        for n in range(3, len(word) + 1):
+            yield word[:n].capitalize()
+        return
     if len(words) == 2 and not any(w.isupper() for w in words):
         between = [w for w, minor in marked[marked.index((words[0], False)) + 1:] if minor]
         if between:
             # Journal of Glaciology is JoG
-            return words[0][0].upper() + between[0][0].lower() + words[1][0].upper()
+            first = words[0][0].upper() + between[0][0].lower()
+            for n in range(1, len(words[1]) + 1):
+                yield first + words[1][:n].capitalize()
+            return
         # Nature Geoscience is NatGeo
-        return ''.join(w[:3].capitalize() for w in words)
-    return ''.join(_initial(w) for w in words)[:MAX_LENGTH]
+        for n in range(3, len(words[1]) + 1):
+            yield words[0][:3].capitalize() + words[1][:n].capitalize()
+        return
+    initials = ''.join(_initial(w) for w in words)[:MAX_LENGTH]
+    yield initials
+    last = words[-1]
+    if not last.isupper() and not last.isdigit():
+        for n in range(2, len(last) + 1):
+            yield initials + last[1:n].lower()
+
+
+def abbreviate(title, taken=()):
+    """
+    An abbreviation for a journal's (or a book's) title.  When it is in
+    taken, the abbreviations other journals already have, a longer one is
+    used, or failing that one with a number: Geology is Geo, and then
+    Geoderma is Geod.  Case is ignored, as filesystems may.
+    """
+    taken = {t.lower() for t in taken if t}
+    candidates = list(_candidates(title))
+    for candidate in candidates:
+        if candidate.lower() not in taken:
+            return candidate
+    n = 2
+    while ('%s%d' % (candidates[0], n)).lower() in taken:
+        n += 1
+    return '%s%d' % (candidates[0], n)

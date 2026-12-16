@@ -267,8 +267,13 @@ def import_article(article,f):
     journal=article.issue.journal
     if not journal.abbreviation:
         # A settings file may give its own rule
-        abbreviate=getattr(settings.settings,'abbreviate_journal',None) or xabbrev.abbreviate
-        journal.abbreviation=abbreviate(journal.title)
+        own_rule=getattr(settings.settings,'abbreviate_journal',None)
+        if own_rule:
+            journal.abbreviation=own_rule(journal.title)
+        else:
+            # Unlike other journals', so filenames tell them apart
+            taken=[j['abbreviation'] for j in store.db.get_all_journal()]
+            journal.abbreviation=xabbrev.abbreviate(journal.title,taken)
         _interaction.write('Abbreviated "%s" as %s (xlibris edit FILE abbreviation=... changes it)\n'
                            %(journal.title,journal.abbreviation))
     
