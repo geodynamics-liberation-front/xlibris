@@ -54,18 +54,20 @@ def check(dotrc):
     import tempfile
     import traceback
     problems=[]
+    defaulted=[]
     LOG.debug('Checking if setup file %s exists', dotrc)
     if not os.path.exists(dotrc):
         problems.append("Settings file '%s' not found." % dotrc)
     else:
-        # Check that the current settings file has at lease the same 
-        # variables as the default
-        defaults={}
-        exec(get_default(), {},defaults)
+        # Settings added since the file was written fall back to their
+        # defaults, but the library's folders and files must be set
         settings=read_settings(dotrc)
         LOG.debug('Checking if setup file has the necessary variables set')
-        for key in [k for k in list(defaults.keys()) if k not in settings]:
-            problems.append("Setting file missing '%s'"%key)
+        for key in missing_settings(settings):
+            if _is_path(key):
+                problems.append("Setting file missing '%s'"%key)
+            else:
+                defaulted.append(key)
 
         # Make sure the directories exist and are not regular file
         LOG.debug('Checking if the directories exist as directories')
@@ -98,6 +100,19 @@ def check(dotrc):
 
     if len(problems)>0:
         raise SettingsException(dotrc,problems)
+    return defaulted
+
+def _defaults():
+    defaults={}
+    exec(get_default(), {},defaults)
+    return defaults
+
+def _is_path(key):
+    return key.endswith('_dir') or key.endswith('_file')
+
+def missing_settings(settings):
+    """The default settings a settings file doesn't set"""
+    return sorted(k for k in _defaults() if k not in settings)
 
 # The modules of the packages in pyproject.toml's dependencies
 REQUIRED_MODULES={'beautifulsoup4':'bs4','lxml':'lxml','mfusepy':'mfusepy','unidecode':'unidecode'}
@@ -106,10 +121,20 @@ settings = None
 def get_settings(dotrc=None):
     global settings
     if dotrc != None:
-        settings = Bunch(**read_settings(dotrc))
+        settings = Bunch(**with_defaults(read_settings(dotrc)))
     #check(dotrc)
     # Check if the dotrc file exists
     return settings
+
+def with_defaults(user_settings):
+    """
+    Fill in settings added since a settings file was written, such as
+    bibtex_key, from the defaults.  Folders and files are left alone:
+    their defaults are built from the default xlibris_dir, not the user's.
+    """
+    merged={k:v for k,v in _defaults().items() if not _is_path(k)}
+    merged.update(user_settings)
+    return merged
 
 def read_settings(dotrc):
     with open(dotrc,encoding='utf-8') as rcfile:

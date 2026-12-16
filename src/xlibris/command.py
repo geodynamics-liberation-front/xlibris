@@ -502,7 +502,10 @@ def setup(rc):
 
 def check(rc):
     try:
-        settings.check(rc)
+        defaulted=settings.check(rc)
+        if defaulted:
+            _interaction.write("Using the defaults for settings your file doesn't set: %s\n"
+                               % ', '.join(defaulted))
         _interaction.write("All settings look ok.\n")
         return 0
     except settings.SettingsException as e:
