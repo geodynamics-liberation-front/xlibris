@@ -47,6 +47,9 @@ class XLibrisDB(Database):
                           ('title',"TEXT NOT NULL DEFAULT ''"),
                           ('publisher','TEXT'),
                           ('isbn','TEXT'),
+                          ('conference',"TEXT NOT NULL DEFAULT ''"),
+                          ('conference_location',"TEXT NOT NULL DEFAULT ''"),
+                          ('conference_date',"TEXT NOT NULL DEFAULT ''"),
                           ('UNIQUE','(journal_id,volume,issue,title)')],
         'issue_publication': [('id','INTEGER PRIMARY KEY'),
                                 ('issue_id','INTEGER'),
@@ -195,8 +198,10 @@ class XLibrisDB(Database):
 # Issue Methods
 #
 #[issue|⚷ id : INTEGER ;journal_id : INTEGER;volume : TEXT; issue : TEXT]
-    def add_issue(self,journal_id,volume,issue,title='',publisher='',isbn=''):
-        return self._insert('issue',[journal_id,volume,issue,title,publisher,isbn])
+    def add_issue(self,journal_id,volume,issue,title='',publisher='',isbn='',
+                  conference='',conference_location='',conference_date=''):
+        return self._insert('issue',[journal_id,volume,issue,title,publisher,isbn,
+                                     conference,conference_location,conference_date])
     def get_issue(self,id):
         return self._get_row('issue',equal={'id':id})
     def get_issue_from_journal(self,journal_id):
@@ -207,9 +212,12 @@ class XLibrisDB(Database):
         return self._one_from_many("issue","issue_publication",pub_id)
     def get_issue_from_journal_by_issue_vol(self,journal_id,volume,issue,title=''):
         return self._get_row('issue',equal={'journal_id':journal_id,'volume':volume,'issue':issue,'title':title})
-    def update_issue(self,id,journal_id,volume,issue,title='',publisher='',isbn=''):
+    def update_issue(self,id,journal_id,volume,issue,title='',publisher='',isbn='',
+                     conference='',conference_location='',conference_date=''):
         return self._update('issue',{'journal_id':journal_id,'issue':issue,'volume':volume,
-                                     'title':title,'publisher':publisher,'isbn':isbn},{'id':id})
+                                     'title':title,'publisher':publisher,'isbn':isbn,
+                                     'conference':conference,'conference_location':conference_location,
+                                     'conference_date':conference_date},{'id':id})
     def del_orphan_issue(self):
         # Delete the issue publications first
         sql="""DELETE FROM issue_publication WHERE issue_id IN (

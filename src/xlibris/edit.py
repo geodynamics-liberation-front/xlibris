@@ -12,8 +12,9 @@ What a change touches:
   - volume, issue and book_title identify the issue (or book), so changing
     one moves this article to the issue with those values, creating it if
     needed, and leaves the others where they are;
-  - publisher and isbn belong to the issue (or book), so they change it for
-    every article in it, such as every chapter of a book.
+  - publisher, isbn and the conference's name, place and dates belong to
+    the issue (or book, or proceedings volume), so they change it for every
+    article in it, such as every chapter of a book.
 
 The stored PDF is renamed when its name, made by format_filename, changes.
 """
@@ -23,7 +24,8 @@ import re
 from . import LOG
 from . import xlibris_store as xlstore
 
-TYPES = (xlstore.JOURNAL_ARTICLE, xlstore.BOOK_CHAPTER, xlstore.BOOK, xlstore.PROCEEDINGS_ARTICLE)
+TYPES = (xlstore.JOURNAL_ARTICLE, xlstore.BOOK_CHAPTER, xlstore.BOOK, xlstore.PROCEEDINGS_ARTICLE,
+         xlstore.PROCEEDINGS)
 
 # (name, description) in the order the form shows them
 FIELDS = [
@@ -39,13 +41,16 @@ FIELDS = [
     ('book_title', 'for chapters, books and conference papers'),
     ('publisher', "the book's: changes it for all its chapters"),
     ('isbn', "the book's: changes it for all its chapters"),
+    ('conference', "the proceedings volume's: changes it for all its papers"),
+    ('conference_location', 'as conference'),
+    ('conference_date', "as conference; ISO 8601 such as '2006-08-28/2006-08-30' for biblatex"),
     ('type', ', '.join(TYPES)),
     ('url', ''),
 ]
 NAMES = [name for name, _ in FIELDS]
 JOURNAL_FIELDS = ('journal', 'abbreviation')
 ISSUE_KEY_FIELDS = ('volume', 'issue', 'book_title')
-ISSUE_FIELDS = ('publisher', 'isbn')
+ISSUE_FIELDS = ('publisher', 'isbn', 'conference', 'conference_location', 'conference_date')
 # Fields format_filename may use
 FILENAME_FIELDS = ('authors', 'editors', 'year', 'abbreviation')
 
@@ -108,6 +113,9 @@ def article_fields(article):
         'book_title': issue.title or '',
         'publisher': issue.publisher or '',
         'isbn': issue.isbn or '',
+        'conference': issue.conference or '',
+        'conference_location': issue.conference_location or '',
+        'conference_date': issue.conference_date or '',
         'type': article.type,
         'url': article.url or '',
     }
@@ -232,10 +240,11 @@ def _store_changes(store, article, changed, messages):
     if any(f in changed for f in ISSUE_KEY_FIELDS):
         article.issue = moved_issue(old_issue, changed)
     elif any(f in changed for f in ISSUE_FIELDS):
-        old_issue.publisher = changed.get('publisher', old_issue.publisher)
-        old_issue.isbn = changed.get('isbn', old_issue.isbn)
+        for name in ISSUE_FIELDS:
+            setattr(old_issue, name, changed.get(name, getattr(old_issue, name)))
         if len(store.get_article_from_issue(old_issue)) > 1:
-            messages.append('Changed the publisher and ISBN for every article in the same book')
+            messages.append('Changed %s for every article in the same book or volume'
+                            % ', '.join(f for f in ISSUE_FIELDS if f in changed))
     store.store_article(article)
     # The old issue may now be empty, and edited people unused
     store.db.del_orphan_issue()
@@ -257,8 +266,7 @@ def moved_issue(old, changed):
     """The issue an article moves to: the old one with the changed values"""
     issue = xlstore.Issue(changed.get('volume', old.volume), changed.get('issue', old.issue),
                           title=changed.get('book_title', old.title),
-                          publisher=changed.get('publisher', old.publisher),
-                          isbn=changed.get('isbn', old.isbn))
+                          **{name: changed.get(name, getattr(old, name)) for name in ISSUE_FIELDS})
     issue.journal = old.journal
     for p in old.publications.values():
         issue.add_publication(xlstore.Publication(p.media_type, p.year, p.month, p.day))

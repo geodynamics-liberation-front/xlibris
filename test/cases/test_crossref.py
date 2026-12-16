@@ -137,7 +137,9 @@ ARTICLES.update({
         journal='2006 International Conference on Field Programmable Logic and Applications',
         pages=(1, 6), year='2006',
         book_title='2006 International Conference on Field Programmable Logic and Applications',
-        publisher='IEEE', isbn='1-4244-0312-X'),
+        publisher='IEEE', isbn='1-4244-0312-X',
+        conference=('2006 International Conference on Field Programmable Logic and Applications',
+                    'Madrid, Spain', '2006-08-28/2006-08-30')),
     # In a series with a volume number; editors listed on the paper among the
     # authors; an article number for a page
     '10.1117/12.849647': dict(PAPER,
@@ -148,7 +150,10 @@ ARTICLES.update({
         journal='SPIE Proceedings', issn={'': '0277786X'}, volume='7522',
         pages=('75226L', None), year='2009',
         book_title='Fourth International Conference on Experimental Mechanics',
-        publisher='SPIE'),
+        publisher='SPIE',
+        # The date only as text
+        conference=('Fourth International Conference on Experimental Mechanics',
+                    'Singapore, Singapore', 'Wednesday 18 November 2009')),
     # No pages
     '10.1115/84-GT-234': dict(PAPER,
         title='Hot-Wire Measurements of Velocity and Temperature Fluctuations in a Heated '
@@ -157,7 +162,9 @@ ARTICLES.update({
         journal='Volume 4: Heat Transfer; Electric Power',
         pages=(None, None), year='1984',
         book_title='Volume 4: Heat Transfer; Electric Power',
-        publisher='American Society of Mechanical Engineers', isbn='978-0-7918-7949-8'),
+        publisher='American Society of Mechanical Engineers', isbn='978-0-7918-7949-8',
+        conference=('ASME 1984 International Gas Turbine Conference and Exhibit',
+                    'Amsterdam, The Netherlands', '1984-06-04/1984-06-07')),
     # The first author (sequence="first") is listed sixth; the conference
     # chairs are not the paper's people
     '10.22323/1.336.0154': dict(PAPER,
@@ -168,7 +175,10 @@ ARTICLES.update({
         journal='Proceedings of XIII Quark Confinement and the Hadron Spectrum — PoS(Confinement2018)',
         pages=(154, None), year='2019',
         book_title='Proceedings of XIII Quark Confinement and the Hadron Spectrum — PoS(Confinement2018)',
-        publisher='Sissa Medialab'),
+        publisher='Sissa Medialab',
+        # A start date only
+        conference=('XIII Quark Confinement and the Hadron Spectrum',
+                    'Maynooth University , Ireland', '2018-07-31')),
 })
 
 # Elsevier articles found by PII (issue #5), journal articles like the rest
@@ -210,6 +220,25 @@ ARTICLES.update({
 })
 
 
+# CrossRef's test prefix: no real volume DOI was captured, so one is made
+# from the IEEE paper's record by taking the paper out and giving the
+# volume a DOI and an editor
+VOLUME_DOI = '10.5555/fpl.2006'
+
+
+def proceedings_volume():
+    text = without(fixtures.read_fixture('10.1109/FPL.2006.311191'),
+                   '<conference_paper', '</conference_paper>')
+    return text.replace(
+        '<proceedings_title>',
+        '<contributors><person_name contributor_role="editor" sequence="first">'
+        '<given_name>Ana</given_name><surname>Example</surname></person_name></contributors>'
+        '<proceedings_title>', 1).replace(
+        '</proceedings_metadata>',
+        '<doi_data><doi>%s</doi><resource>https://example.org/fpl2006</resource></doi_data>'
+        '</proceedings_metadata>' % VOLUME_DOI, 1)
+
+
 def parse(text):
     import xlibris.crossref as crossref
     return crossref.parse_doi_xml(crossref.parse_unixref(text))
@@ -240,6 +269,8 @@ class ParseTests(unittest.TestCase):
                          (expected.get('book_title', ''), expected.get('publisher', ''),
                           expected.get('isbn', '')))
         self.assertEqual((a.first_page, a.last_page), expected['pages'])
+        self.assertEqual((a.issue.conference, a.issue.conference_location, a.issue.conference_date),
+                         expected.get('conference', ('', '', '')))
         self.assertEqual(a.get_publication_year(), expected['year'])
         self.assertTrue(a.url.startswith('http'))
 
@@ -268,10 +299,20 @@ class ParseTests(unittest.TestCase):
         text = without(fixtures.read_fixture('10.1038/nature09828'), '<journal_article', '</journal_article>')
         self.assertIsNone(parse(text))
 
-    def test_whole_proceedings_volume_is_not_an_article(self):
+    def test_proceedings_without_paper_or_volume_doi_is_not_an_article(self):
         doi = '10.1109/FPL.2006.311191'
         text = without(fixtures.read_fixture(doi), '<conference_paper', '</conference_paper>')
         self.assertIsNone(parse(text))
+
+    def test_whole_proceedings_volume(self):
+        article = parse(proceedings_volume())
+        self.assertArticle(VOLUME_DOI, dict(ARTICLES['10.1109/FPL.2006.311191'],
+                                            type='proceedings',
+                                            title='2006 International Conference on Field Programmable '
+                                                  'Logic and Applications',
+                                            authors=[], editors=[('Ana', 'Example')],
+                                            pages=(None, None)),
+                           article)
 
     def test_unsupported_record_type(self):
         self.assertIsNone(parse(

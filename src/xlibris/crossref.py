@@ -101,7 +101,8 @@ def get_doi_xml(doi_number):
 def parse_doi_xml(doi_xml):
     """
     Builds an Article from a <doi_records> element.  Journal articles, book
-    chapters, whole books and conference papers are supported.  For books
+    chapters, whole books, conference papers and whole proceedings volumes
+    are supported.  For books
     and proceedings the series, or the volume when it is not part of a
     series, stands in for the journal, and the volume itself is the issue.
     Returns None for other kinds of record.
@@ -192,28 +193,78 @@ def parse_book(book_xml):
     return article
 
 def parse_conference(conference_xml):
-    """A paper in a proceedings volume.  The DOI of a whole volume is skipped."""
-    #   <event_metadata><conference_name>...</conference_name></event_metadata>
+    """
+    A paper in a proceedings volume, or the whole volume when the record
+    has no paper.  The conference's name, place and dates go on the volume.
+    """
+    #   <event_metadata>
+    #       <conference_name>2006 International Conference on ...</conference_name>
+    #       <conference_location>Madrid, Spain</conference_location>
+    #       <conference_date start_year="2006" start_month="08" start_day="28"
+    #                        end_year="2006" end_month="08" end_day="30">Aug. 28-30, 2006</conference_date>
+    #   </event_metadata>
     #   <proceedings_series_metadata>               (or proceedings_metadata)
     #       <series_metadata>
     #           <titles><title>SPIE Proceedings</title></titles>
     #           <issn>0277786X</issn>
     #       </series_metadata>
+    #       <contributors>...the volume's editors...</contributors>
     #       <proceedings_title>Fourth International Conference on ...</proceedings_title>
     #       <volume>7522</volume>
     #       <publisher><publisher_name>SPIE</publisher_name></publisher>
     #       <publication_date media_type="online"><year>2009</year></publication_date>
+    #       <doi_data>...the volume's own DOI, when it has one...</doi_data>
     #   </proceedings_series_metadata>
     #   <conference_paper>...as a journal_article...</conference_paper>
     metadata_xml=conference_xml.find(['proceedings_series_metadata','proceedings_metadata'],recursive=False)
-    paper_xml=conference_xml.find('conference_paper',recursive=False)
-    if metadata_xml==None or paper_xml==None:
-        LOG.debug('CrossRef conference record has no paper')
+    if metadata_xml==None:
+        LOG.debug('CrossRef conference record has no proceedings metadata')
         return None
     issue=parse_volume(metadata_xml,tostr(metadata_xml.find('proceedings_title',recursive=False)))
+    add_event(issue,conference_xml.find('event_metadata',recursive=False))
+    paper_xml=conference_xml.find('conference_paper',recursive=False)
+    if paper_xml==None:
+        if metadata_xml.find('doi_data',recursive=False)==None:
+            LOG.debug('CrossRef conference record has neither a paper nor a volume DOI')
+            return None
+        article=parse_document(metadata_xml,issue)
+        article.title=article.title or issue.title
+        article.type=xlstore.PROCEEDINGS
+        return article
     article=parse_document(paper_xml,issue)
     article.type=xlstore.PROCEEDINGS_ARTICLE
     return article
+
+def add_event(issue,event_xml):
+    """The conference's name, place and dates, from <event_metadata>"""
+    if event_xml==None:
+        return
+    issue.conference=tostr(event_xml.find('conference_name',recursive=False))
+    issue.conference_location=tostr(event_xml.find('conference_location',recursive=False))
+    issue.conference_date=conference_date(event_xml.find('conference_date',recursive=False))
+
+def conference_date(date_xml):
+    """
+    The dates as ISO 8601, '2006-08-28/2006-08-30', when the record gives
+    them as attributes; otherwise its text, such as 'Wednesday 18 November 2009'.
+    """
+    if date_xml==None:
+        return ''
+    def iso(prefix):
+        parts=[date_xml.attrs.get(prefix+'_'+p,'').strip() for p in ('year','month','day')]
+        if not parts[0].isdigit():
+            return ''
+        text=parts[0]
+        for part in parts[1:]:
+            if not part.isdigit():
+                break
+            text+='-%02d'%int(part)
+        return text
+    start=iso('start')
+    if not start:
+        return tostr(date_xml)
+    end=iso('end')
+    return start if end in ('',start) else '%s/%s'%(start,end)
 
 def parse_volume(metadata_xml,title):
     """

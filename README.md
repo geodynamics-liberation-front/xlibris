@@ -61,8 +61,11 @@ matches are offered to choose from; `-t` searches for a shorter one. When a
 PDF names no DOI, xlibris asks for one, and a PII or title can be typed
 there instead.
 
-DOIs can be of journal articles, book chapters, whole books or conference
-papers. Metadata comes from CrossRef.
+DOIs can be of journal articles, book chapters, whole books, conference
+papers or whole proceedings volumes. Metadata comes from CrossRef. For
+conference papers and volumes the conference's name, place and dates are
+kept too, and exported to BibTeX as `address`, with biblatex's
+`eventtitle` and `eventdate`.
 
 A journal's abbreviation, which goes in filenames, is made from its title
 the first time one of its articles is imported: PEPI for Physics of the

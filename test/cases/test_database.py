@@ -45,13 +45,28 @@ class MigrationTests(unittest.TestCase):
 
     def test_rows_are_kept_with_defaults_for_new_columns(self):
         xldb.XLibrisDB(self.db_file)
-        self.assertEqual(self.query('SELECT id, journal_id, volume, issue, title FROM issue ORDER BY id'),
-                         [(1, 10, '36', '1', ''), (2, 11, '470', '7335', '')])
+        self.assertEqual(self.query('SELECT id, journal_id, volume, issue, title, conference, '
+                                    'conference_location, conference_date FROM issue ORDER BY id'),
+                         [(1, 10, '36', '1', '', '', '', ''), (2, 11, '470', '7335', '', '', '', '')])
         self.assertEqual(self.query('SELECT id, doi, title, filename, issue_id, type FROM article'),
                          [(5, '10.1/a', 'A', 'a.pdf', 2, 'journal-article')])
         self.assertEqual(self.query('SELECT article_id, author_id, author_position, role FROM author_article'),
                          [(5, 7, 0, 'author')])
         self.assertEqual(self.query('PRAGMA integrity_check'), [('ok',)])
+
+    def test_books_table_gains_the_conference_columns(self):
+        # The issue table as it was before conference details were kept
+        os.remove(self.db_file)
+        with sqlite3.connect(self.db_file) as conn:
+            conn.execute("CREATE TABLE issue ( id INTEGER PRIMARY KEY, journal_id INTEGER, volume TEXT, "
+                         "issue TEXT, title TEXT NOT NULL DEFAULT '', publisher TEXT, isbn TEXT, "
+                         "UNIQUE (journal_id,volume,issue,title) )")
+            conn.execute("INSERT INTO issue VALUES (3, 12, '85', '', 'Fluorescent Proteins', 'Elsevier', '978')")
+        conn.close()
+        xldb.XLibrisDB(self.db_file)
+        self.assertEqual(self.query('SELECT * FROM issue'),
+                         [(3, 12, '85', '', 'Fluorescent Proteins', 'Elsevier', '978', '', '', '')])
+        self.assertEqual(len(self.backups()), 1)
 
     def test_journals_may_then_share_volume_and_issue(self):
         db = xldb.XLibrisDB(self.db_file)

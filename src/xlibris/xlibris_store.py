@@ -33,6 +33,7 @@ JOURNAL_ARTICLE='journal-article'
 BOOK_CHAPTER='book-chapter'
 BOOK='book'
 PROCEEDINGS_ARTICLE='proceedings-article'
+PROCEEDINGS='proceedings'
 
 # Roles a person has in an article
 AUTHOR='author'
@@ -92,7 +93,8 @@ class Issue(object):
     title and the journal is its series, or the book itself when it is not
     in one.
     """
-    def __init__(self,volume,issue,id=None,store=None,title='',publisher='',isbn=''):
+    def __init__(self,volume,issue,id=None,store=None,title='',publisher='',isbn='',
+                 conference='',conference_location='',conference_date=''):
         self.id=id
         self._store=store
         self.volume=volume
@@ -100,6 +102,10 @@ class Issue(object):
         self.title=title
         self.publisher=publisher
         self.isbn=isbn
+        # For a proceedings volume: the conference's name, place and dates
+        self.conference=conference
+        self.conference_location=conference_location
+        self.conference_date=conference_date
         self._journal=None
         self._articles=None
         self._publications=None
@@ -315,7 +321,9 @@ class XLibrisStore(object):
     def issue_from_row(self,row):
         if row==None: return None
         return Issue(row['volume'], row['issue'], id=row['id'], store=self,
-                     title=row['title'] or '', publisher=row['publisher'] or '', isbn=row['isbn'] or '')
+                     title=row['title'] or '', publisher=row['publisher'] or '', isbn=row['isbn'] or '',
+                     conference=row['conference'] or '', conference_location=row['conference_location'] or '',
+                     conference_date=row['conference_date'] or '')
     def store_issue(self,issue):
         # Update the journal
         self.store_journal(issue.journal)
@@ -328,9 +336,11 @@ class XLibrisStore(object):
                 issue._store=self
                 LOG.debug('Found Issue with id %s'%issue.id)
         if issue.id != None:
-            self.db.update_issue(issue.id,issue.journal.id,issue.volume,issue.issue,issue.title,issue.publisher,issue.isbn)
+            self.db.update_issue(issue.id,issue.journal.id,issue.volume,issue.issue,issue.title,issue.publisher,issue.isbn,
+                                 issue.conference,issue.conference_location,issue.conference_date)
         else:
-            issue.id=self.db.add_issue(issue.journal.id,issue.volume,issue.issue,issue.title,issue.publisher,issue.isbn)
+            issue.id=self.db.add_issue(issue.journal.id,issue.volume,issue.issue,issue.title,issue.publisher,issue.isbn,
+                                       issue.conference,issue.conference_location,issue.conference_date)
             issue._store=self
         # Update the publications
         if issue._publications:

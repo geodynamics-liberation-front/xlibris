@@ -153,6 +153,30 @@ class EditTests(LibraryTest):
         self.assertEqual(self.article(BOOK).issue.publisher, 'MIT Press')
         self.assertIn('every article in the same book', self.output())
 
+    def test_conference_changes_the_volume_for_its_papers(self):
+        self.edit(JELLINEK, 'type=proceedings-article', 'conference=AGU Fall Meeting',
+                  'conference_location=San Francisco', 'conference_date=2010-12-13/2010-12-17')
+        for doi in (JELLINEK, SHARED_ISSUE):
+            issue = self.article(doi).issue
+            self.assertEqual((issue.conference, issue.conference_location, issue.conference_date),
+                             ('AGU Fall Meeting', 'San Francisco', '2010-12-13/2010-12-17'))
+        self.assertIn('Changed conference, conference_location, conference_date for every article',
+                      self.output())
+        entry = cmd.bibtex([self.article(JELLINEK).filename], tex.BIBTEX_KEY)
+        self.assertIn('  eventtitle={AGU Fall Meeting},\n', entry)
+        self.assertIn('  address={San Francisco},\n', entry)
+        self.assertIn('  eventdate={2010-12-13/2010-12-17},\n', entry)
+
+    def test_conference_date_as_text_is_kept_but_not_exported(self):
+        self.edit(JELLINEK, 'type=proceedings-article', 'conference_date=mid December 2010')
+        self.assertEqual(self.article(JELLINEK).issue.conference_date, 'mid December 2010')
+        self.assertNotIn('eventdate', cmd.bibtex([self.article(JELLINEK).filename], tex.BIBTEX_KEY))
+
+    def test_conference_moves_with_the_article(self):
+        self.edit(JELLINEK, 'conference=AGU Fall Meeting')
+        self.edit(JELLINEK, 'volume=471')
+        self.assertEqual(self.article(JELLINEK).issue.conference, 'AGU Fall Meeting')
+
     def test_book_title_moves_the_chapter(self):
         self.import_dois([BOOK, CHAPTER])
         self.edit(CHAPTER, 'book_title=Tectonic Faults')

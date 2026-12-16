@@ -65,7 +65,7 @@ def bibtex_fields(article):
                  ('volume',issue.volume),
                  ('pages',pages),
                  ('publisher',issue.publisher)]
-    elif article.type==xlstore.BOOK:
+    elif article.type in (xlstore.BOOK,xlstore.PROCEEDINGS):
         fields+=[('series',series),
                  ('volume',issue.volume),
                  ('publisher',issue.publisher)]
@@ -74,9 +74,11 @@ def bibtex_fields(article):
                  ('volume',issue.volume),
                  ('number',issue.issue),
                  ('pages',pages)]
+    if article.type in (xlstore.PROCEEDINGS_ARTICLE,xlstore.PROCEEDINGS):
+        fields+=conference_fields(issue,article)
     fields+=[('month',month),
              ('year',pub.year)]
-    if article.type in (xlstore.BOOK,xlstore.BOOK_CHAPTER,xlstore.PROCEEDINGS_ARTICLE):
+    if article.type in BOOK_LIKE:
         fields.append(('isbn',issue.isbn))
     fields+=[('url',article.url),
              ('doi',article.doi)]
@@ -85,7 +87,21 @@ def bibtex_fields(article):
     return [(k,v) for k,v in fields if k in keep or v not in (None,'')]
 
 ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection',
-             xlstore.PROCEEDINGS_ARTICLE:'inproceedings'}
+             xlstore.PROCEEDINGS_ARTICLE:'inproceedings',xlstore.PROCEEDINGS:'proceedings'}
+BOOK_LIKE=(xlstore.BOOK,xlstore.BOOK_CHAPTER,xlstore.PROCEEDINGS_ARTICLE,xlstore.PROCEEDINGS)
+ISO_DATES=re.compile(r'^\d{4}(-\d{2}){0,2}(/\d{4}(-\d{2}){0,2})?$')
+
+def conference_fields(issue,article):
+    """
+    The conference, for a paper or volume: address is its place, which
+    BibTeX styles print for proceedings, and eventtitle and eventdate are
+    biblatex's, which BibTeX ignores.  eventdate must be ISO 8601, so a
+    date kept as text is left out.
+    """
+    booktitle=issue.title if article.type==xlstore.PROCEEDINGS_ARTICLE else article.title
+    return [('eventtitle',issue.conference if issue.conference!=booktitle else ''),
+            ('address',issue.conference_location),
+            ('eventdate',issue.conference_date if ISO_DATES.match(issue.conference_date or '') else '')]
 
 def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
     try:

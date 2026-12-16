@@ -294,6 +294,7 @@ class ProceedingsImportTests(LibraryTest):
                          '  volume={7522},\n'
                          '  pages={75226L},\n'
                          '  publisher={SPIE},\n'
+                         '  address={Singapore, Singapore},\n'
                          '  month={dec},\n'
                          '  year={2009},\n'
                          '  url={http://proceedings.spiedigitallibrary.org/proceeding.aspx?doi=10.1117/12.849647},\n'
@@ -310,11 +311,43 @@ class ProceedingsImportTests(LibraryTest):
                          '  booktitle={2006 International Conference on Field Programmable Logic and Applications},\n'
                          '  pages={1--6},\n'
                          '  publisher={IEEE},\n'
+                         '  address={Madrid, Spain},\n'
+                         '  eventdate={2006-08-28/2006-08-30},\n'
                          '  year={2006},\n'
                          '  isbn={1-4244-0312-X},\n'
                          '  url={http://ieeexplore.ieee.org/document/4100953/},\n'
                          '  doi={10.1109/FPL.2006.311191}\n'
                          '}\n')
+
+    def test_conference_survives_the_database(self):
+        filenames = self.import_dois(['10.22323/1.336.0154'])
+        issue = self.settings.store.get_article_by_filename(filenames['10.22323/1.336.0154']).issue
+        self.assertEqual((issue.conference, issue.conference_location, issue.conference_date),
+                         ('XIII Quark Confinement and the Hadron Spectrum',
+                          'Maynooth University , Ireland', '2018-07-31'))
+
+    def test_bibtex_names_a_conference_unlike_its_proceedings(self):
+        filenames = self.import_dois(['10.22323/1.336.0154'])
+        entry = cmd.bibtex(list(filenames.values()), tex.BIBTEX_KEY)
+        self.assertIn('  eventtitle={XIII Quark Confinement and the Hadron Spectrum},\n', entry)
+        self.assertIn('  eventdate={2018-07-31},\n', entry)
+
+    def test_whole_volume_is_stored_and_exported_as_proceedings(self):
+        from .test_crossref import parse, proceedings_volume, VOLUME_DOI
+        article = parse(proceedings_volume())
+        pdf = os.path.join(fixtures.PDF_DIR, 'duplicate_issue.pdf')
+        cmd.import_article(article, pdf)
+        store = self.settings.store
+        stored = store.get_article(store.db.get_article_by_doi(VOLUME_DOI)["id"])
+        self.assertEqual(stored.type, 'proceedings')
+        entry = cmd.bibtex([stored.filename], tex.BIBTEX_KEY)
+        self.assertTrue(entry.startswith('@proceedings{example2006,\n'), entry)
+        self.assertIn('  title={{2006 International Conference on Field Programmable Logic and '
+                      'Applications}},\n', entry)
+        self.assertIn('  editor={Example, Ana},\n', entry)
+        self.assertIn('  address={Madrid, Spain},\n', entry)
+        self.assertNotIn('booktitle', entry)
+        self.assertNotIn('eventtitle', entry)
 
     def test_first_author_names_the_file(self):
         filenames = self.import_dois(['10.22323/1.336.0154'])
