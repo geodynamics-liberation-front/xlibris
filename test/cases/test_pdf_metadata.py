@@ -153,9 +153,9 @@ class CandidateTests(LibraryTest):
 
     def setUp(self):
         super().setUp()
-        import xlibris.crossref as crossref
-        self.lookups = mock.patch.object(cmd.crossref, 'get_article_from_doi',
-                                         wraps=crossref.get_article_from_doi)
+        import xlibris.registry as registry
+        self.lookups = mock.patch.object(cmd.registry, 'get_article_from_doi',
+                                         wraps=registry.get_article_from_doi)
         self.looked_up = self.lookups.start()
         self.addCleanup(self.lookups.stop)
         self.settings.prompt_doi = True

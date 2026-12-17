@@ -1,7 +1,7 @@
 from . import LOG
 from . import abbrev as xabbrev
 from . import client
-from . import crossref
+from . import registry
 from . import doi
 from . import edit as xedit
 from . import pii as xpii
@@ -42,7 +42,7 @@ def get_all_articles(dois,metadata):
     for n,d in enumerate(dois):
         progress.progress(float(n)/tot)
         try:
-            a=crossref.get_article_from_doi(d)
+            a=registry.get_article_from_doi(d)
             if a==None:
                 continue
             if (a.title==None or a.title=='') and metadata['title']:
@@ -72,8 +72,10 @@ MAX_CANDIDATES=3
 def get_article(pdf):
     """
     The article a PDF holds, found from the most trusted source that gives
-    one, in this order: a DOI in its metadata, a DOI on its first pages, a
-    PII, and the title in its metadata.  A candidate whose title is on the
+    one, in this order: a DOI in its metadata, an arXiv identifier on its
+    first pages, a DOI there, a PII, and the title in its metadata.  The
+    arXiv identifier comes before DOIs on the page: an arXiv preprint may
+    print the DOI of the paper it became.  A candidate whose title is on the
     PDF's first pages is taken over any whose title isn't; those are only
     offered, with a warning, when nothing better is found.
     """
@@ -84,6 +86,7 @@ def get_article(pdf):
         first_pages=xpdf.first_pages_text(pdf)
         sources=[
             ('metadata DOI',lambda: list(metadata['doi'])),
+            ('arXiv identifier',lambda: [d for d in [registry.arxiv_doi(first_pages)] if d]),
             ('first-page DOI',lambda: xpdf.get_doi_from_pdf(pdf)),
             ('PII',lambda: _pii_dois(list(metadata['pii'])+xpdf.get_pii_from_pdf(pdf))),
         ]
@@ -135,9 +138,9 @@ def article_for_doi(doi_number):
     if not found:
         _interaction.error("'%s' is not a DOI.\n"%doi_number)
         return None
-    article=crossref.get_article_from_doi(found[0])
+    article=registry.get_article_from_doi(found[0])
     if article==None:
-        _interaction.error("CrossRef has no record of DOI %s.\n"%found[0])
+        _interaction.error("No record of DOI %s was found at CrossRef, DataCite or doi.org.\n"%found[0])
     return article
 
 def import_doi(doi_number):
@@ -147,11 +150,14 @@ def import_doi(doi_number):
 
 def find_doi_in_url(url):
     """
-    The DOI in a URL, or of the PII in it, if CrossRef knows it.  No page
-    is fetched.
+    The DOI in a URL, or of the arXiv identifier or PII in it, if a
+    registration agency knows it.  No page is fetched.
     """
+    arxiv=registry.arxiv_doi_from_url(url)
+    if arxiv:
+        return arxiv
     for candidate in doi.doi_candidates_from_url(url):
-        if crossref.get_doi_xml(candidate)!=None:
+        if registry.get_article_from_doi(candidate)!=None:
             LOG.debug('Found DOI %s in %s',candidate,url)
             return candidate
     for pii in xpii.pii_from_url(url):

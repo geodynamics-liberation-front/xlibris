@@ -108,11 +108,62 @@ def captured_bibliographic(text, rows):
     return captured_searches().get(text)
 
 
+AGENCY_DIR = os.path.join(TEST_DIR, 'fixtures', 'agency')
+DATACITE_DIR = os.path.join(TEST_DIR, 'fixtures', 'datacite')
+CSL_DIR = os.path.join(TEST_DIR, 'fixtures', 'csl')
+
+
+def captured_by_doi(directory):
+    """
+    A stand-in for a fetch function: the JSON captured in directory for a
+    DOI, matched in any case, or None, as for a DOI the service doesn't
+    know.  Files are named after the DOI, percent-encoded.
+    """
+    def fetch(doi):
+        for f in os.listdir(directory):
+            if f.endswith('.json') and urllib.parse.unquote(f[:-len('.json')]).lower() == doi.lower():
+                with open(os.path.join(directory, f), encoding='utf-8') as g:
+                    return g.read()
+        return None
+    return fetch
+
+
+class _Patches(object):
+    """Several patches as one context manager"""
+    def __init__(self, *patches):
+        self.patches = patches
+
+    def __enter__(self):
+        for p in self.patches:
+            p.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        for p in reversed(self.patches):
+            p.__exit__(*exc)
+        return False
+
+    def start(self):
+        return self.__enter__()
+
+    def stop(self):
+        self.__exit__(None, None, None)
+
+
 def offline_crossref():
-    """Patches CrossRef lookups to read the captured XML and JSON."""
-    return mock.patch.multiple(crossref, fetch_unixref=captured_unixref,
-                               fetch_alternative_id=captured_alternative_id,
-                               fetch_bibliographic=captured_bibliographic)
+    """
+    Patches lookups of DOIs to read the captured responses: CrossRef's XML
+    and JSON, and doi.org's and DataCite's JSON.
+    """
+    import xlibris.datacite as datacite
+    import xlibris.registry as registry
+    return _Patches(
+        mock.patch.multiple(crossref, fetch_unixref=captured_unixref,
+                            fetch_alternative_id=captured_alternative_id,
+                            fetch_bibliographic=captured_bibliographic),
+        mock.patch.multiple(registry, fetch_agency=captured_by_doi(AGENCY_DIR),
+                            fetch_csl=captured_by_doi(CSL_DIR)),
+        mock.patch.object(datacite, 'fetch', captured_by_doi(DATACITE_DIR)))
 
 
 def parse_fixture(doi):

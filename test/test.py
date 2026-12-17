@@ -2,7 +2,8 @@
 """
 Runs the test suite, offline.  From anywhere: python3 test/test.py
 
-CrossRef is answered from the XML captured in fixtures/unixref.  To also
+CrossRef, doi.org and DataCite are answered from the responses captured in
+fixtures/, and any attempt to reach the network fails the test.  To also
 check that live CrossRef still matches that format, set XLIBRIS_LIVE_TESTS=1.
 """
 import os

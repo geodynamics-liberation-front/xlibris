@@ -1,5 +1,5 @@
 from . import browser
-from . import crossref
+from . import registry
 from . import lookup
 from . import pii as xpii
 import os
@@ -177,7 +177,7 @@ class TerminalInteraction(object):
 
     def _get_titled_article(self,title):
         """The article chosen from those best matching a title"""
-        articles=[a for a in (crossref.get_article_from_doi(d) for d in lookup.dois_for_title(title))
+        articles=[a for a in (registry.get_article_from_doi(d) for d in lookup.dois_for_title(title))
                   if a!=None]
         if len(articles)==0:
             self.error("No article found titled '%s'\n"%title)
@@ -286,7 +286,7 @@ class TerminalInteraction(object):
             self.error("'%s' is not a DOI, PII or title\n"%doi_number)
             return None
 
-        article=crossref.get_article_from_doi(doi_number)
+        article=registry.get_article_from_doi(doi_number)
         if article==None:
             self.error("Unable to get metadata for DOI: %s\n"%doi_number)
 

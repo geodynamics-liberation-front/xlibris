@@ -430,7 +430,11 @@ class XLibrisDB(Database):
     def get_all_article(self):
         return self._get_rows('article',{},{})
     def get_article_by_doi(self,doi):
-        return self._get_row('article',equal={'doi':doi})
+        # DOIs are the same in any case: DataCite gives arXiv's in lower case
+        columns=self._get_columns('article')
+        rows=self._select('SELECT %s FROM article WHERE doi=? COLLATE NOCASE'%','.join(columns),
+                          columns,(doi,))
+        return rows[0] if rows else None
     def get_article_by_filename(self,filename):
         return self._get_row('article',equal={'filename':filename})
     def get_article_versions(self,doi,type=None):

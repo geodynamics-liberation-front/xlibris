@@ -99,7 +99,7 @@ class DoiAndTagTests(AgentTest):
     def test_a_doi_crossref_does_not_know_is_refused(self):
         cmd.import_file(pdf(PROXY_PDF), '10.9999/not-a-record')
         self.assertEqual(self.dois(), [])
-        self.assertIn('no record of DOI 10.9999/not-a-record', self.output())
+        self.assertIn('No record of DOI 10.9999/not-a-record', self.output())
 
     def test_a_given_doi_must_look_like_one(self):
         cmd.import_file(pdf(PROXY_PDF), 'nonsense')
