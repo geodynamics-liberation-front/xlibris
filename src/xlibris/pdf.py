@@ -151,3 +151,32 @@ def get_doi_from_pdf(pdf):
     [unique_doi.append(d) for d in  doi_numbers if d not in unique_doi]
     return unique_doi
 
+
+# What a preprint or author's manuscript prints on its first page and a
+# published paper does not.  Not 'Manuscript received ...', which many
+# journals print.
+_PREPRINT_MARKS=[
+    ('an arXiv stamp',re.compile(r'\barXiv:\s?(\d{4}\.\d{4,5}|[a-z\-]+(\.[A-Z]{2})?/\d{7})',re.I)),
+    ("a preprint server's cover sheet",re.compile(
+        r'non-?\s?peer[\s-]+reviewed|this (manuscript|paper|article) is a(n? \w+)? preprint'
+        r'|\b(EarthArXiv|ESS Open Archive|bioRxiv|medRxiv|Research Square|Authorea|SSRN)\b',re.I)),
+    ('"preprint"',re.compile(r'\bpre-?print\b',re.I)),
+    ('"submitted to"',re.compile(r'\bsubmitted\s+to\b',re.I)),
+    ('"manuscript"',re.compile(r"\b(author'?s'?\s+(accepted\s+)?manuscript|accepted\s+manuscript"
+                               r'|manuscript\s+(draft|version|submitted|under\s+review|in\s+preparation))\b',re.I)),
+]
+
+def preprint_marks(pdf,version_doi=None):
+    """
+    Why the PDF looks like a preprint or an author's manuscript, from its
+    first page: an arXiv stamp, a preprint server's cover sheet, "submitted
+    to", "manuscript", or version_doi, the preprint's own DOI, printed on
+    it.  None when nothing marks it as one.
+    """
+    text=' '.join(first_pages_text(pdf,1).split())
+    if version_doi and version_doi.lower() in text.lower():
+        return 'the preprint\'s DOI, %s'%version_doi
+    for reason,pattern in _PREPRINT_MARKS:
+        if pattern.search(text):
+            return reason
+    return None

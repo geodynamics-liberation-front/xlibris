@@ -163,6 +163,10 @@ DOI and kept as its own entry, linked to the paper it became: its record
 names the paper, or else OpenAlex, which merges the two, may know it. The
 published paper is imported as well, with the same tags, looking for its
 PDF as below but without asking; failing that, a placeholder stands in.
+Open-access sources often give the preprint again for the paper: a PDF
+that is the same file as the preprint, or that looks like a preprint (an
+arXiv stamp, a preprint server's cover sheet, "submitted to",
+"manuscript"), is refused, and the placeholder stands in for it too.
 
 A preprint server keeps one DOI for all of a preprint's versions, so its
 record takes the newest title while an older PDF still prints the old one,
@@ -197,6 +201,28 @@ whose title must be on its first pages, and the paper is imported as
 well. Its file is named as the paper's would be, with `manuscript-of-`
 before the DOI. In BibTeX a preprint is a `@misc` and a manuscript an
 `@unpublished`, each with a note naming the published paper.
+
+### What the library holds twice
+
+A file is never stored twice. Importing a file already in the library as
+the same paper only adds the tags; as another entry, it is refused,
+naming that entry. DOIs are compared in any case.
+
+    xlibris duplicates
+
+lists, changing nothing: published papers stored with their own
+preprint's or manuscript's PDF (old imports could do this);
+one paper under two forms of its DOI; other entries whose PDFs are the
+same file; and published papers whose PDF looks like a preprint. Then:
+
+- `xlibris duplicates --repair` stands a placeholder in for each
+  published paper of the first kind, keeping its preprint or manuscript,
+  and all tags.
+- `xlibris merge KEEP DROP` makes DROP part of KEEP: its tags, identifiers
+  and versions move to KEEP, and DROP is removed. Only for one paper under
+  two forms of its DOI, or two entries whose PDFs are the same file.
+- `xlibris placeholder FILE` stands a placeholder in for one published
+  paper's PDF.
 
 ### Links, and where PDFs come from
 

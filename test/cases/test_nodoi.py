@@ -234,12 +234,13 @@ class DuplicateTests(NoDoiTest):
                                        'explosive volcanism', authors=['Jellinek, Mark'], year='2011',
                                        container='Nature')
         cmd.import_tags = ('volcano',)
-        # The DOI matches the PDF, but the file is in the library already
+        # The DOI matches the PDF, but the file is in the library already as
+        # another entry: set-doi gives it the DOI
         cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
         self.assertEqual(self.rows(), [(None, 'journal-article', stored.filename)])
-        self.assertEqual([t.name for t in self.settings.store.get_article_by_filename(stored.filename).tags],
-                         ['volcano'])
+        self.assertEqual(list(self.settings.store.get_article_by_filename(stored.filename).tags), [])
         self.assertIn('is the same file as %s' % stored.filename, self.output())
+        self.assertIn('xlibris set-doi', self.output())
 
     def test_an_identifier_in_use(self):
         first = self.import_kind('report')

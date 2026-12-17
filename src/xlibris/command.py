@@ -6,6 +6,7 @@ from . import openalex
 from . import doi
 from . import search as xsearch
 from . import nodoi as xnodoi
+from . import duplicates as xduplicates
 from . import edit as xedit
 from . import pii as xpii
 from . import lookup
@@ -404,17 +405,33 @@ def import_file(f,doi_number=None,pdf_title=None,doi_printed=False):
 
 def import_article(article,f,check_duplicate=True,import_published=True):
     """
-    Stores an article with its PDF, f, and tags it.  Returns the entry, or,
-    when f is the same file as one already in the library, that entry, only
-    tagged.  import_published: also import the published version of a
-    preprint or manuscript.
+    Stores an article with its PDF, f, and tags it.  Returns the entry.
+    When f is the same file as one already in the library: if that entry is
+    this article, it is only tagged and returned; if it is another, nothing
+    is imported or tagged, and None is returned.  import_published: also
+    import the published version of a preprint or manuscript.
     """
     store=settings.settings.store
     if check_duplicate:
         existing=xnodoi.find_duplicate(f)
         if existing is not None:
-            xnodoi._tag_existing(existing,f)
-            return existing
+            if xduplicates.same_entry(existing,article):
+                xnodoi._tag_existing(existing,f)
+                return existing
+            hint=("xlibris set-doi gives that entry the DOI, if it is this paper"
+                  if xnodoi.is_nodoi(existing) and article.doi else
+                  "xlibris duplicates lists the files the library holds twice")
+            _interaction.error("%s is the same file as %s, already in the library as %s, so it was not "
+                               "imported as %s, and nothing was tagged.  %s.\n"
+                               %(f,existing.filename,xduplicates.describe(existing),
+                                 xduplicates.describe(article),hint))
+            return None
+    if article.doi:
+        # DOIs are the same in any case: an entry keeps the form it has
+        same=store.get_article_by_doi(article.doi)
+        if same is not None and same.doi!=article.doi:
+            LOG.debug('%s is in the library as %s',article.doi,same.doi)
+            article.doi=same.doi
     if article.type==xlstore.PREPRINT and not article.version_of:
         # Many arXiv records don't name the paper; OpenAlex may know it
         article.version_of=openalex.published_doi(article)
@@ -492,16 +509,38 @@ def import_published_version(version):
     _interaction.write("Also importing the published version, doi:%s\n"%published_doi)
     pdfs=published_pdfs(published)
     pdf=pdfs[0] if pdfs else None
-    if pdf==None:
+    why=not_the_published_pdf(pdf,version) if pdf else None
+    if pdf==None or why:
         pdf=xpdf.get_proxy(published)
         pdfs.append(pdf)
-        _interaction.write("No PDF of it could be downloaded, so a placeholder PDF stands in.\n")
+        if why:
+            # Open-access sources often point at the repository's copy
+            _interaction.write("The PDF found for it is not the published paper: %s, so a "
+                               "placeholder PDF stands in.\n"%why)
+        else:
+            _interaction.write("No PDF of it could be downloaded, so a placeholder PDF stands in.\n")
     try:
         import_article(published,pdf)
     finally:
         for p in pdfs:
             if os.path.exists(p):
                 os.unlink(p)
+
+def not_the_published_pdf(pdf,version):
+    """
+    Why a PDF downloaded as the published paper of version, a preprint or
+    manuscript in the library, is not it, or None: it is the same file as
+    version's or another entry's, or it looks like a preprint.
+    """
+    existing=xnodoi.find_duplicate(pdf)
+    if existing is not None:
+        if existing.id==version.id:
+            return 'it is the same file as the %s, %s'%(version.type,version.filename)
+        return 'it is the same file as %s'%existing.filename
+    marks=xpdf.preprint_marks(pdf,version.doi)
+    if marks:
+        return 'it has %s on its first page'%marks
+    return None
 
 def published_pdfs(article):
     """Temporary PDFs of an article found without asking: open access, then its DOI's page"""

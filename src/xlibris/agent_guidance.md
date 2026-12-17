@@ -72,8 +72,9 @@ published paper's DOI:
 A preprint or manuscript is kept as its own entry, linked to the published
 paper.  xlibris also imports the published paper, with the same tags, or
 says that it couldn't find it; when no PDF of the paper can be
-downloaded, a placeholder stands in.  Never import the published paper's
-DOI with a preprint's or manuscript's PDF.
+downloaded, or the one found is the preprint or manuscript again, a
+placeholder stands in.  Never import the published paper's DOI with a
+preprint's or manuscript's PDF.
 
 - Exit status 0: the paper is in the library.  Its stored name is printed
   after "Stored as".
@@ -84,6 +85,11 @@ DOI with a preprint's or manuscript's PDF.
   retitled preprint, and a PDF that prints its own DOI.
 - Importing a paper that is already in the library only adds the tags, so
   it is safe to run again.
+- A file whose bytes are already in the library under another entry is
+  not imported, and nothing is tagged: the message names that entry
+  (exit status 1).  Report both to the operator; don't try another DOI to
+  get it in.  `xlibris duplicates` lists what the library holds twice;
+  repairing it is the operator's decision.
 
 ### A retitled preprint
 
@@ -220,6 +226,9 @@ passage in its place.
 
 ## Finding papers in the library
 
+- `xlibris search` finds papers by what they say: see "Searching the
+  papers' text" above.  Cite what you use by DOI and page, and read the
+  page before relying on a passage.
 - `xlibris bibtex FILE` prints a BibTeX entry for a stored paper; FILE is
   its stored name.
 - When the library is mounted, its folder has `tag/TAG/`, `author/`,

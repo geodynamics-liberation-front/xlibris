@@ -304,6 +304,8 @@ def _tag_existing(existing, f):
         if paper is not None:
             store.tag_article(paper, xlstore.Tag(name))
     tagged = ', tagged %s' % ', '.join(command.import_tags) if command.import_tags else ''
+    # Done: the file is in the library, with the tags asked for
+    command.imported.append(existing.filename)
     _interaction().write('%s is the same file as %s, already in the library%s.\n'
                          % (f, existing.filename, tagged))
 

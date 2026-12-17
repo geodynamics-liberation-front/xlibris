@@ -137,6 +137,14 @@ class PublishedVersionTests(AgentTest):
     def published(self):
         return self.settings.store.get_article_by_doi(PROXY_DOI)
 
+    def copy(self, name, mark=b'another copy'):
+        """A copy of a test PDF that is not the same file"""
+        path = os.path.join(self.settings.download_dir, '%s-%s.pdf' % (name, len(os.listdir(self.settings.download_dir))))
+        shutil.copy(pdf(name), path)
+        with open(path, 'ab') as f:
+            f.write(b'% ' + mark + b'\n')
+        return path
+
     def stored_text(self, article):
         import subprocess
         return subprocess.run(['pdftotext', os.path.join(self.settings.doc_dir, article.filename), '-'],
@@ -165,7 +173,7 @@ class PublishedVersionTests(AgentTest):
         cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
         before = self.published().filename
         cmd.import_tags = ('imp',)
-        cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
+        cmd.import_manuscript(self.copy(PROXY_PDF), PROXY_DOI)
         self.assertEqual(self.published().filename, before)
         self.assertEqual([t.name for t in self.published().tags], ['imp'])
         self.assertIn('already in the library', self.output())

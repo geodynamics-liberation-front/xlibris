@@ -507,10 +507,23 @@ class XLibrisDB(Database):
         return self._get_row('article',equal={'filename':filename})
     def get_article_versions(self,doi,type=None):
         """The preprints and manuscripts that are versions of the paper with this DOI"""
-        equal={'version_of':doi}
+        columns=self._get_columns('article')
+        sql='SELECT %s FROM article WHERE version_of=? COLLATE NOCASE'%','.join(columns)
+        values=[doi]
         if type!=None:
-            equal['type']=type
-        return self._get_rows('article',{},equal)
+            sql+=' AND type=?'
+            values.append(type)
+        return self._select(sql,columns,values)
+    def relink_versions(self,from_doi,to_doi):
+        """Makes the versions of the paper from_doi versions of to_doi"""
+        conn=self._get_db()
+        cur=conn.cursor()
+        with self._released_on_error(conn):
+            cur.execute('UPDATE article SET version_of=? WHERE version_of=? COLLATE NOCASE',(to_doi,from_doi))
+        rowcount=cur.rowcount
+        conn.commit()
+        conn.close()
+        return rowcount
     def get_article_from_tag(self,tag_id):
         return self._simple_join("article","article_tag",tag_id,"tag_id")
     def get_article_from_author(self,author_id):

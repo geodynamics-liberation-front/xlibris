@@ -241,6 +241,45 @@ def find_doi(args):
     if not xnodoi.find_doi(' '.join(args.title),as_json=args.json):
         sys.exit(1)
 
+def duplicates(args):
+    import json
+    import xlibris.duplicates as xdup
+    found=xdup.find()
+    if args.json:
+        json.dump(xdup.as_json(found),sys.stdout,ensure_ascii=False,indent=1)
+        sys.stdout.write('\n')
+    else:
+        xdup.report(found,sys.stdout)
+    if args.repair:
+        n=xdup.repair(found,sys.stdout)
+        sys.stdout.write('%d published paper%s now a placeholder.\n'%(n,' is' if n==1 else 's are'))
+
+def _entry(source):
+    import xlibris.settings as xsettings
+    article=xsettings.settings.store.get_article_by_filename(os.path.basename(source))
+    if article is None:
+        sys.stderr.write('There is no entry %s\n'%os.path.basename(source))
+        sys.exit(1)
+    return article
+
+def merge(args):
+    import xlibris.duplicates as xdup
+    try:
+        xdup.merge(_entry(args.keep),_entry(args.drop),sys.stdout)
+    except xdup.MergeError as e:
+        sys.stderr.write('xlibris merge: %s\n'%e)
+        sys.exit(1)
+
+def placeholder(args):
+    import xlibris.duplicates as xdup
+    for source in args.source:
+        article=_entry(source)
+        if not article.doi:
+            sys.stderr.write('%s is a %s; only a published paper can have a placeholder\n'
+                             %(article.filename,article.type))
+            sys.exit(1)
+        xdup.to_placeholder(article,sys.stdout)
+
 def downgrade(args):
     import xlibris.xlibris_db as xldb
     import xlibris.settings as xsettings
@@ -480,6 +519,31 @@ if __name__ == "__main__":
     parser_find_doi.add_argument('title',nargs='+',help='The title, as printed')
     parser_find_doi.add_argument('--json',action='store_true',help='Print them as JSON')
     parser_find_doi.set_defaults(cmd='find-doi',func=find_doi)
+
+    parser_duplicates = subparsers.add_parser('duplicates', help='List what the library holds twice',
+        description="Lists published papers stored with their own preprint's or manuscript's PDF; one "
+                    "paper under two forms of its DOI; other entries whose PDFs are the same file; and "
+                    "published papers whose PDF looks like a preprint.  Changes nothing unless --repair "
+                    "is given.")
+    parser_duplicates.add_argument('--repair',action='store_true',
+        help="Stand a placeholder in for each published paper stored with its own preprint's or "
+             "manuscript's PDF; the preprint or manuscript and all tags are kept")
+    parser_duplicates.add_argument('--json',action='store_true',help='Print the list as JSON')
+    parser_duplicates.set_defaults(cmd='duplicates',func=duplicates)
+
+    parser_merge = subparsers.add_parser('merge', help='Merge two entries for one paper',
+        description="Makes DROP part of KEEP: KEEP gets DROP's tags and identifiers, DROP's preprints "
+                    "and manuscripts become KEEP's, and DROP and its PDF are removed.  Only for one "
+                    "paper under two forms of its DOI, or two entries whose PDFs are the same file.")
+    parser_merge.add_argument('keep',help='The entry to keep, by its stored name')
+    parser_merge.add_argument('drop',help='The entry to remove, by its stored name')
+    parser_merge.set_defaults(cmd='merge',func=merge)
+
+    parser_placeholder = subparsers.add_parser('placeholder', help="Replace a published paper's PDF with a placeholder",
+        description="Stands xlibris's placeholder PDF in for a published paper's stored PDF, as when "
+                    "the PDF is not the published paper.  Its name, details and tags are kept.")
+    parser_placeholder.add_argument('source',nargs='+',help='The entries, by their stored names')
+    parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
         description="Takes the library's database back to schema version 3, for an xlibris from before "
