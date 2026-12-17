@@ -151,7 +151,8 @@ scripts use.
 
 `xlibris service install` runs the mount as a systemd user service: it
 starts at login, restarts if it crashes, and takes over from a mount
-started by hand.  A second unit watches the installed xlibris, and when
+started by hand, even one in use (with `xlibris unmount --lazy`: a shell
+inside the old mount keeps seeing it until it leaves).  A second unit watches the installed xlibris, and when
 it is reinstalled (with `uv tool install`, say) restarts the mount under
 the new version, once the new `xlibris` runs.  Run `install` again after
 moving the settings file or the `xlibris` command; it rewrites the units

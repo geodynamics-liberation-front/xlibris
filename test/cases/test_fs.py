@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest import mock
 
 from . import fixtures
 from .test_import import LibraryTest
@@ -286,8 +287,74 @@ class MountTests(LibraryTest):
         self.assertEqual(xlfs.state(self.mountpoint), 'mounted')
         self.assertIn(self.filenames[JELLINEK], os.listdir(os.path.join(self.mountpoint, 'all')))
 
+    def test_a_mount_in_use_needs_a_lazy_unmount(self):
+        # As when a shell's current folder is inside the library
+        old = self.serve()
+        user = subprocess.Popen(['sleep', '30'], cwd=os.path.join(self.mountpoint, 'all'))
+        self.addCleanup(user.kill)
+        with self.assertRaises(xlfs.MountError):
+            xlfs.unmount(self.mountpoint)
+        self.assertEqual(xlfs.state(self.mountpoint), 'mounted')
+        xlfs.unmount(self.mountpoint, lazy=True)
+        self.assertEqual(xlfs.state(self.mountpoint), 'unmounted')
+        # A new mount takes its place while the old one is still in use
+        self.serve()
+        self.assertIn(self.filenames[JELLINEK], os.listdir(os.path.join(self.mountpoint, 'all')))
+        # The old server exits once nothing uses its mount
+        user.kill()
+        user.wait()
+        old.join(10)
+        self.assertEqual(old.exitcode, 0)
+
     def test_refuses_a_non_empty_directory(self):
         os.makedirs(self.mountpoint)
         open(os.path.join(self.mountpoint, 'x'), 'w').close()
         with self.assertRaises(xlfs.MountError):
             xlfs.mount(self.settings.store, self.settings, self.mountpoint)
+
+
+@unittest.skipIf(FUSE_ERROR, FUSE_ERROR)
+class UnmountCommandTests(unittest.TestCase):
+    """The fusermount command used, without mounting anything"""
+
+    def run_unmount(self, lazy, which):
+        with mock.patch.object(xlfs.shutil, 'which', side_effect=which), \
+                mock.patch.object(xlfs.subprocess, 'run',
+                                  return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
+            xlfs.unmount('/mnt/x', lazy=lazy)
+        return run.call_args.args[0]
+
+    def test_fusermount(self):
+        which = lambda name: '/usr/bin/' + name if name == 'fusermount3' else None
+        self.assertEqual(self.run_unmount(False, which), ['/usr/bin/fusermount3', '-u', '/mnt/x'])
+        self.assertEqual(self.run_unmount(True, which), ['/usr/bin/fusermount3', '-u', '-z', '/mnt/x'])
+
+    def test_umount_without_fusermount(self):
+        which = lambda name: None
+        self.assertEqual(self.run_unmount(False, which), ['umount', '/mnt/x'])
+        self.assertEqual(self.run_unmount(True, which), ['umount', '-l', '/mnt/x'])
+
+
+@unittest.skipIf(FUSE_ERROR, FUSE_ERROR)
+class MountCommandTests(LibraryTest):
+    """xlibris mount when the library is already mounted by another process"""
+
+    def mount(self, **kwargs):
+        with mock.patch.object(xlfs, 'mount', return_value=False):
+            return cmd.mount(os.path.join(self.settings.xlibris_dir, 'mnt'), **kwargs)
+
+    def test_in_the_background_it_is_fine(self):
+        self.assertTrue(self.mount())
+
+    def test_lazy_is_passed_on(self):
+        mountpoint = os.path.join(self.settings.xlibris_dir, 'mnt')
+        for lazy in (False, True):
+            with mock.patch.object(xlfs, 'state', return_value='mounted'), \
+                    mock.patch.object(xlfs, 'unmount') as unmount:
+                self.assertTrue(cmd.unmount(mountpoint, lazy=lazy))
+            unmount.assert_called_once_with(mountpoint, lazy=lazy)
+
+    def test_in_the_foreground_it_is_a_failure(self):
+        # The service runs it in the foreground and must see that it failed
+        self.assertFalse(self.mount(foreground=True))
+        self.assertFalse(self.mount(debug=True))

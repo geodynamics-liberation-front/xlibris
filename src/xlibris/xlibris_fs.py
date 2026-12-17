@@ -289,12 +289,12 @@ class MountError(Exception):
     pass
 
 
-def _fusermount():
+def _fusermount(lazy=False):
     for name in ('fusermount3', 'fusermount'):
         path = shutil.which(name)
         if path:
-            return [path, '-u']
-    return ['umount']
+            return [path, '-u'] + (['-z'] if lazy else [])
+    return ['umount'] + (['-l'] if lazy else [])
 
 
 def _mounts():
@@ -335,8 +335,13 @@ def state(mountpoint):
     return 'unmounted'
 
 
-def unmount(mountpoint):
-    result = subprocess.run(_fusermount() + [mountpoint], capture_output=True, text=True)
+def unmount(mountpoint, lazy=False):
+    """
+    Unmounts the library.  This fails while a process has a file or its
+    current folder in it, unless lazy: then it is detached at once, and
+    whatever is still using it keeps the old view until it lets go.
+    """
+    result = subprocess.run(_fusermount(lazy) + [mountpoint], capture_output=True, text=True)
     if result.returncode != 0:
         raise MountError((result.stderr or result.stdout).strip() or
                          'Could not unmount %s' % mountpoint)

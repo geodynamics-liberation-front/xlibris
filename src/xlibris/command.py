@@ -550,13 +550,20 @@ def mount(mountpoint,foreground=False,debug=False,options=()):
                           foreground=foreground, debug=debug, options=options,
                           record=_mount_record()):
             print("xlibris is already mounted at %s" % mountpoint)
+            # In the foreground, as under the service, this process was to
+            # serve the library; another one is, so this is a failure
+            if foreground or debug:
+                return False
     except xlfs.MountError as e:
         print(e)
         return False
     return True
 
-def unmount(mountpoint=None):
-    """Unmounts the library; True on success or if it wasn't mounted"""
+def unmount(mountpoint=None,lazy=False):
+    """
+    Unmounts the library; True on success or if it wasn't mounted.  lazy
+    detaches it even while it is in use.
+    """
     try:
         from . import xlibris_fs as xlfs
     except (ImportError, OSError) as e:
@@ -565,7 +572,7 @@ def unmount(mountpoint=None):
     mountpoint=os.path.abspath(mountpoint or mounted_at() or settings.settings.mountpoint_dir)
     if xlfs.state(mountpoint) in ('mounted','stale'):
         try:
-            xlfs.unmount(mountpoint)
+            xlfs.unmount(mountpoint,lazy=lazy)
         except xlfs.MountError as e:
             print(e)
             return False

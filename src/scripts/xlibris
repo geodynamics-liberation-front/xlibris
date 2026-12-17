@@ -157,7 +157,7 @@ def mount(args):
         sys.exit(1)
 
 def unmount(args):
-    if not cmd.unmount(args.mountpoint):
+    if not cmd.unmount(args.mountpoint,lazy=args.lazy):
         sys.exit(1)
 
 def service(args):
@@ -281,6 +281,8 @@ if __name__ == "__main__":
 
     parser_unmount = subparsers.add_parser('unmount', aliases=['umount'], help='Unmount the xlibris filesystem')
     parser_unmount.add_argument('mountpoint',help='Directory to unmount (default: where it was mounted)',nargs='?')
+    parser_unmount.add_argument('--lazy',action='store_true',
+        help='Detach it even while in use; whatever is using it keeps the old view until it lets go')
     parser_unmount.set_defaults(cmd='unmount',func=unmount)
 
     parser_service = subparsers.add_parser('service', help='Run the mount as a service (Linux, systemd)',

@@ -35,7 +35,8 @@ class UnitTests(unittest.TestCase):
         unit = self.units()[xlservice.MOUNT_UNIT]
         self.assertEqual(exec_lines(unit, 'ExecStart'), [COMMAND + ' mount --foreground'])
         # '-': a failed unmount, as when nothing is mounted, doesn't stop the start
-        self.assertEqual(exec_lines(unit, 'ExecStartPre'), ['-' + COMMAND + ' unmount'])
+        # --lazy: a mount still in use, say by a shell inside it, is detached anyway
+        self.assertEqual(exec_lines(unit, 'ExecStartPre'), ['-' + COMMAND + ' unmount --lazy'])
         self.assertIn('Restart=on-failure', unit)
         self.assertIn('WantedBy=default.target', unit)
 
