@@ -118,7 +118,7 @@ class ImportTests(LibraryTest):
     def test_no_close_match_asks_for_a_doi(self):
         with mock.patch.object(xpdf, 'get_metadata_from_pdf',
                                return_value={'doi': [], 'pii': [], 'title': 'A quite different title'}), \
-                mock.patch.object(cmd, 'dois_for_title', return_value=['10.1046/j.1365-246X.1998.00521.x']):
+                mock.patch.object(cmd.lookup, 'dois_for_title', return_value=['10.1046/j.1365-246X.1998.00521.x']):
             cmd.import_file(pdf('article_metadata_title.pdf'))
         self.assertEqual(self.imported(), [])
         self.assertIn('Could not find DOI', cmd._interaction.out.getvalue())

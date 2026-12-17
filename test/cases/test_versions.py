@@ -1,7 +1,6 @@
 """Preprints and author manuscripts: versions of a published paper."""
 import argparse
 import os
-import shutil
 
 from . import fixtures
 from .test_agent_import import AgentTest, load_script, pdf, PROXY_PDF, PROXY_DOI, OTHER_DOI

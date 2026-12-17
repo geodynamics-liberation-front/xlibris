@@ -40,10 +40,43 @@ def is_title(text):
 
 
 def dois_for_title(title, rows=TITLE_MATCHES):
-    """The DOIs of the works best matching a title, best first"""
+    """The DOIs of the works CrossRef finds best matching a title, best first"""
     dois = crossref.dois_for_bibliographic(title, rows)
     LOG.debug('DOIs for title %r: %s', title, dois)
     return dois
+
+
+def title_searches():
+    """
+    The services searched for a title, in the order they are asked: each
+    only if those before found no work with a close title.  OpenAlex and
+    DataCite give titles with their results, so they return only close
+    ones; CrossRef's are checked once their records are read.
+    """
+    from . import datacite, openalex
+    return [('CrossRef', dois_for_title),
+            ('OpenAlex', openalex.dois_for_title),
+            ('DataCite', datacite.dois_for_title)]
+
+
+def articles_for_title(title, get_articles, keep_all=False):
+    """
+    The works with titles close to title, from the first service that finds
+    any.  get_articles turns DOIs into Articles.  With keep_all, for a
+    person to choose from, the rest of that service's matches follow the
+    close ones, and CrossRef's matches are returned when no service finds
+    a close title.
+    """
+    first = None
+    for name, search in title_searches():
+        articles = [a for a in get_articles(search(title)) if a is not None]
+        close = [a for a in articles if title_similarity(a.title, title) >= TITLE_SIMILARITY]
+        LOG.debug('%s: works titled like %r: %s', name, title, [a.doi for a in close])
+        if close:
+            return close + [a for a in articles if a not in close] if keep_all else close
+        if first is None:
+            first = articles
+    return (first or []) if keep_all else []
 
 
 # How alike a found title must be to one read from a PDF's metadata for the

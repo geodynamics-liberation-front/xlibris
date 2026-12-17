@@ -2,11 +2,12 @@ from . import LOG
 from . import abbrev as xabbrev
 from . import client
 from . import registry
+from . import openalex
 from . import doi
 from . import edit as xedit
 from . import pii as xpii
 from . import lookup
-from .lookup import dois_for_pii, dois_for_title
+from .lookup import dois_for_pii
 import os
 import shutil
 import tempfile
@@ -58,13 +59,10 @@ def get_all_articles(dois,metadata):
 
 def get_titled_articles(title):
     """
-    The works CrossRef finds for a title from a PDF's metadata, keeping only
-    those whose titles are close to it: a search always finds something.
+    The works found for a title from a PDF's metadata whose titles are
+    close to it: CrossRef's, or failing those OpenAlex's or DataCite's
     """
-    articles=get_all_articles(dois_for_title(title),defaultdict(lambda: []))
-    close=[a for a in articles if lookup.title_similarity(a.title,title)>=lookup.TITLE_SIMILARITY]
-    LOG.debug("Works titled like '%s': %s",title,[a.doi for a in close])
-    return close
+    return lookup.articles_for_title(title,lambda dois: get_all_articles(dois,defaultdict(lambda: [])))
 
 # The most candidates looked up in CrossRef from each source in a PDF
 MAX_CANDIDATES=3
@@ -228,7 +226,8 @@ def import_url(url,doi_number=None):
 def import_title(title):
     """Imports an article found by its title, chosen from the best matches"""
     LOG.debug("Importing title '%s'", title)
-    articles=get_all_articles(dois_for_title(title),defaultdict(lambda: []))
+    articles=lookup.articles_for_title(title,lambda dois: get_all_articles(dois,defaultdict(lambda: [])),
+                                       keep_all=True)
     if len(articles)==0:
         _interaction.error("No article found titled '%s', skipping.\n"%title)
         return
@@ -340,6 +339,9 @@ def import_file(f,doi_number=None):
 
 def import_article(article,f):
     store=settings.settings.store
+    if article.type==xlstore.PREPRINT and not article.version_of:
+        # Many arXiv records don't name the paper; OpenAlex may know it
+        article.version_of=openalex.published_doi(article)
     
     # Check for journal abbreviation
     LOG.debug("Looking for journal using ISSNs %s"%list(article.issue.journal.issn.values()))

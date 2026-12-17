@@ -3,6 +3,7 @@ Records of DOIs registered with DataCite, such as arXiv's and Zenodo's,
 from DataCite's REST API: https://support.datacite.org/docs/api
 """
 import json
+import re
 import urllib.parse
 
 from . import LOG
@@ -11,6 +12,8 @@ from . import xlibris_store as xlstore
 from .xlibris_store import Journal, Issue, Article, Author, Publication
 
 DATACITE_URL = 'https://api.datacite.org/dois/%s'
+SEARCH_URL = 'https://api.datacite.org/dois'
+SEARCH_ROWS = 5
 
 # resourceTypeGeneral values that are papers; data sets, software and the
 # like are not
@@ -26,6 +29,40 @@ def fetch(doi_number):
     except client.ServiceError as e:
         LOG.warning('DataCite: %s', e)
         return None
+
+
+def fetch_search(title):
+    # Only letters, digits and spaces: the query is Elasticsearch's syntax
+    words = ' '.join(re.sub(r'[^\w\s]', ' ', title).split())
+    url = '%s?%s' % (SEARCH_URL, urllib.parse.urlencode({'query': 'titles.title:(%s)' % words,
+                                                          'page[size]': SEARCH_ROWS}))
+    try:
+        return client.get(url)
+    except client.ServiceError as e:
+        LOG.warning('DataCite: %s', e)
+        return None
+
+
+def dois_for_title(title, rows=SEARCH_ROWS):
+    """The DOIs of papers DataCite finds whose titles are close to title, best first"""
+    from . import lookup
+    text = fetch_search(title)
+    if not text:
+        return []
+    try:
+        records = json.loads(text).get('data') or []
+    except ValueError:
+        return []
+    dois = []
+    for record in records[:rows]:
+        attributes = record.get('attributes') or {}
+        kind = (attributes.get('types') or {}).get('resourceTypeGeneral', '')
+        titles = [t.get('title') or '' for t in attributes.get('titles') or []]
+        if (attributes.get('doi') and kind in PAPER_TYPES and
+                any(lookup.title_similarity(t, title) >= lookup.TITLE_SIMILARITY for t in titles)):
+            dois.append(attributes['doi'])
+    LOG.debug('DataCite DOIs for title %r: %s', title, dois)
+    return dois
 
 
 def get_article_from_doi(doi_number):

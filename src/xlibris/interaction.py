@@ -177,8 +177,8 @@ class TerminalInteraction(object):
 
     def _get_titled_article(self,title):
         """The article chosen from those best matching a title"""
-        articles=[a for a in (registry.get_article_from_doi(d) for d in lookup.dois_for_title(title))
-                  if a!=None]
+        articles=lookup.articles_for_title(
+            title,lambda dois: [registry.get_article_from_doi(d) for d in dois],keep_all=True)
         if len(articles)==0:
             self.error("No article found titled '%s'\n"%title)
             return None

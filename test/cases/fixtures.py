@@ -150,12 +150,35 @@ class _Patches(object):
         self.__exit__(None, None, None)
 
 
+OPENALEX_SEARCH_DIR = os.path.join(TEST_DIR, 'fixtures', 'openalex-search')
+OPENALEX_WORKS_DIR = os.path.join(TEST_DIR, 'fixtures', 'openalex-works')
+DATACITE_SEARCH_DIR = os.path.join(TEST_DIR, 'fixtures', 'datacite-search')
+
+
+def captured_search(directory):
+    """
+    A stand-in for a title search: the response captured in directory for
+    that title, or None, as a search without the network would give.
+    Files hold {"query": title, "response": ...}.
+    """
+    def fetch(title):
+        import json
+        for f in sorted(os.listdir(directory)):
+            with open(os.path.join(directory, f), encoding='utf-8') as g:
+                record = json.load(g)
+            if record['query'] == title:
+                return json.dumps(record['response'])
+        return None
+    return fetch
+
+
 def offline_crossref():
     """
     Patches lookups of DOIs to read the captured responses: CrossRef's XML
     and JSON, and doi.org's and DataCite's JSON.
     """
     import xlibris.datacite as datacite
+    import xlibris.openalex as openalex
     import xlibris.registry as registry
     return _Patches(
         mock.patch.multiple(crossref, fetch_unixref=captured_unixref,
@@ -163,7 +186,10 @@ def offline_crossref():
                             fetch_bibliographic=captured_bibliographic),
         mock.patch.multiple(registry, fetch_agency=captured_by_doi(AGENCY_DIR),
                             fetch_csl=captured_by_doi(CSL_DIR)),
-        mock.patch.object(datacite, 'fetch', captured_by_doi(DATACITE_DIR)))
+        mock.patch.multiple(datacite, fetch=captured_by_doi(DATACITE_DIR),
+                            fetch_search=captured_search(DATACITE_SEARCH_DIR)),
+        mock.patch.multiple(openalex, fetch_search=captured_search(OPENALEX_SEARCH_DIR),
+                            fetch_work=captured_by_doi(OPENALEX_WORKS_DIR)))
 
 
 def parse_fixture(doi):
