@@ -13,6 +13,7 @@ for t in  \
 	article_metadata_doi  \
 	article_metadata_title  \
 	article_metadata_xmp  \
+	article_preprint  \
 	book ; do
 		echo $t
 		pdflatex $t.tex

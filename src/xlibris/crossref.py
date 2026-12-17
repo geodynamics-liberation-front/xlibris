@@ -101,8 +101,8 @@ def get_doi_xml(doi_number):
 def parse_doi_xml(doi_xml):
     """
     Builds an Article from a <doi_records> element.  Journal articles, book
-    chapters, whole books, conference papers and whole proceedings volumes
-    are supported.  For books
+    chapters, whole books, conference papers, whole proceedings volumes and
+    preprints are supported.  For books
     and proceedings the series, or the volume when it is not part of a
     series, stands in for the journal, and the volume itself is the issue.
     Returns None for other kinds of record.
@@ -111,6 +111,7 @@ def parse_doi_xml(doi_xml):
     journal_xml=record_xml.find('journal',recursive=False)
     book_xml=record_xml.find('book',recursive=False)
     conference_xml=record_xml.find('conference',recursive=False)
+    posted_xml=record_xml.find('posted_content',recursive=False)
     if journal_xml!=None:
         document_xml=journal_xml.find('journal_article',recursive=False)
         if document_xml==None:
@@ -124,7 +125,57 @@ def parse_doi_xml(doi_xml):
         return parse_book(book_xml)
     if conference_xml!=None:
         return parse_conference(conference_xml)
+    if posted_xml!=None:
+        return parse_posted_content(posted_xml)
     LOG.debug('Unsupported CrossRef record: %s',[t.name for t in record_xml.find_all(recursive=False)])
+    return None
+
+# Kinds of posted content that are versions of a paper
+PREPRINT_KINDS=('preprint','working_paper')
+
+def parse_posted_content(posted_xml):
+    """
+    A preprint, such as one on EGUsphere or ESS Open Archive.  The server
+    stands in for the journal.  Returns None for other posted content,
+    such as reports and dissertations.
+    """
+    #   <posted_content type="preprint">
+    #       <group_title>Numerical methods</group_title>
+    #       <contributors>...</contributors>
+    #       <titles><title>Lagrangian tracking methods ...</title></titles>
+    #       <posted_date><month>1</month><day>23</day><year>2026</year></posted_date>
+    #       <institution><institution_name>EGUsphere</institution_name></institution>
+    #       <program name="relations"><related_item>
+    #           <intra_work_relation identifier-type="doi"
+    #               relationship-type="isPreprintOf">10.5194/gmd-19-8877-2026</intra_work_relation>
+    #       </related_item></program>
+    #       <doi_data><doi>10.5194/egusphere-2025-6546</doi>...</doi_data>
+    #   </posted_content>
+    kind=posted_xml.attrs.get('type','')
+    if kind not in PREPRINT_KINDS:
+        LOG.debug('Unsupported CrossRef posted content: %s',kind)
+        return None
+    # The record's own institution, not an author's affiliation
+    institution_xml=posted_xml.find('institution',recursive=False)
+    server=tostr(institution_xml.find('institution_name')) if institution_xml!=None else ''
+    server=server or tostr(posted_xml.find('group_title',recursive=False))
+    journal=Journal(server or 'Preprint','')
+    issue=Issue('','')
+    issue.journal=journal
+    article=parse_document(posted_xml,issue)
+    article.type=xlstore.PREPRINT
+    posted=posted_xml.find('posted_date',recursive=False)
+    if posted!=None:
+        article.add_publication(Publication('online',tostr(posted.year),tostr(posted.month),tostr(posted.day)))
+    article.version_of=published_version(posted_xml)
+    return article
+
+def published_version(xml):
+    """The DOI of the paper a preprint record says it became, or None"""
+    for relation in xml.find_all(['intra_work_relation','inter_work_relation']):
+        if (relation.attrs.get('relationship-type')=='isPreprintOf' and
+                relation.attrs.get('identifier-type')=='doi'):
+            return tostr(relation,False) or None
     return None
 
 def parse_journal_issue(journal_xml):

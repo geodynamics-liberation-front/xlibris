@@ -219,6 +219,16 @@ ARTICLES.update({
         volume='95', issue='B9', pages=(14105, 14129), year='1990'),
 })
 
+# A preprint, whose server stands in for the journal
+ARTICLES.update({
+    '10.5194/egusphere-2025-6546': dict(
+        type='preprint',
+        title='Lagrangian tracking methods applied to free surface boundaries in numerical '
+              'geodynamic models',
+        authors=[('Timothy Stephen', 'Gray'), ('Paul James', 'Tackley'), ('Taras', 'Gerya')],
+        journal='EGUsphere', issn={}, volume='', issue='', pages=(None, None), year='2026'),
+})
+
 
 # CrossRef's test prefix: no real volume DOI was captured, so one is made
 # from the IEEE paper's record by taking the paper out and giving the

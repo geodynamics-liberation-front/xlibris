@@ -83,6 +83,46 @@ class ManuscriptTests(AgentTest):
         self.assertIn('manuscript-of-', renamed)
 
 
+EGUSPHERE = '10.5194/egusphere-2025-6546'
+EGUSPHERE_PUBLISHED = '10.5194/gmd-19-8877-2026'
+PREPRINT_PDF = 'article_preprint.pdf'
+
+
+class CrossRefPreprintTests(AgentTest):
+    def test_parsed(self):
+        article = fixtures.parse_fixture(EGUSPHERE)
+        self.assertEqual(article.type, xlstore.PREPRINT)
+        self.assertEqual(article.doi, EGUSPHERE)
+        self.assertEqual(article.version_of, EGUSPHERE_PUBLISHED)
+        # The server, not an author's affiliation
+        self.assertEqual(article.issue.journal.title, 'EGUsphere')
+        self.assertEqual([a.surname for a in article.authors], ['Gray', 'Tackley', 'Gerya'])
+        self.assertEqual(article.get_publication_year(), '2026')
+
+    def test_other_posted_content_is_not_a_preprint(self):
+        import xlibris.crossref as crossref
+        text = fixtures.read_fixture(EGUSPHERE).replace('type="preprint"', 'type="dissertation"')
+        self.assertIsNone(crossref.parse_doi_xml(crossref.parse_unixref(text)))
+
+    def test_without_a_published_version(self):
+        import xlibris.crossref as crossref
+        text = fixtures.read_fixture(EGUSPHERE).replace('isPreprintOf', 'isSupplementTo')
+        self.assertIsNone(crossref.parse_doi_xml(crossref.parse_unixref(text)).version_of)
+
+    def test_imported_from_its_pdf(self):
+        cmd.import_tags = ('imp',)
+        cmd.import_file(pdf(PREPRINT_PDF))
+        [(doi, type, version_of, filename)] = self.query(
+            'SELECT doi, type, version_of, filename FROM article')
+        self.assertEqual((doi, type, version_of), (EGUSPHERE, 'preprint', EGUSPHERE_PUBLISHED))
+        self.assertIn('egusphere-2025-6546', filename)
+        text = cmd.bibtex([filename], xtex.BIBTEX_KEY)
+        self.assertTrue(text.startswith('@misc{'), text)
+        self.assertIn('howpublished={EGUsphere}', text)
+        self.assertIn('doi={%s}' % EGUSPHERE, text)
+        self.assertIn('note={Preprint; published as doi:%s}' % EGUSPHERE_PUBLISHED, text)
+
+
 class ManuscriptCommandLineTests(AgentTest):
     def setUp(self):
         super().setUp()
