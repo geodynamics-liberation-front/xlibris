@@ -55,6 +55,23 @@ def _letters(title):
     return re.sub(r'[^a-z0-9]', '', unidecode(title or '').lower())
 
 
+def title_in_text(title, text):
+    """
+    Whether title appears in text, such as a PDF's first page, ignoring
+    case, accents, punctuation, line breaks and hyphenation.  Failing an
+    exact match, most of the title's words must be there.
+    """
+    title = re.sub(r'<[^>]+>', ' ', title or '')  # CrossRef's <i> and the like
+    if not _letters(title):
+        return False
+    if _letters(title) in _letters(text):
+        return True
+    words = lambda s: re.findall(r'[a-z0-9]+', unidecode(s or '').lower())
+    wanted = [w for w in words(title) if len(w) >= 3]
+    found = set(words(text))
+    return bool(wanted) and sum(w in found for w in wanted) / len(wanted) >= TITLE_SIMILARITY
+
+
 def title_similarity(a, b):
     """How alike two titles are, 0 to 1, ignoring case, spacing and punctuation"""
     return difflib.SequenceMatcher(None, _letters(a), _letters(b)).ratio()

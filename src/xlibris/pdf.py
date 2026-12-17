@@ -19,6 +19,15 @@ def pdf_to_text_pdftotext(pdf):
     with open(os.devnull) as nul:
         return subprocess.check_output(["pdftotext",pdf,'-'],stderr=nul).decode('utf-8','replace')
 
+def first_pages_text(pdf,pages=2):
+    """The text of a PDF's first pages, where a paper prints its title and DOI"""
+    try:
+        with open(os.devnull) as nul:
+            return subprocess.check_output(["pdftotext","-f","1","-l",str(pages),pdf,'-'],
+                                           stderr=nul).decode('utf-8','replace')
+    except (OSError,subprocess.CalledProcessError):
+        return pdf_to_text(pdf)
+
 def pdf_to_text_ps2ascii(pdf):
     with open(os.devnull) as nul:
         return subprocess.check_output(["ps2ascii",pdf],stderr=nul).decode('utf-8','replace')

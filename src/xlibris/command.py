@@ -26,6 +26,11 @@ from .interaction import PROXY
 
 _interaction = None
 
+# Tags given to every article imported, from 'xlibris import --tag'
+import_tags = ()
+# The stored filename of each article imported, in order
+imported = []
+
 def get_all_articles(dois,metadata):
     LOG.debug("Fetching metadata")
     LOG.debug("doi: %s" % dois)
@@ -96,6 +101,17 @@ def get_article(pdf):
             (pdf,article.title,article.doi) )
     except:
         LOG.exception("Exception processing %s",pdf)
+    return article
+
+def article_for_doi(doi_number):
+    """The article for a DOI given by the user, such as doi:10.1000/x, or None"""
+    found=doi.doi_from_string(doi_number)
+    if not found:
+        _interaction.error("'%s' is not a DOI.\n"%doi_number)
+        return None
+    article=crossref.get_article_from_doi(found[0])
+    if article==None:
+        _interaction.error("CrossRef has no record of DOI %s.\n"%found[0])
     return article
 
 def import_doi(doi_number):
@@ -244,9 +260,22 @@ def import_with_pdf_from_web(article,url=None):
         if os.path.exists(p):
             os.unlink(p)
 
-def import_file(f):
+def import_file(f,doi_number=None):
+    """
+    Imports a PDF, finding its DOI in the PDF or, given doi_number, using
+    that instead
+    """
     LOG.debug("Importing file '%s'",f)
-    article=get_article(f)
+    if doi_number!=None:
+        article=article_for_doi(doi_number)
+        if article!=None and not lookup.title_in_text(article.title,xpdf.first_pages_text(f)):
+            _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
+                               "    '%s'\n"
+                               "on its first pages, so it was not imported.  Check the DOI.\n"
+                               %(f,article.doi,article.title))
+            return
+    else:
+        article=get_article(f)
     if article==None:
         _interaction.error("Unable to get article metadata, skipping.\n\n\n")
         return
@@ -284,6 +313,11 @@ def import_article(article,f):
     LOG.debug("Destination: %s",dest)
     article.filename=filename
     store_with_pdf(store,article,f,dest,settings.settings.move_file)
+    for name in import_tags:
+        store.tag_article(article,xlstore.Tag(name))
+    imported.append(filename)
+    tagged=" tagged %s"%', '.join(import_tags) if import_tags else ''
+    _interaction.write("Stored as %s%s\n"%(dest,tagged))
     _interaction.write("Import complete.\n\n\n")
 
 def store_with_pdf(store,article,f,dest,move_file=False):
@@ -436,6 +470,33 @@ MOUNT_RECORD=os.path.join('~','.xlibrismount')
 
 def _mount_record():
     return os.path.expanduser(MOUNT_RECORD)
+
+def agent_guidance():
+    """
+    Instructions for an agent using xlibris, followed by this library's
+    details, including its tags so that the agent can reuse them
+    """
+    from importlib import resources
+    import xlibris
+    text=resources.files(__package__).joinpath('agent_guidance.md').read_text(encoding='utf-8')
+    s=settings.settings
+    lines=['','## This library','',
+           '- xlibris %s'%xlibris.__version__,
+           '- Library folder: %s'%s.xlibris_dir]
+    where=mounted_at()
+    if where and os.path.ismount(where):
+        lines.append('- Mounted at %s'%where)
+    else:
+        lines.append('- Not mounted; `xlibris mount` mounts it at %s'
+                     %getattr(s,'mountpoint_dir',os.path.join(s.xlibris_dir,'docs')))
+    db=s.store.db
+    tags=sorted((t['name'],len(db.get_article_from_tag(t['id']))) for t in db.get_all_tag())
+    lines+=['','Existing tags (papers):','']
+    if tags:
+        lines+=['- %s (%d)'%t for t in tags]
+    else:
+        lines.append('- none yet')
+    return text+'\n'.join(lines)+'\n'
 
 def mounted_at():
     """Where xlibris was last mounted, or None"""

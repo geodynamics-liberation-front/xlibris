@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='alias bibtex edit remove check import mount unmount umount setup tag untag'
+    COMMANDS='agent-guidance alias bibtex edit remove check import mount unmount umount setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\
@@ -30,7 +30,11 @@ _xlibris()
 
     case "${cmd}" in
       import)
-		_filedir '@(pdf)'
+		if [[ "${cur}" == -* ]]; then
+			COMPREPLY=( $( compgen -W "--tag --doi -f -d -u -p -t" -- $cur ))
+		else
+			_filedir '@(pdf)'
+		fi
         ;;
       bibtex)
         completions="$COMMON_OPTIONS $CERT_OPTIONS"

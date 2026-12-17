@@ -24,6 +24,7 @@ _xlibris() {
 		(cmd)
 			_arguments -s \
 			"*:cmd:((\
+					agent-guidance\:Instructions\ for\ an\ AI\ agent \
 					alias\:Alias\ author\ names\
 					bibtex\:Create\ BibTeX\ reference\ file \
 					edit\:Edit\ a\ document\'s\ fields \
@@ -42,6 +43,8 @@ _xlibris() {
 			case ${line[1]} in
 				(import)
 					_arguments -s \
+					"*--tag[tag each article imported]:tag:" \
+					"--doi[the DOI of a PDF file]:DOI:" \
 					"*:file to import:_files -g '*.pdf'" \
 					&& return 0
 				;;
@@ -99,6 +102,9 @@ _xlibris() {
 					return 0
 				;;
 				(check)
+					return 0
+				;;
+				(agent-guidance)
 					return 0
 				;;
 				(mount)

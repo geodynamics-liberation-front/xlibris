@@ -50,40 +50,58 @@ def import_document(args):
     LOG.debug("Import document")
     LOG.debug("Method: %s", args.method)
     LOG.debug("Source(s): %s", args.source)
+    if args.doi and (len(args.source)!=1 or not os.path.isfile(args.source[0])):
+        sys.stderr.write("--doi names the DOI of a single PDF file.\n")
+        sys.exit(2)
+    cmd.import_tags=tuple(args.tags or ())
+    skipped=[]
     for s in args.source:
-        LOG.debug("Source: %s"%s)
-        if args.method=="file":
-            cmd.import_file(s)
-        elif args.method=="doi":
-            cmd.import_doi(s)
-        elif args.method=="url":
-            cmd.import_url(s)
-        elif args.method=="pii":
-            cmd.import_pii(s)
-        elif args.method=="title":
-            cmd.import_title(s)
-        else: # try to guess
-            try:
-                method=guess_source(s)
-                if method=="file":
-                    LOG.debug("Trying %s as a file"%s)
-                    cmd.import_file(s)
-                elif method=="doi":
-                    LOG.debug("Trying %s as a DOI"%s)
-                    cmd.import_doi(s)
-                elif method=="url":
-                    LOG.debug("Trying %s as a URL"%s)
-                    cmd.import_url(s)
-                elif method=="pii":
-                    LOG.debug("Trying %s as a PII"%s)
-                    cmd.import_pii(s)
-                elif method=="title":
-                    LOG.debug("Trying %s as a title"%s)
-                    cmd.import_title(s)
-            except ValueError:
-                sys.stderr.write("Unable to figure out what '%s' is, skipping.\n"
-                                 "Use -t to search for it as a title, or see %s import --help\n"%(s,sys.argv[0]))
-                LOG.debug("Unable to figure out what '%s' is, skipping",s,exc_info=True)
+        done=len(cmd.imported)
+        import_source(args,s)
+        if len(cmd.imported)==done:
+            skipped.append(s)
+    if len(args.source)>1 or skipped:
+        sys.stdout.write("Imported %d of %d.\n"%(len(args.source)-len(skipped),len(args.source)))
+    if skipped:
+        sys.stderr.write("Not imported:\n%s\n"%'\n'.join('    %s'%s for s in skipped))
+        sys.exit(1)
+
+def import_source(args,s):
+    LOG.debug("Source: %s"%s)
+    if args.doi:
+        cmd.import_file(s,args.doi)
+    elif args.method=="file":
+        cmd.import_file(s)
+    elif args.method=="doi":
+        cmd.import_doi(s)
+    elif args.method=="url":
+        cmd.import_url(s)
+    elif args.method=="pii":
+        cmd.import_pii(s)
+    elif args.method=="title":
+        cmd.import_title(s)
+    else: # try to guess
+        try:
+            method=guess_source(s)
+            if method=="file":
+                LOG.debug("Trying %s as a file"%s)
+                cmd.import_file(s)
+            elif method=="doi":
+                LOG.debug("Trying %s as a DOI"%s)
+                cmd.import_doi(s)
+            elif method=="url":
+                LOG.debug("Trying %s as a URL"%s)
+                cmd.import_url(s)
+            elif method=="pii":
+                LOG.debug("Trying %s as a PII"%s)
+                cmd.import_pii(s)
+            elif method=="title":
+                LOG.debug("Trying %s as a title"%s)
+                cmd.import_title(s)
+        except ValueError:
+            sys.stderr.write("Unable to figure out what '%s' is, skipping.\n"
+                             "Use -t to search for it as a title, or see %s import --help\n"%(s,sys.argv[0]))
+            LOG.debug("Unable to figure out what '%s' is, skipping",s,exc_info=True)
 
 def remove(args):
     LOG.debug("Remove documents")
@@ -95,6 +113,9 @@ def alias(args):
     for source in args.source:
         source_names.append(tuple(n.strip() for n in source.split(',')))
     cmd.alias(source_names,dest_name)
+
+def agent_guidance(args):
+    sys.stdout.write(cmd.agent_guidance())
 
 def bibtex(args):
     LOG.debug("Generate BibTeX")
@@ -184,6 +205,11 @@ if __name__ == "__main__":
     import_group.add_argument('-u',help='Import source as a url',dest='method',action='store_const',const='url')
     import_group.add_argument('-p',help='Import source as an Elsevier PII',dest='method',action='store_const',const='pii')
     import_group.add_argument('-t',help='Search for source as a title',dest='method',action='store_const',const='title')
+    parser_import.add_argument('--tag',dest='tags',action='append',metavar='TAG',
+                               help='Tag each article imported; may be given more than once')
+    parser_import.add_argument('--doi',metavar='DOI',
+                               help="The DOI of a PDF file, instead of looking for one in it.  "
+                                    "It is checked against the PDF's first pages")
     parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII, -t title', nargs='+')
     parser_import.set_defaults(cmd='import',func=import_document)
 
@@ -236,6 +262,10 @@ if __name__ == "__main__":
     parser_setup = subparsers.add_parser('setup', help='Sets up the settings and directory structure')
     parser_setup.set_defaults(cmd='setup',func=setup)
     
+    parser_guidance = subparsers.add_parser('agent-guidance',
+        help='Print instructions for an AI agent using xlibris, with the existing tags')
+    parser_guidance.set_defaults(cmd='agent-guidance',func=agent_guidance)
+
     parser_check = subparsers.add_parser('check', help='Checks the settings and directory structure')
     parser_check.set_defaults(cmd='check',func=check)
 
