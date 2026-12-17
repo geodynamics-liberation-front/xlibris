@@ -39,6 +39,10 @@ KINDS = {
     'article': (xlstore.JOURNAL_ARTICLE, True, 'the journal or magazine'),
     'manuscript': (xlstore.MANUSCRIPT, False, 'where it was submitted'),
     'supplement': (xlstore.SUPPLEMENT, False, ''),
+    'poster': (xlstore.POSTER, True, 'the meeting'),
+    'slides': (xlstore.SLIDES, True, 'the meeting or the course'),
+    'manual': (xlstore.MANUAL, False, 'the organization or project that publishes it'),
+    'other': (xlstore.OTHER, False, 'where it was published or found'),
 }
 DEGREES = {'phd': xlstore.PHD_THESIS, 'masters': xlstore.MASTERS_THESIS}
 # What stands as the journal of an entry given no --in
@@ -46,6 +50,8 @@ DEFAULT_CONTAINERS = {
     xlstore.LECTURE_NOTES: 'Lecture notes',
     xlstore.MANUSCRIPT: 'Unpublished manuscripts',
     xlstore.SUPPLEMENT: 'Supplementary material',
+    xlstore.MANUAL: 'Manuals',
+    xlstore.OTHER: 'Other documents',
 }
 SCHEMES = ('handle', 'urn', 'isbn', 'report', 'abstract')
 KEY_LENGTH = 8
@@ -252,7 +258,7 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
     name = (container or '').strip() or DEFAULT_CONTAINERS.get(type_, KINDS[kind][2])
     article.issue = xlstore.Issue(volume or '', issue or '', title=name if type_ == xlstore.BOOK_CHAPTER else '',
                                   publisher=publisher or '',
-                                  conference=name if type_ == xlstore.ABSTRACT else '',
+                                  conference=name if type_ in (xlstore.ABSTRACT, xlstore.POSTER) else '',
                                   conference_location=place or '', conference_date=date or '')
     article.issue.journal = store.get_journal_by_title(name) or xlstore.Journal(name, _abbreviation(name))
     article.issue.add_publication(xlstore.Publication('print', int(year), '', ''))

@@ -87,8 +87,8 @@ define `abbreviate_journal(title)` to use its own rule.
 
 ### Documents without a DOI
 
-Theses, meeting abstracts, reports, lecture notes and the like often have
-no DOI. Look for one first: `xlibris find-doi "TITLE"` asks CrossRef,
+Theses, meeting abstracts and posters, slides, reports, lecture notes,
+manuals and the like often have no DOI. Look for one first: `xlibris find-doi "TITLE"` asks CrossRef,
 OpenAlex and DataCite. When there is none, the document can be imported
 with its details given:
 
@@ -96,9 +96,12 @@ with its details given:
         --author "Rüpke, Lars Helmuth" --year 2004 --in "Christian-Albrechts-Universität zu Kiel" ruepke.pdf
 
 The kinds are `thesis` (`--degree masters` for a master's), `abstract`,
-`report`, `chapter`, `lecture-notes`, `article`, `manuscript` and
-`supplement`. `--in` is where it was published or held: the university,
-meeting, institution or report series, book or journal. `--place`,
+`poster`, `slides` (of a talk or a lecture), `report`, `chapter`,
+`lecture-notes`, `manual` (of software or an instrument), `article`,
+`manuscript`, `supplement`, and `other` for anything that fits none of
+these. `--in` is where it was published or held: the university,
+meeting, meeting or course (slides), institution or report series, book,
+journal, or the organization or project that publishes a manual. `--place`,
 `--date`, `--publisher`, `--volume`, `--issue`, `--pages` and `--url` are
 optional. `--id` keeps a permanent identifier, `handle:`, `urn:`, `isbn:`,
 `report:` or `abstract:`, such as `--id report:SAND92-1382`; no two entries
@@ -112,8 +115,10 @@ PDF's first pages, or it is not imported. The stored name has
 where the journal would be, as in `Rüpke-PhD-2004-nodoi-56cc35f4.pdf`; it
 is not changed when details are corrected with `xlibris edit`. In BibTeX
 they are `@phdthesis`, `@mastersthesis`, `@inproceedings` (abstracts),
-`@techreport`, `@incollection`, `@misc` (lecture notes and supplements),
-`@article` and `@unpublished`.
+`@techreport`, `@incollection`, `@manual`, `@misc` (posters, slides,
+lecture notes, supplements and others), `@article` and `@unpublished`.
+Posters and slides with a DOI, as Zenodo and figshare register them, are
+given their kind on import, as theses and reports are.
 
 `xlibris nodoi` lists every entry without a DOI, `--find TEXT` those whose
 title, authors or identifiers contain it. When a DOI turns up later,

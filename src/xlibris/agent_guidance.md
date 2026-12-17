@@ -151,8 +151,9 @@ the operator.  Name every file you imported this way in your final report.
 
 ### A document without a DOI
 
-Theses, meeting abstracts, reports, lecture notes, some chapters and
-articles, unpublished manuscripts and supplements may have no DOI.  This
+Theses, meeting abstracts and posters, slides, reports, lecture notes,
+manuals, some chapters and articles, unpublished manuscripts and
+supplements may have no DOI.  This
 route is a last resort.  First look for a DOI; you have looked when you
 have done all of these:
 
@@ -176,13 +177,17 @@ what the PDF does not say rather than guess it.  Then:
     xlibris import --no-doi KIND --title "TITLE AS PRINTED" --author "SURNAME, GIVEN" --year YEAR --in "WHERE" --tag PROJECT --tag SUBJECT FILE
 
 - KIND is `thesis` (with `--degree masters` for a master's), `abstract`,
-  `report`, `chapter`, `lecture-notes`, `article`, `manuscript` or
-  `supplement`.
+  `poster`, `slides` (of a talk or a lecture), `report`, `chapter`,
+  `lecture-notes`, `manual` (of software or an instrument), `article`,
+  `manuscript` or `supplement`.  `other` is for what fits none of these;
+  say why when you propose it.
 - Give `--author` once for each author, in order.
-- `--in` is the university for a thesis, the meeting for an abstract,
-  the institution or report series for a report, the book for a chapter,
-  the journal for an article; for lecture notes the course or collection,
-  and for a manuscript where it was submitted, both optional.  `--place`,
+- `--in` is the university for a thesis, the meeting for an abstract or
+  poster, the meeting or course for slides, the institution or report
+  series for a report, the book for a chapter, the journal for an
+  article; for lecture notes the course or collection, for a manual the
+  organization or project that publishes it, for a manuscript where it
+  was submitted, and for other where it was found, all optional.  `--place`,
   `--date`, `--publisher`, `--volume`, `--issue`, `--pages` and `--url`
   are optional.
 - `--id SCHEME:VALUE` keeps an identifier: `handle:`, `urn:`, `isbn:`

@@ -25,6 +25,9 @@ PREPRINT_SERVERS = ('arxiv',)
 # 'Doctoral Thesis', 'Master Thesis', 'Dissertation'
 _THESIS = re.compile(r'thesis|dissertation|doctoral', re.I)
 _NOT_DOCTORAL = re.compile(r'master|bachelor|diplom|licentiate', re.I)
+_POSTER = re.compile(r'^poster', re.I)
+_SLIDES = re.compile(r'^(presentation|slides|lecture slides)', re.I)
+_MANUAL = re.compile(r'manual|user guide', re.I)
 
 
 def fetch(doi_number):
@@ -115,6 +118,13 @@ def parse(text, doi_number=None):
         article.type = xlstore.MASTERS_THESIS if _NOT_DOCTORAL.search(resource) else xlstore.PHD_THESIS
     elif kind == 'Report' or resource.lower().startswith('report'):
         article.type = xlstore.REPORT
+    elif _POSTER.search(resource):
+        # Zenodo's and figshare's posters: Text, with a resourceType of Poster
+        article.type = xlstore.POSTER
+    elif _SLIDES.search(resource):
+        article.type = xlstore.SLIDES
+    elif _MANUAL.search(resource):
+        article.type = xlstore.MANUAL
     return article
 
 

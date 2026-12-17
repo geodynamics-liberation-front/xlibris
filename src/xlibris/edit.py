@@ -27,7 +27,8 @@ from . import xlibris_store as xlstore
 # Not preprint or manuscript, which are versions of a paper: import those
 TYPES = (xlstore.JOURNAL_ARTICLE, xlstore.BOOK_CHAPTER, xlstore.BOOK, xlstore.PROCEEDINGS_ARTICLE,
          xlstore.PROCEEDINGS, xlstore.PHD_THESIS, xlstore.MASTERS_THESIS, xlstore.REPORT,
-         xlstore.ABSTRACT, xlstore.LECTURE_NOTES)
+         xlstore.ABSTRACT, xlstore.LECTURE_NOTES, xlstore.POSTER, xlstore.SLIDES, xlstore.MANUAL,
+         xlstore.OTHER)
 
 # (name, description) in the order the form shows them
 FIELDS = [

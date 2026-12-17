@@ -43,7 +43,8 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 #    authors who share a name (see downgrade)
 SCHEMA_VERSION=6
 # The kinds of entry that only schema 4 has: documents without a DOI
-SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement')
+SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement',
+                'poster','slides','manual','other')
 
 
 class NewerDatabaseError(Exception):

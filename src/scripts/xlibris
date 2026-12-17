@@ -523,17 +523,21 @@ if __name__ == "__main__":
         "Only when the document has no DOI with any registrar: see agent-guidance.  The title and at "
         "least one author's surname must be on the PDF's first pages.")
     nodoi_group.add_argument('--no-doi',metavar='KIND',dest='no_doi',
-        choices=['thesis','abstract','report','chapter','lecture-notes','article','manuscript','supplement'],
-        help='Import the PDF as a document of this kind without a DOI: thesis, abstract, report, chapter, '
-             'lecture-notes, article, manuscript or supplement')
+        choices=['thesis','abstract','poster','slides','report','chapter','lecture-notes','manual','article',
+                 'manuscript','supplement','other'],
+        help='Import the PDF as a document of this kind without a DOI: thesis, abstract, poster, slides, '
+             'report, chapter, lecture-notes, manual, article, manuscript, supplement, or other for '
+             'anything that fits none of these')
     nodoi_group.add_argument('--title',help='Its title, as printed')
     nodoi_group.add_argument('--author',dest='authors',action='append',metavar='"SURNAME, GIVEN"',
         help='An author, in order; give it once for each')
     nodoi_group.add_argument('--year',help='The year it was published, presented or submitted')
     nodoi_group.add_argument('--in',dest='container',metavar='NAME',
-        help='Where it was published or held: the university (thesis), meeting (abstract), institution '
-             'or report series (report), book (chapter), journal (article), course or collection '
-             '(lecture notes, optional) or where it was submitted (manuscript, optional)')
+        help='Where it was published or held: the university (thesis), meeting (abstract, poster), '
+             'meeting or course (slides), institution or report series (report), book (chapter), journal '
+             '(article), course or collection (lecture notes, optional), organization or project (manual, '
+             'optional), where it was submitted (manuscript, optional) or where it was found (other, '
+             'optional)')
     nodoi_group.add_argument('--publisher',help='Its publisher, as for a chapter or report')
     nodoi_group.add_argument('--place',help="The meeting's place, or the university's town")
     nodoi_group.add_argument('--date',help="The meeting's dates, as 2007-05-19/2007-05-24 or as text")

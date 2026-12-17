@@ -65,14 +65,30 @@ KINDS = {
                               'explosive volcanism',
                         authors=['Jellinek, A. Mark', 'Bercovici, David'], year='2011',
                         supplement_of=PROXY_DOI)),
+    'poster': (['AGU Fall Meeting 2019, DI21B-0012', 'Water transport by subducting slabs',
+                'Ann Author and Bo Writer'],
+               dict(title='Water transport by subducting slabs', authors=['Author, Ann', 'Writer, Bo'],
+                    year='2019', container='AGU Fall Meeting 2019', place='San Francisco',
+                    ids=['abstract:AGU 2019 DI21B-0012'])),
+    'slides': (['Geodynamics 101, lecture 4', 'Thermal convection', 'Ann Author'],
+               dict(title='Thermal convection', authors=['Author, Ann'], year='2021',
+                    container='Geodynamics 101')),
+    'manual': (['User manual', 'A mantle convection code, version 2.1', 'Bo Writer and Ann Author'],
+               dict(title='A mantle convection code, version 2.1', authors=['Writer, Bo', 'Author, Ann'],
+                    year='2020', container='Computational Infrastructure for Geodynamics')),
+    'other': (['Field trip guide', 'Rocks of the coast range', 'Ann Author'],
+              dict(title='Rocks of the coast range', authors=['Author, Ann'], year='2018')),
 }
 TYPES = {'thesis': 'phd-thesis', 'abstract': 'abstract', 'report': 'report', 'chapter': 'book-chapter',
          'lecture-notes': 'lecture-notes', 'article': 'journal-article', 'manuscript': 'manuscript',
-         'supplement': 'supplement'}
+         'supplement': 'supplement', 'poster': 'poster', 'slides': 'slides', 'manual': 'manual',
+         'other': 'other'}
 NAMES = {'thesis': 'Rüpke-PhD-2004', 'abstract': 'Kameyama,Kageyama-Abstract-2007',
          'report': 'Trauth,etal-Report-1993', 'chapter': 'Wesseling-Chapter-1992',
          'lecture-notes': 'Wesseling-Notes-2004', 'article': 'Smith-Article-2004',
-         'manuscript': 'Author,Writer-Manuscript-2019', 'supplement': 'Jellinek,Bercovici-Supplement-2011'}
+         'manuscript': 'Author,Writer-Manuscript-2019', 'supplement': 'Jellinek,Bercovici-Supplement-2011',
+         'poster': 'Author,Writer-Poster-2019', 'slides': 'Author-Slides-2021',
+         'manual': 'Writer,Author-Manual-2020', 'other': 'Author-Doc-2018'}
 BIBTEX = {
     'thesis': ['@phdthesis{', 'school={Christian-Albrechts-Universit\\"a{}t zu Kiel}', 'address={Kiel}',
                'year={2004}', 'note={urn:nbn:de:gbv:8-diss-12345}'],
@@ -87,6 +103,11 @@ BIBTEX = {
     'manuscript': ['@unpublished{', 'howpublished={Earth and Planetary Science Letters}', 'note={Manuscript}'],
     'supplement': ['@misc{', 'howpublished={Supplementary material}',
                    'note={Supplementary material to doi:%s}' % PROXY_DOI],
+    'poster': ['@misc{', 'howpublished={Poster, AGU Fall Meeting 2019}', 'number={AGU 2019 DI21B-0012}',
+               'address={San Francisco}'],
+    'slides': ['@misc{', 'howpublished={Slides, Geodynamics 101}'],
+    'manual': ['@manual{', 'organization={Computational Infrastructure for Geodynamics}'],
+    'other': ['@misc{', 'year={2018}'],
 }
 
 
@@ -133,6 +154,11 @@ class ImportTests(NoDoiTest):
         stored = self.import_kind('abstract')
         self.assertEqual(stored.issue.journal.title, 'Japan Geoscience Union Meeting 2007')
         self.assertEqual(stored.issue.conference_location, 'Chiba, Japan')
+        self.assertEqual(stored.issue.conference, 'Japan Geoscience Union Meeting 2007')
+        poster = self.import_kind('poster')
+        self.assertEqual(poster.issue.conference, 'AGU Fall Meeting 2019')
+        # Slides' --in may be a course, so it isn't taken for a meeting
+        self.assertEqual(self.import_kind('slides').issue.conference, '')
         self.assertEqual(nodoi.identifiers(stored.id), ['abstract:JpGU 2007 I128-P026'])
         self.assertIn('Importing', self.output())
 
@@ -339,6 +365,14 @@ class BibtexTests(NoDoiTest):
                     self.assertIn(field, entry)
                 self.assertNotIn('doi=', entry)
 
+    def test_a_default_container_is_left_out(self):
+        for kind, default in (('other', 'Other documents'), ('manual', 'Manuals')):
+            with self.subTest(kind=kind):
+                stored = self.import_kind(kind, container=None)
+                article = self.settings.store.get_article_by_filename(stored.filename)
+                [entry] = xtex.article_to_bibtex(article).values()
+                self.assertNotIn(default, entry)
+
 
 class ReportTests(NoDoiTest):
     def test_report(self):
@@ -450,6 +484,20 @@ class SchemaTests(unittest.TestCase):
         with self.assertRaises(xldb.DowngradeError):
             xldb.downgrade(self.db, 3)
         self.assertEqual(xldb.schema_version(self.db), 6)
+
+    def test_refused_with_the_newer_kinds(self):
+        for kind in ('poster', 'slides', 'manual', 'other'):
+            with self.subTest(kind=kind):
+                path = os.path.join(self.dir, kind + '.sql3')
+                db = xldb.XLibrisDB(path)
+                store = xlstore.XLibrisStore(db)
+                article = xlstore.Article('10.9999/%s' % kind, 'A %s' % kind, None, '%s.pdf' % kind, 1, 2,
+                                          type=kind)
+                article.issue = xlstore.Issue('', '')
+                article.issue.journal = xlstore.Journal('Somewhere', 'Sw')
+                store.store_article(article)
+                with self.assertRaises(xldb.DowngradeError):
+                    xldb.downgrade(path, 3)
 
     def test_refused_with_check_settings(self):
         db = xldb.XLibrisDB(self.db)

@@ -48,6 +48,13 @@ ABSTRACT='abstract'
 REPORT='report'
 LECTURE_NOTES='lecture-notes'
 SUPPLEMENT='supplement'
+POSTER='poster'
+# Slides of a talk at a meeting, or of a lecture in a course
+SLIDES='slides'
+# A software or instrument manual
+MANUAL='manual'
+# Anything that fits none of the kinds
+OTHER='other'
 # What stands for the DOI in the stored name of an entry without one
 NO_DOI='nodoi'
 
@@ -291,7 +298,8 @@ class _KindIssue(object):
 # How the kind of a document without a DOI shows in its stored name
 KIND_LABELS={PHD_THESIS:'PhD',MASTERS_THESIS:'MSc',ABSTRACT:'Abstract',REPORT:'Report',
              BOOK_CHAPTER:'Chapter',LECTURE_NOTES:'Notes',JOURNAL_ARTICLE:'Article',
-             MANUSCRIPT:'Manuscript',SUPPLEMENT:'Supplement',BOOK:'Book'}
+             MANUSCRIPT:'Manuscript',SUPPLEMENT:'Supplement',BOOK:'Book',POSTER:'Poster',
+             SLIDES:'Slides',MANUAL:'Manual',OTHER:'Doc'}
 
 
 def filename_doi(article):

@@ -202,6 +202,14 @@ class EditTests(LibraryTest):
         self.assertTrue(entry.startswith('@phdthesis'), entry)
         self.assertIn('  school={ETH Zurich},\n', entry)
 
+    def test_the_new_kinds(self):
+        for kind, start in (('poster', '@misc'), ('slides', '@misc'), ('manual', '@manual'), ('other', '@misc')):
+            with self.subTest(kind=kind):
+                self.edit(JELLINEK, 'type=%s' % kind)
+                article = self.article(JELLINEK)
+                self.assertEqual(article.type, kind)
+                self.assertTrue(cmd.bibtex([article.filename], tex.BIBTEX_KEY).startswith(start))
+
     def test_bad_values_change_nothing(self):
         for assignments in (['year=2O11'], ['type=letter'], ['title='], ['colour=blue'],
                             ['title=Fine', 'year=11'], ['authors=, Jack'], ['journal=']):

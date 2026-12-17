@@ -88,6 +88,12 @@ class DataCiteTests(unittest.TestCase):
         self.assertEqual(self.record('Report', '').type, xlstore.REPORT)
         self.assertEqual(self.record('Text', 'Report').type, xlstore.REPORT)
 
+    def test_posters_slides_and_manuals(self):
+        self.assertEqual(self.record('Text', 'Poster').type, xlstore.POSTER)
+        self.assertEqual(self.record('Text', 'Presentation').type, xlstore.SLIDES)
+        self.assertEqual(self.record('Text', 'Lecture slides').type, xlstore.SLIDES)
+        self.assertEqual(self.record('Text', 'User manual').type, xlstore.MANUAL)
+
     def test_other_text_stays_an_article(self):
         self.assertEqual(self.record('Text', 'Journal Article').type, xlstore.JOURNAL_ARTICLE)
         # A preprint server's record is a preprint whatever else it says

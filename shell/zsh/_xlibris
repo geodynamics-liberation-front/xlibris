@@ -66,7 +66,7 @@ _xlibris() {
 					"--doi-printed[with --doi, the first page prints this DOI as its own]" \
 					"--pdf-title[with --doi, the title a retitled preprint prints]:title:" \
 					"--manuscript-of[the PDF is the author manuscript of this DOI]:DOI:" \
-					"--no-doi[import as a document without a DOI]:kind:(thesis abstract report chapter lecture-notes article manuscript supplement)" \
+					"--no-doi[import as a document without a DOI]:kind:(thesis abstract poster slides report chapter lecture-notes manual article manuscript supplement other)" \
 					"--title[its title, as printed]:title:" \
 					"*--author[an author, as Surname, Given]:author:" \
 					"--year[its year]:year:" \

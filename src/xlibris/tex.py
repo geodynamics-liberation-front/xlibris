@@ -91,6 +91,18 @@ def bibtex_fields(article):
                  ('publisher',issue.publisher)]
     elif article.type==xlstore.SUPPLEMENT:
         fields+=[('howpublished','Supplementary material')]
+    elif article.type==xlstore.POSTER:
+        fields+=[('howpublished','Poster, %s'%journal.title if journal.title else 'Poster'),
+                 ('number',identifier(article,'abstract'))]
+    elif article.type==xlstore.SLIDES:
+        fields+=[('howpublished','Slides, %s'%journal.title if journal.title else 'Slides'),
+                 ('publisher',issue.publisher)]
+    elif article.type==xlstore.MANUAL:
+        fields+=[('organization',journal.title if journal.title!='Manuals' else ''),
+                 ('publisher',issue.publisher)]
+    elif article.type==xlstore.OTHER:
+        fields+=[('howpublished',journal.title if journal.title!='Other documents' else ''),
+                 ('publisher',issue.publisher)]
     elif article.type==xlstore.MANUSCRIPT:
         fields+=[('howpublished',journal.title if not article.version_of
                   and journal.title!='Unpublished manuscripts' else '')]
@@ -101,7 +113,7 @@ def bibtex_fields(article):
                  ('pages',pages)]
     if article.type in (xlstore.PROCEEDINGS_ARTICLE,xlstore.PROCEEDINGS):
         fields+=conference_fields(issue,article)
-    if article.type==xlstore.ABSTRACT:
+    if article.type in (xlstore.ABSTRACT,xlstore.POSTER,xlstore.SLIDES):
         fields+=[('address',issue.conference_location),
                  ('eventdate',issue.conference_date if ISO_DATES.match(issue.conference_date or '') else '')]
     fields+=[('month',month),
@@ -140,7 +152,8 @@ ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection',
              xlstore.PREPRINT:'misc',xlstore.MANUSCRIPT:'unpublished',
              xlstore.PHD_THESIS:'phdthesis',xlstore.MASTERS_THESIS:'mastersthesis',
              xlstore.REPORT:'techreport',xlstore.ABSTRACT:'inproceedings',
-             xlstore.LECTURE_NOTES:'misc',xlstore.SUPPLEMENT:'misc'}
+             xlstore.LECTURE_NOTES:'misc',xlstore.SUPPLEMENT:'misc',xlstore.POSTER:'misc',
+             xlstore.SLIDES:'misc',xlstore.MANUAL:'manual',xlstore.OTHER:'misc'}
 
 def identifier(article,scheme):
     """The value of an entry's identifier in a scheme, such as its report number, or ''"""
