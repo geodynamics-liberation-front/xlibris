@@ -142,6 +142,23 @@ options are passed on. `shell/bash/bashrc` and `shell/zsh/zshrc` mount the
 library when a shell starts, and set `XLIBRIS_MOUNT`, which the completion
 scripts use.
 
+### As a service (Linux)
+
+    xlibris service install       # set up, or update, and start it
+    xlibris service show          # print the unit files it writes
+    xlibris service status
+    xlibris service remove        # stop it; mount by hand again
+
+`xlibris service install` runs the mount as a systemd user service: it
+starts at login, restarts if it crashes, and takes over from a mount
+started by hand.  A second unit watches the installed xlibris, and when
+it is reinstalled (with `uv tool install`, say) restarts the mount under
+the new version, once the new `xlibris` runs.  Run `install` again after
+moving the settings file or the `xlibris` command; it rewrites the units
+and restarts the service.  The shell snippets leave mounting to the
+service when it is enabled.  The service isn't available on macOS yet;
+`docs/macos.md` has notes for it.
+
 Tests
 -----
 

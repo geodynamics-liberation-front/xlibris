@@ -22,13 +22,16 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='agent-guidance alias bibtex edit remove check import mount unmount umount setup tag untag'
+    COMMANDS='agent-guidance alias bibtex edit remove check import mount unmount umount service setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\
       -v --rc'
 
     case "${cmd}" in
+      service)
+		COMPREPLY=( $( compgen -W "install show status remove" -- $cur ))
+		;;
       import)
 		if [[ "${cur}" == -* ]]; then
 			COMPREPLY=( $( compgen -W "--tag --doi -f -d -u -p -t" -- $cur ))

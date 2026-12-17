@@ -160,6 +160,30 @@ def unmount(args):
     if not cmd.unmount(args.mountpoint):
         sys.exit(1)
 
+def service(args):
+    import xlibris.service as xlservice
+    # The units name a settings file only when it isn't the usual one
+    rc=args.rc
+    if rc and os.path.abspath(os.path.expanduser(rc))==os.path.expanduser(os.path.join('~','.xlibrisrc.py')):
+        rc=None
+    elif rc:
+        rc=os.path.abspath(os.path.expanduser(rc))
+    args.rc=rc
+    try:
+        if args.action=='install':
+            for line in xlservice.install(xlservice.xlibris_command(),args.rc):
+                sys.stdout.write(line+'\n')
+        elif args.action=='show':
+            sys.stdout.write(xlservice.show(xlservice.xlibris_command(),args.rc))
+        elif args.action=='status':
+            sys.stdout.write(xlservice.status())
+        elif args.action=='remove':
+            for line in xlservice.remove():
+                sys.stdout.write(line+'\n')
+    except xlservice.ServiceError as e:
+        sys.stderr.write('%s\n'%e)
+        sys.exit(1)
+
 def setup(args):
     sys.exit(cmd.setup(args.rc))
 
@@ -258,6 +282,13 @@ if __name__ == "__main__":
     parser_unmount = subparsers.add_parser('unmount', aliases=['umount'], help='Unmount the xlibris filesystem')
     parser_unmount.add_argument('mountpoint',help='Directory to unmount (default: where it was mounted)',nargs='?')
     parser_unmount.set_defaults(cmd='unmount',func=unmount)
+
+    parser_service = subparsers.add_parser('service', help='Run the mount as a service (Linux, systemd)',
+        description='Runs the mount as a systemd user service: started at login, kept running, '
+                    'and restarted when xlibris is reinstalled.  install also updates it.')
+    parser_service.add_argument('action',choices=['install','show','status','remove'],
+        help='install or update the service, show its unit files, show its status, or remove it')
+    parser_service.set_defaults(cmd='service',func=service)
 
     parser_setup = subparsers.add_parser('setup', help='Sets up the settings and directory structure')
     parser_setup.set_defaults(cmd='setup',func=setup)

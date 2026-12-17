@@ -33,6 +33,7 @@ _xlibris() {
 					import\:import\ document \
 					mount\:Mount\ the\ XLibris\ database \
 					unmount\:Unmount\ the\ XLibris\ database \
+					service\:Run\ the\ mount\ as\ a\ service \
 					setup\:Setup\ the\ XLibris\ environment \
 					tag\:Tag\ a\ document \
 					untag\:Untag\ a\ document \
@@ -106,6 +107,11 @@ _xlibris() {
 				;;
 				(agent-guidance)
 					return 0
+				;;
+				(service)
+					_arguments -s \
+					"1:action:(install show status remove)" \
+					&& return 0
 				;;
 				(mount)
 					_arguments '(-f --foreground)'{-f,--foreground}'[stay in the foreground]' \

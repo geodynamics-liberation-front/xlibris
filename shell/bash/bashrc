@@ -1,8 +1,11 @@
 # xlibris start
 # Mounts the library unless it is already mounted.  A mount left behind by
-# a crash fails the test below, and 'xlibris mount' clears it.
+# a crash fails the test below, and 'xlibris mount' clears it.  With the
+# service ('xlibris service install') the service mounts it instead.
 XLIBRIS_MOUNT=$(cat "${HOME}/.xlibrismount" 2>/dev/null)
-if [ -z "${XLIBRIS_MOUNT}" ] || [ ! -d "${XLIBRIS_MOUNT}/all" ]; then
+if systemctl --user is-enabled xlibris-mount.service >/dev/null 2>&1; then
+	:
+elif [ -z "${XLIBRIS_MOUNT}" ] || [ ! -d "${XLIBRIS_MOUNT}/all" ]; then
 	xlibris mount >/dev/null && XLIBRIS_MOUNT=$(cat "${HOME}/.xlibrismount" 2>/dev/null)
 fi
 export XLIBRIS_MOUNT
