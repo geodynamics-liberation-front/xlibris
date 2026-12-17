@@ -12,7 +12,9 @@ import xlibris.xlibris_store as xlstore
 
 class ManuscriptTests(AgentTest):
     def rows(self):
-        return self.query('SELECT doi, type, version_of, filename FROM article ORDER BY id')
+        """The manuscripts"""
+        return self.query("SELECT doi, type, version_of, filename FROM article "
+                          "WHERE type='manuscript' ORDER BY id")
 
     def test_stored_without_a_doi_and_linked_to_the_paper(self):
         cmd.import_tags = ('imp',)
@@ -24,12 +26,12 @@ class ManuscriptTests(AgentTest):
         # Named after the paper, so it sorts beside it, but marked
         self.assertIn('manuscript-of-' + PROXY_DOI.replace('/', '\\'), filename)
         self.assertTrue(os.path.exists(os.path.join(self.settings.doc_dir, filename)))
-        self.assertEqual(self.tags(), [(None, 'imp')])
+        self.assertIn((None, 'imp'), self.tags())
 
     def test_the_published_paper_is_a_separate_entry(self):
         cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
         cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
-        rows = self.rows()
+        rows = self.query('SELECT doi, type, version_of, filename FROM article ORDER BY id')
         self.assertEqual([(d, t, v) for d, t, v, _ in rows],
                          [(PROXY_DOI, 'journal-article', None), (None, 'manuscript', PROXY_DOI)])
         self.assertNotEqual(rows[0][3], rows[1][3])
@@ -45,7 +47,8 @@ class ManuscriptTests(AgentTest):
         cmd.import_tags = ('cold_nose',)
         cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
         self.assertEqual(len(self.rows()), 1)
-        self.assertEqual(self.tags(), [(None, 'cold_nose'), (None, 'imp')])
+        self.assertEqual(self.tags(), [(None, 'cold_nose'), (None, 'imp'),
+                                       (PROXY_DOI, 'cold_nose'), (PROXY_DOI, 'imp')])
 
     def test_the_title_is_checked(self):
         cmd.import_manuscript(pdf(PROXY_PDF), OTHER_DOI)
@@ -123,6 +126,52 @@ class CrossRefPreprintTests(AgentTest):
         self.assertIn('note={Preprint; published as doi:%s}' % EGUSPHERE_PUBLISHED, text)
 
 
+class PublishedVersionTests(AgentTest):
+    """The published paper is imported along with a preprint or manuscript"""
+
+    def published(self):
+        return self.settings.store.get_article_by_doi(PROXY_DOI)
+
+    def stored_text(self, article):
+        import subprocess
+        return subprocess.run(['pdftotext', os.path.join(self.settings.doc_dir, article.filename), '-'],
+                              capture_output=True, text=True).stdout
+
+    def test_with_a_placeholder_when_no_pdf_can_be_had(self):
+        cmd.import_tags = ('imp', 'cold_nose')
+        cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
+        paper = self.published()
+        self.assertEqual(paper.type, xlstore.JOURNAL_ARTICLE)
+        self.assertEqual(sorted(t.name for t in paper.tags), ['cold_nose', 'imp'])
+        self.assertIn('Proxy for an article whose PDF was not available', self.stored_text(paper))
+        self.assertIn('placeholder PDF', self.output())
+        # The publisher's page was tried, without asking anything
+        self.assertIn('https://doi.org/%s' % PROXY_DOI, self.web.requested)
+
+    def test_with_the_pdf_from_the_publisher(self):
+        self.web.add_pdf('https://doi.org/%s' % PROXY_DOI, pdf('article_metadata_doi.pdf'))
+        cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
+        paper = self.published()
+        self.assertNotIn('Proxy for an article', self.stored_text(paper))
+        # No temporary download is left behind
+        self.assertEqual([f for f in os.listdir(self.settings.download_dir) if f.endswith('.pdf')], [])
+
+    def test_already_in_the_library_it_is_only_tagged(self):
+        cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
+        before = self.published().filename
+        cmd.import_tags = ('imp',)
+        cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
+        self.assertEqual(self.published().filename, before)
+        self.assertEqual([t.name for t in self.published().tags], ['imp'])
+        self.assertIn('already in the library', self.output())
+        self.assertEqual(self.web.requested, [])
+
+    def test_a_preprint_whose_paper_is_unknown_is_imported_alone(self):
+        cmd.import_file(pdf(PREPRINT_PDF))
+        self.assertEqual(self.query('SELECT doi, type FROM article'), [(EGUSPHERE, 'preprint')])
+        self.assertIn('doi:%s, was not found' % EGUSPHERE_PUBLISHED, self.output())
+
+
 class ManuscriptCommandLineTests(AgentTest):
     def setUp(self):
         super().setUp()
@@ -139,7 +188,8 @@ class ManuscriptCommandLineTests(AgentTest):
 
     def test_imports(self):
         self.assertEqual(self.run_import([pdf(PROXY_PDF)], manuscript_of=PROXY_DOI), 0)
-        self.assertEqual(self.query('SELECT type, version_of FROM article'), [('manuscript', PROXY_DOI)])
+        self.assertEqual(self.query("SELECT type, version_of FROM article WHERE type='manuscript'"),
+                         [('manuscript', PROXY_DOI)])
 
     def test_needs_one_file_and_not_doi_too(self):
         self.assertEqual(self.run_import([pdf(PROXY_PDF), pdf(PROXY_PDF)], manuscript_of=PROXY_DOI), 2)

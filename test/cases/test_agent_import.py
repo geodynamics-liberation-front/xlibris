@@ -48,9 +48,10 @@ class AgentTest(LibraryTest):
         return [d for (d,) in self.query('SELECT doi FROM article')]
 
     def tags(self):
+        # Manuscripts have no DOI, and sort first
         return sorted(self.query('SELECT a.doi, t.name FROM article a '
                                  'JOIN article_tag at ON at.article_id=a.id '
-                                 'JOIN tag t ON t.id=at.tag_id'))
+                                 'JOIN tag t ON t.id=at.tag_id'), key=lambda r: (r[0] or '', r[1]))
 
     def output(self):
         return cmd._interaction.out.getvalue()

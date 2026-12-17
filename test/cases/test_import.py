@@ -53,6 +53,10 @@ class LibraryTest(unittest.TestCase):
         crossref = fixtures.offline_crossref()
         crossref.start()
         self.addCleanup(crossref.stop)
+        # Publishers' pages: none unless a test adds them
+        web_patch, self.web = fixtures.fake_web()
+        web_patch.start()
+        self.addCleanup(web_patch.stop)
         library = fixtures.temporary_library()
         self.settings = library.__enter__()
         self.addCleanup(library.__exit__, None, None, None)

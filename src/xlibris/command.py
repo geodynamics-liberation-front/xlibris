@@ -375,7 +375,56 @@ def import_article(article,f):
     imported.append(filename)
     tagged=" tagged %s"%', '.join(import_tags) if import_tags else ''
     _interaction.write("Stored as %s%s\n"%(dest,tagged))
+    if article.version_of:
+        import_published_version(article)
     _interaction.write("Import complete.\n\n\n")
+
+def import_published_version(version):
+    """
+    Imports the published paper a preprint or manuscript is a version of,
+    with the same tags, unless it is in the library already, when it is
+    only tagged.  Its PDF is looked for without asking: open access, then
+    the publisher's page; failing both, a placeholder PDF stands in.
+    """
+    store=settings.settings.store
+    published_doi=version.version_of
+    existing=store.get_article_by_doi(published_doi)
+    if existing!=None:
+        for name in import_tags:
+            store.tag_article(existing,xlstore.Tag(name))
+        _interaction.write("The published version, doi:%s, is already in the library as %s\n"
+                           %(published_doi,existing.filename))
+        return
+    published=registry.get_article_from_doi(published_doi)
+    if published==None or published.type in (xlstore.PREPRINT,xlstore.MANUSCRIPT):
+        _interaction.write("The published version, doi:%s, was not found, so only the %s was imported.\n"
+                           %(published_doi,version.type))
+        return
+    _interaction.write("Also importing the published version, doi:%s\n"%published_doi)
+    pdfs=published_pdfs(published)
+    pdf=pdfs[0] if pdfs else None
+    if pdf==None:
+        pdf=xpdf.get_proxy(published)
+        pdfs.append(pdf)
+        _interaction.write("No PDF of it could be downloaded, so a placeholder PDF stands in.\n")
+    try:
+        import_article(published,pdf)
+    finally:
+        for p in pdfs:
+            if os.path.exists(p):
+                os.unlink(p)
+
+def published_pdfs(article):
+    """Temporary PDFs of an article found without asking: open access, then its DOI's page"""
+    pdf=open_access_pdf(article)
+    if pdf:
+        return [pdf]
+    progress=_interaction.event('Looking for the PDF')
+    progress.start()
+    try:
+        return www.get_pdf(www.DX_URL%urllib.parse.quote(article.doi,safe='/'),progress)
+    finally:
+        progress.end()
 
 def store_with_pdf(store,article,f,dest,move_file=False):
     """

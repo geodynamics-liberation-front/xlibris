@@ -174,7 +174,8 @@ class ArxivImportTests(AgentTest):
         with mock.patch.object(registry, 'get_article_from_doi', with_published):
             self.assertEqual(with_published(ARXIV_PUBLISHED).doi, ARXIV_PUBLISHED)
             cmd.import_file(pdf(ARXIV_PDF))
-        [(doi, type, version_of)] = self.query('SELECT doi, type, version_of FROM article')
+        [(doi, type, version_of)] = self.query("SELECT doi, type, version_of FROM article "
+                                               "WHERE type='preprint'")
         self.assertEqual((doi, type, version_of), (ARXIV, 'preprint', ARXIV_PUBLISHED))
 
     def test_with_doi_given_in_any_case(self):
