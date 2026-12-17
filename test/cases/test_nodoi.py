@@ -343,6 +343,12 @@ class ReportTests(NoDoiTest):
         thesis = self.import_kind('thesis')
         report = self.import_kind('report')
         cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
+        # A manuscript is filed under its paper's DOI, so it is not listed
+        manuscript = os.path.join(self.settings.download_dir, 'manuscript.pdf')
+        shutil.copy(pdf(PROXY_PDF), manuscript)
+        with open(manuscript, 'ab') as f:
+            f.write(b'% the manuscript\n')
+        cmd.import_manuscript(manuscript, PROXY_DOI)
         out = io.StringIO()
         found = nodoi.report(out=out)
         self.assertEqual(sorted(e['filename'] for e in found), sorted([thesis.filename, report.filename]))

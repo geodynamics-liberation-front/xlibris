@@ -363,7 +363,8 @@ def entries(find=None):
     """Every entry without a DOI, as dicts; find limits them to those whose
     title, authors or identifiers contain it"""
     store = settings.settings.store
-    rows = store.db._select('SELECT id, filename FROM article WHERE doi IS NULL ORDER BY filename',
+    rows = store.db._select('SELECT id, filename FROM article WHERE doi IS NULL AND version_of IS NULL '
+                            'ORDER BY filename',
                             ['id', 'filename'], ())
     result = []
     for row in rows:
