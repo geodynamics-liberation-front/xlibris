@@ -50,8 +50,15 @@ def import_document(args):
     LOG.debug("Import document")
     LOG.debug("Method: %s", args.method)
     LOG.debug("Source(s): %s", args.source)
+    manuscript_of=getattr(args,'manuscript_of',None)
+    if args.doi and manuscript_of:
+        sys.stderr.write("Give --doi or --manuscript-of, not both.\n")
+        sys.exit(2)
     if args.doi and (len(args.source)!=1 or not os.path.isfile(args.source[0])):
         sys.stderr.write("--doi names the DOI of a single PDF file.\n")
+        sys.exit(2)
+    if manuscript_of and (len(args.source)!=1 or not os.path.isfile(args.source[0])):
+        sys.stderr.write("--manuscript-of names the published paper of a single PDF file.\n")
         sys.exit(2)
     cmd.import_tags=tuple(args.tags or ())
     skipped=[]
@@ -68,7 +75,9 @@ def import_document(args):
 
 def import_source(args,s):
     LOG.debug("Source: %s"%s)
-    if args.doi:
+    if getattr(args,'manuscript_of',None):
+        cmd.import_manuscript(s,args.manuscript_of)
+    elif args.doi:
         cmd.import_file(s,args.doi)
     elif args.method=="file":
         cmd.import_file(s)
@@ -234,6 +243,10 @@ if __name__ == "__main__":
     parser_import.add_argument('--doi',metavar='DOI',
                                help="The DOI of a PDF file, instead of looking for one in it.  "
                                     "It is checked against the PDF's first pages")
+    parser_import.add_argument('--manuscript-of',metavar='DOI',dest='manuscript_of',
+                               help="The PDF file is the author's manuscript of the paper with this DOI, "
+                                    "and has no DOI of its own.  It is kept as its own entry, "
+                                    "linked to the paper, and checked against the PDF's first pages")
     parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII, -t title', nargs='+')
     parser_import.set_defaults(cmd='import',func=import_document)
 

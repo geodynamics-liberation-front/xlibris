@@ -70,6 +70,9 @@ def bibtex_fields(article):
         fields+=[('series',series),
                  ('volume',issue.volume),
                  ('publisher',issue.publisher)]
+    elif article.type==xlstore.PREPRINT:
+        # Posted on a server such as arXiv, which stands as its journal
+        fields+=[('howpublished',journal.title)]
     else:
         fields+=[('journal',journal.title),
                  ('volume',issue.volume),
@@ -81,14 +84,20 @@ def bibtex_fields(article):
              ('year',pub.year)]
     if article.type in BOOK_LIKE:
         fields.append(('isbn',issue.isbn))
-    fields+=[('url',article.url),
-             ('doi',article.doi)]
+    fields+=[('url',article.url)]
+    if article.doi:
+        fields.append(('doi',article.doi))
+    if article.type==xlstore.MANUSCRIPT:
+        fields.append(('note','Author manuscript of doi:%s'%article.version_of))
+    elif article.type==xlstore.PREPRINT and article.version_of:
+        fields.append(('note','Preprint; published as doi:%s'%article.version_of))
     # Journal entries always carry journal and doi, as they did before
     keep=('journal','doi')
     return [(k,v) for k,v in fields if k in keep or v not in (None,'')]
 
 ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection',
-             xlstore.PROCEEDINGS_ARTICLE:'inproceedings',xlstore.PROCEEDINGS:'proceedings'}
+             xlstore.PROCEEDINGS_ARTICLE:'inproceedings',xlstore.PROCEEDINGS:'proceedings',
+             xlstore.PREPRINT:'misc',xlstore.MANUSCRIPT:'unpublished'}
 BOOK_LIKE=(xlstore.BOOK,xlstore.BOOK_CHAPTER,xlstore.PROCEEDINGS_ARTICLE,xlstore.PROCEEDINGS)
 ISO_DATES=re.compile(r'^\d{4}(-\d{2}){0,2}(/\d{4}(-\d{2}){0,2})?$')
 

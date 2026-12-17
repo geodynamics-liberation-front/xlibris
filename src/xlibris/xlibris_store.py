@@ -34,6 +34,11 @@ BOOK_CHAPTER='book-chapter'
 BOOK='book'
 PROCEEDINGS_ARTICLE='proceedings-article'
 PROCEEDINGS='proceedings'
+# Versions of a published paper: a preprint has a DOI of its own, from a
+# preprint server; an author's manuscript has none.  Both record the
+# published paper's DOI in version_of.
+PREPRINT='preprint'
+MANUSCRIPT='manuscript'
 
 # Roles a person has in an article
 AUTHOR='author'
@@ -147,10 +152,12 @@ class Issue(object):
         return "XLibrisIssue(vol %s, issue %s)" % (self.volume, self.issue)
 
 class Article(object):
-    def __init__(self,doi,title,url,filename,first_page,last_page,id=None,store=None,type=JOURNAL_ARTICLE):
+    def __init__(self,doi,title,url,filename,first_page,last_page,id=None,store=None,type=JOURNAL_ARTICLE,
+                 version_of=None):
         self.id=id
         self._store=store
         self.type=type
+        self.version_of=version_of
         self.doi=doi
         self.title=title
         self.url=url
@@ -233,7 +240,33 @@ class Article(object):
             object.__setattr__(self,name,value)
 
     def __str__(self):
+        if self.doi is None and self.version_of:
+            return "XLibrisArticle('%s', %s of doi:%s)" % (self.title, self.type, self.version_of)
         return "XLibrisArticle('%s', doi:%s)" % (self.title, self.doi)
+
+
+class FilenameView(object):
+    """
+    An article as format_filename sees it.  Settings files name PDFs after
+    the DOI, so an article without one, an author's manuscript, is shown
+    with 'manuscript-of-' and the published paper's DOI in its place.
+    """
+    def __init__(self,article):
+        object.__setattr__(self,'_article',article)
+
+    def __getattr__(self,name):
+        if name=='doi':
+            return filename_doi(self._article)
+        return getattr(self._article,name)
+
+
+def filename_doi(article):
+    """What stands for an article's DOI in its filename"""
+    if article.doi:
+        return article.doi
+    if article.version_of:
+        return '%s-of-%s'%(article.type,article.version_of)
+    raise ValueError('%s has neither a DOI nor a published version'%article)
 
 class Author(object):
     def __init__(self,given_name,surname,id=None,store=None):
@@ -436,10 +469,23 @@ class XLibrisStore(object):
         return self.article_from_row(self.db.get_article_from_author_by_title(author.id, title))
     def get_article_by_filename(self,filename):
         return self.article_from_row(self.db.get_article_by_filename(filename))
+    def get_article_by_doi(self,doi):
+        return self.article_from_row(self.db.get_article_by_doi(doi))
+    def get_article_versions(self,article_or_doi,type=None):
+        """The preprints and manuscripts of a published paper, given it or its DOI"""
+        doi=getattr(article_or_doi,'doi',article_or_doi)
+        if not doi:
+            return []
+        return [self.article_from_row(r) for r in self.db.get_article_versions(doi,type)]
+    def get_published_version(self,article):
+        """The published paper a preprint or manuscript is a version of, if it is in the library"""
+        if not article.version_of:
+            return None
+        return self.get_article_by_doi(article.version_of)
     def article_from_row(self,row):
         if row==None: return None
         return Article( row['doi'], row['title'], row['url'], row['filename'], row['first_page'], row['last_page'], id=row['id'], store=self,
-                        type=row['type'] or JOURNAL_ARTICLE)
+                        type=row['type'] or JOURNAL_ARTICLE, version_of=row['version_of'])
     def get_article_from_year(self,year):
         return [self.article_from_row(r) for r in self.db.get_article_from_year(year)]
     def remove_article(self,article):
@@ -459,14 +505,21 @@ class XLibrisStore(object):
         self.store_issue(article.issue)
         # Update the article
         if article.id == None:
-            article_row=self.db.get_article_by_doi(article.doi)
+            if article.doi:
+                article_row=self.db.get_article_by_doi(article.doi)
+            elif article.version_of:
+                # An author's manuscript is known by the paper it is of
+                rows=self.db.get_article_versions(article.version_of,article.type)
+                article_row=rows[0] if rows else None
+            else:
+                raise ValueError('%s has neither a DOI nor a published version'%article)
             if article_row:
                 article.id=article_row['id']
                 article._store=self
         if article.id != None:
-            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type,article.issue.id)
+            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type,article.issue.id,article.version_of)
         else:
-            article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id,article.type)
+            article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id,article.type,article.version_of)
             article._store=self
         # Update the publications
         if article._publications:

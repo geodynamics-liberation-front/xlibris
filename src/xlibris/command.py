@@ -286,6 +286,35 @@ def import_with_pdf_from_web(article,url=None):
         if os.path.exists(p):
             os.unlink(p)
 
+def _checked_article(f,doi_number):
+    """The article for a DOI given for a PDF, if the PDF shows its title"""
+    article=article_for_doi(doi_number)
+    if article!=None and not lookup.title_in_text(article.title,xpdf.first_pages_text(f)):
+        _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
+                           "    '%s'\n"
+                           "on its first pages, so it was not imported.  Check the DOI.\n"
+                           %(f,article.doi,article.title))
+        return None
+    return article
+
+def import_manuscript(f,published_doi):
+    """
+    Imports a PDF of an author's manuscript of a published paper: an entry
+    of its own, with no DOI, that records the published paper's DOI
+    """
+    LOG.debug("Importing '%s' as a manuscript of %s",f,published_doi)
+    article=_checked_article(f,published_doi)
+    if article==None:
+        return
+    if article.type in (xlstore.PREPRINT,xlstore.MANUSCRIPT):
+        _interaction.error("doi:%s is itself a %s, not a published paper, so %s was not imported.\n"
+                           %(article.doi,article.type,f))
+        return
+    article.version_of=article.doi
+    article.doi=None
+    article.type=xlstore.MANUSCRIPT
+    import_article(article,f)
+
 def import_file(f,doi_number=None):
     """
     Imports a PDF, finding its DOI in the PDF or, given doi_number, using
@@ -293,12 +322,8 @@ def import_file(f,doi_number=None):
     """
     LOG.debug("Importing file '%s'",f)
     if doi_number!=None:
-        article=article_for_doi(doi_number)
-        if article!=None and not lookup.title_in_text(article.title,xpdf.first_pages_text(f)):
-            _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
-                               "    '%s'\n"
-                               "on its first pages, so it was not imported.  Check the DOI.\n"
-                               %(f,article.doi,article.title))
+        article=_checked_article(f,doi_number)
+        if article==None:
             return
     else:
         article=get_article(f)
@@ -333,7 +358,7 @@ def import_article(article,f):
                            %(journal.title,journal.abbreviation))
     
     ext=os.path.splitext(f)[1]
-    filename=settings.settings.format_filename(article)+ext
+    filename=settings.settings.format_filename(xlstore.FilenameView(article))+ext
     LOG.debug("Formated filename: %s",filename)
     dest=os.path.abspath(os.path.join(settings.settings.doc_dir,filename))
     LOG.debug("Destination: %s",dest)

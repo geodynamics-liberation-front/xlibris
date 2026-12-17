@@ -124,8 +124,12 @@ def article_fields(article):
 def form(article):
     """The text an editor is opened on"""
     values = article_fields(article)
+    if article.doi:
+        identity = '# doi: %s (to change it, remove the article and import it again)' % article.doi
+    else:
+        identity = '# %s of doi:%s, with no DOI of its own' % (article.type, article.version_of)
     lines = ['# Editing %s' % article.filename,
-             '# doi: %s (to change it, remove the article and import it again)' % article.doi,
+             identity,
              '# Change the values after the colons and save.  Lines starting with #',
              '# are ignored, and unchanged fields are left alone.',
              '']
@@ -178,6 +182,9 @@ def changes(article, values):
         raise EditError('the title cannot be empty')
     if 'year' in changed and not re.fullmatch(r'\d{4}', changed['year']):
         raise EditError("year '%s' is not a four digit year" % changed['year'])
+    if 'type' in changed and article.type in (xlstore.PREPRINT, xlstore.MANUSCRIPT):
+        raise EditError("a %s keeps its type; import the published paper as its own entry"
+                        % article.type)
     if 'type' in changed and changed['type'] not in TYPES:
         raise EditError("type '%s' is not one of %s" % (changed['type'], ', '.join(TYPES)))
     if 'journal' in changed and changed['journal'] == '':
@@ -276,7 +283,7 @@ def moved_issue(old, changed):
 def rename(store, settings, article):
     """Renames an article's PDF to the name format_filename now gives it"""
     old = article.filename
-    new = settings.format_filename(article) + os.path.splitext(old)[1]
+    new = settings.format_filename(xlstore.FilenameView(article)) + os.path.splitext(old)[1]
     if new == old:
         return None
     src = os.path.join(settings.doc_dir, old)

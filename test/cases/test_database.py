@@ -48,8 +48,8 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(self.query('SELECT id, journal_id, volume, issue, title, conference, '
                                     'conference_location, conference_date FROM issue ORDER BY id'),
                          [(1, 10, '36', '1', '', '', '', ''), (2, 11, '470', '7335', '', '', '', '')])
-        self.assertEqual(self.query('SELECT id, doi, title, filename, issue_id, type FROM article'),
-                         [(5, '10.1/a', 'A', 'a.pdf', 2, 'journal-article')])
+        self.assertEqual(self.query('SELECT id, doi, title, filename, issue_id, type, version_of FROM article'),
+                         [(5, '10.1/a', 'A', 'a.pdf', 2, 'journal-article', None)])
         self.assertEqual(self.query('SELECT article_id, author_id, author_position, role FROM author_article'),
                          [(5, 7, 0, 'author')])
         self.assertEqual(self.query('PRAGMA integrity_check'), [('ok',)])
