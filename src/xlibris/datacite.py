@@ -20,6 +20,10 @@ SEARCH_ROWS = 5
 PAPER_TYPES = ('Text', 'JournalArticle', 'Preprint', 'Report', 'ConferencePaper',
                'BookChapter', 'Book', 'Dissertation')
 PREPRINT_SERVERS = ('arxiv',)
+# A record's own name for its kind (resourceType), as repositories give it:
+# 'Doctoral Thesis', 'Master Thesis', 'Dissertation'
+_THESIS = re.compile(r'thesis|dissertation|doctoral', re.I)
+_NOT_DOCTORAL = re.compile(r'master|bachelor|diplom|licentiate', re.I)
 
 
 def fetch(doi_number):
@@ -101,9 +105,15 @@ def parse(text, doi_number=None):
         article.authors.append(person(creator))
     year, month, day = date_of(attributes)
     article.add_publication(Publication('online', year, month, day))
+    resource = (attributes.get('types') or {}).get('resourceType') or ''
     if kind == 'Preprint' or publisher.lower() in PREPRINT_SERVERS:
         article.type = xlstore.PREPRINT
         article.version_of = published_version(attributes, doi)
+    elif kind == 'Dissertation' or _THESIS.search(resource):
+        # The university, its publisher, stands as the journal: BibTeX's school
+        article.type = xlstore.MASTERS_THESIS if _NOT_DOCTORAL.search(resource) else xlstore.PHD_THESIS
+    elif kind == 'Report' or resource.lower().startswith('report'):
+        article.type = xlstore.REPORT
     return article
 
 

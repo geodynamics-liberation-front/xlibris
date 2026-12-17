@@ -121,6 +121,29 @@ class PreprintMarksTests(DuplicateTest):
                                      'Geology, v. 23, p. 987-990, November 1995'))
         self.assertIsNone(xpdf.preprint_marks(pdf(PROXY_PDF)))
 
+    def test_a_thesis_title_page(self):
+        self.assertIsNone(self.marks('A dissertation submitted to', 'ETH Zurich', 'for the degree of',
+                                     'Doctor of Sciences'))
+        self.assertIsNone(self.marks('Thesis submitted to the University of Leeds'))
+        self.assertIsNone(self.marks('submitted to the Faculty of the Graduate School of the',
+                                     'University of Minnesota in partial fulfillment of the requirements'))
+        # A paper submitted to a journal still is a mark
+        self.assertEqual(self.marks('This thesis chapter was published.', 'Submitted to Nature'),
+                         '"submitted to"')
+
+    def test_a_thesis_entry_is_not_listed(self):
+        page = xpdf.simple_pdf(['Seismic tremors and magma wagging during explosive volcanism',
+                                'Submitted to the Faculty of Graduate Studies'])
+        self.addCleanup(os.unlink, page)
+        article = fixtures.parse_fixture(PROXY_DOI)
+        cmd.import_article(article, page)
+        self.assertEqual(len(xdup.find()['looks_like_preprint']), 1)
+        db = self.settings.store.db
+        paper = self.entry(PROXY_DOI)
+        db.update_article(paper.id, paper.doi, paper.title, paper.url, paper.filename, paper.first_page,
+                          paper.last_page, 'phd-thesis', paper.issue.id, paper.version_of, paper.pdf_title)
+        self.assertEqual(xdup.find()['looks_like_preprint'], [])
+
     def test_the_preprint_doi_printed(self):
         path = xpdf.simple_pdf(['https://doi.org/10.31223/X51K5G'])
         self.addCleanup(os.unlink, path)

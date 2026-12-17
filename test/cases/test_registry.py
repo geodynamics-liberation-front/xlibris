@@ -66,6 +66,33 @@ class DataCiteTests(unittest.TestCase):
         record['data']['attributes']['types']['resourceTypeGeneral'] = 'Dataset'
         self.assertIsNone(datacite.parse(json.dumps(record), ZENODO))
 
+    def record(self, kind, resource, publisher='ETH Zurich'):
+        record = json.loads(read(fixtures.DATACITE_DIR, ZENODO))
+        attributes = record['data']['attributes']
+        attributes['types'] = {'resourceTypeGeneral': kind, 'resourceType': resource}
+        attributes['publisher'] = publisher
+        attributes.pop('container', None)
+        return datacite.parse(json.dumps(record), ZENODO)
+
+    def test_theses(self):
+        for kind, resource, wanted in (('Dissertation', '', xlstore.PHD_THESIS),
+                                       ('Text', 'Doctoral Thesis', xlstore.PHD_THESIS),
+                                       ('Text', 'Master Thesis', xlstore.MASTERS_THESIS),
+                                       ('Dissertation', 'Bachelor Thesis', xlstore.MASTERS_THESIS)):
+            a = self.record(kind, resource)
+            self.assertEqual(a.type, wanted, (kind, resource))
+            # The university is the school
+            self.assertEqual(a.issue.journal.title, 'ETH Zurich')
+
+    def test_reports(self):
+        self.assertEqual(self.record('Report', '').type, xlstore.REPORT)
+        self.assertEqual(self.record('Text', 'Report').type, xlstore.REPORT)
+
+    def test_other_text_stays_an_article(self):
+        self.assertEqual(self.record('Text', 'Journal Article').type, xlstore.JOURNAL_ARTICLE)
+        # A preprint server's record is a preprint whatever else it says
+        self.assertEqual(self.record('Preprint', 'Dissertation').type, xlstore.PREPRINT)
+
     def test_names(self):
         self.assertEqual(vars_of(datacite.person({'name': 'Gray, Timothy'})), ('Timothy', 'Gray'))
         self.assertEqual(vars_of(datacite.person({'name': 'Timothy Stephen Gray'})),

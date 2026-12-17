@@ -142,7 +142,9 @@ def find(articles=None):
             found['same_file'].append(group)
     published_ids = {p.id for p, v in found['published']}
     for a in articles:
-        if a.type in (xlstore.PREPRINT, xlstore.MANUSCRIPT) or not a.doi or a.id in published_ids:
+        # A thesis is submitted to its university, and says so
+        if a.type in (xlstore.PREPRINT, xlstore.MANUSCRIPT, xlstore.PHD_THESIS, xlstore.MASTERS_THESIS) \
+                or not a.doi or a.id in published_ids:
             continue
         versions = [v for v in articles if v.version_of and same_doi(v.version_of, a.doi)]
         try:

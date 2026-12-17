@@ -164,6 +164,11 @@ _PREPRINT_MARKS=[
                                r'|manuscript\s+(draft|version|submitted|under\s+review|in\s+preparation))\b',re.I)),
 ]
 
+# How a thesis says it was submitted, which is not a mark of a preprint:
+# 'A dissertation submitted to ETH Zurich for the degree of ...'
+_THESIS_SUBMISSION=re.compile(r'\b(dissertation|thesis)\s+(is\s+)?submitted\s+to\b'
+                              r'|\bsubmitted\s+to\b[^.]{0,200}?\b(for\s+the\s+degree|in\s+partial\s+fulfil)',re.I)
+
 def preprint_marks(pdf,version_doi=None):
     """
     Why the PDF looks like a preprint or an author's manuscript, from its
@@ -172,6 +177,7 @@ def preprint_marks(pdf,version_doi=None):
     it.  None when nothing marks it as one.
     """
     text=' '.join(first_pages_text(pdf,1).split())
+    text=_THESIS_SUBMISSION.sub(' ',text)
     if version_doi and version_doi.lower() in text.lower():
         return 'the preprint\'s DOI, %s'%version_doi
     for reason,pattern in _PREPRINT_MARKS:
