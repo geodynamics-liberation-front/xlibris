@@ -301,6 +301,15 @@ the papers already in the library: one request a paper, and one to
 OpenAlex per 50 papers.  Where a record disagrees with the library it is
 reported, and nothing is changed.
 
+`xlibris orcid --check` asks orcid.org itself about each ORCID the library
+has, one request a person, and reports an ORCID deprecated in favour of
+another (as when someone has two accounts and closes one), one with no
+record or deactivated, and a record whose family name is none of the
+person's spellings: a mistake in a paper's record, or a changed name.
+`--check --fix` replaces each deprecated ORCID with the one orcid.org gives,
+recorded as from orcid.org, which no paper's record replaces; one another
+person already has is only reported, as they may be one person.
+
 Each paper's author is placed with a person by, in order: their ORCID;
 being the only person of the name; of several, the one who has published
 with the paper's other authors; otherwise a guess, the one with most

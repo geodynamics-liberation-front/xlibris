@@ -15,8 +15,9 @@ guessed can be listed and what the operator decided is never undone.
 import re
 import unicodedata
 
-# Where an ORCID came from, most trusted first
-ORCID_SOURCES = ('crossref', 'datacite', 'doi.org', 'openalex')
+# Where an ORCID came from, most trusted first: orcid.org's own word that
+# a deprecated ORCID is now another (xlibris orcid --check --fix)
+ORCID_SOURCES = ('orcid.org', 'crossref', 'datacite', 'doi.org', 'openalex')
 
 # How a paper's author was placed with a person
 PLACED_BY = {

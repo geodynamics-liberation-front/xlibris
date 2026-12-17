@@ -26,6 +26,8 @@ MIN_INTERVAL = 0.25
 HOST_INTERVALS = {
     'export.arxiv.org': 3.0,
     'arxiv.org': 3.0,
+    # ORCID's public API allows far more; a check of every person needn't hurry
+    'pub.orcid.org': 0.5,
 }
 # Times a request is retried when a service is busy, and the longest wait
 MAX_RETRIES = 3
@@ -45,7 +47,11 @@ EMAIL = re.compile(r'^[^@\s;()<>]+@[^@\s;()<>]+\.[^@\s;()<>]+$')
 
 
 class ServiceError(Exception):
-    pass
+    """A service couldn't be reached or refused: code and body, its answer's, if it gave one"""
+    def __init__(self, message, code=None, body=None):
+        Exception.__init__(self, message)
+        self.code = code
+        self.body = body
 
 
 def set_user_email(address):
@@ -139,7 +145,12 @@ def open_url(url, accept=None):
                 time.sleep(wait)
                 attempt += 1
                 continue
-            raise ServiceError('%s answered %s %s' % (urllib.parse.urlsplit(url).netloc, e.code, e.reason))
+            try:
+                body = e.read().decode('utf-8', 'replace')
+            except Exception:
+                body = None
+            raise ServiceError('%s answered %s %s' % (urllib.parse.urlsplit(url).netloc, e.code, e.reason),
+                               e.code, body)
         except (urllib.error.URLError, OSError) as e:
             raise ServiceError('%s could not be reached: %s'
                                % (urllib.parse.urlsplit(url).netloc, getattr(e, 'reason', e)))

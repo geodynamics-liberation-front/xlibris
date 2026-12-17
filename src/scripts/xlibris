@@ -214,9 +214,28 @@ def orcid(args):
     import xlibris.registry as registry
     import xlibris.settings as xsettings
     store=xsettings.settings.store
+    if getattr(args,'check',False):
+        import xlibris.orcid as xorcid
+        if args.backfill:
+            sys.stderr.write('Give --backfill or --check, not both.\n')
+            sys.exit(2)
+        # Each change saved as it is made, so the library isn't held for the lookups
+        found,fixed=xorcid.check(store,sys.stdout,fix=args.fix)
+        for line in found:
+            sys.stdout.write('  %s\n'%line)
+        if fixed:
+            sys.stdout.write('%d ORCID%s replaced.\n'%(fixed,'' if fixed==1 else 's'))
+        if not found:
+            sys.stdout.write('Every ORCID agrees with orcid.org.\n')
+        if len(found)>fixed:
+            sys.exit(1)
+        return
+    if args.fix:
+        sys.stderr.write('--fix is for --check.\n')
+        sys.exit(2)
     if not args.backfill:
         sys.stderr.write('Give --backfill to ask CrossRef, DataCite and OpenAlex for the ORCIDs '
-                         "of the library's authors.\n")
+                         "of the library's authors, or --check to ask orcid.org about those it has.\n")
         sys.exit(2)
     given,conflicts=xauthors.backfill(store,registry.get_article_from_doi,openalex.works_for,sys.stdout)
     sys.stdout.write('Gave %d %s an ORCID.\n'%(given,'person' if given==1 else 'people'))
@@ -590,8 +609,14 @@ if __name__ == "__main__":
                     "request a paper) and then OpenAlex (one request per 50 papers) for its authors' "
                     "ORCIDs, and gives them to the people who have none.  Matched by position and "
                     "surname on each paper.  Where a record disagrees with the library, it is reported "
-                    "and nothing is changed.  Imports do this for each new paper.")
+                    "and nothing is changed.  Imports do this for each new paper.  With --check, asks "
+                    "orcid.org about each ORCID the library has (one request a person) and reports "
+                    "one deprecated in favour of another, one with no record, and a record whose "
+                    "family name is none of the person's.")
     parser_orcid.add_argument('--backfill',action='store_true',help='Look up every paper in the library')
+    parser_orcid.add_argument('--check',action='store_true',help="Ask orcid.org about the library's ORCIDs")
+    parser_orcid.add_argument('--fix',action='store_true',
+        help='With --check, replace each deprecated ORCID by the one orcid.org says it is now')
     parser_orcid.set_defaults(cmd='orcid',func=orcid)
 
     parser_authors = subparsers.add_parser('authors', help='Show authors: spellings, ORCIDs, papers',

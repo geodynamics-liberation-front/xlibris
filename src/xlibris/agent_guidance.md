@@ -108,8 +108,8 @@ preprint's or manuscript's PDF.
   of several people of a name by a guess: report those too.  Never run
   `xlibris alias`, `different` or `assign`: who is who is the operator's
   decision.  `xlibris authors NAME` shows what the library knows of a
-  person, and `xlibris orcid --backfill` makes hundreds of requests, so
-  run it only when the operator asks.
+  person, and `xlibris orcid --backfill` and `xlibris orcid --check` make
+  hundreds of requests, so run them only when the operator asks.
 - A placeholder stands in for a paper whose PDF the library doesn't
   have.  When the library holds its preprint or manuscript, the
   placeholder's later pages are that version, not the published paper:
