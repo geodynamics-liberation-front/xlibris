@@ -38,6 +38,7 @@ _xlibris() {
 					overrides\:List\ entries\ imported\ with\ other\ check\ settings \
 					duplicates\:List\ what\ the\ library\ holds\ twice \
 					lint\:Check\ the\ library\'s\ files\ against\ its\ entries \
+					wanted\:List\ the\ papers\ held\ only\ as\ a\ placeholder \
 					merge\:Merge\ two\ entries\ for\ one\ paper \
 					placeholder\:Replace\ a\ published\ paper\'s\ PDF\ with\ a\ placeholder \
 					downgrade\:Take\ the\ database\ back\ for\ an\ older\ xlibris \

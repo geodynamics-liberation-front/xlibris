@@ -182,6 +182,14 @@ what there is to read. Its text is still not searched as the paper's, and
 importing the paper's PDF replaces it. A placeholder is made again when a
 version of its paper is imported or removed.
 
+    xlibris wanted [--open-access]
+
+lists the papers held only as a placeholder, each with its title, year,
+doi.org link, and the version its placeholder shows. Download one, then
+`xlibris import FILE` puts it in place of the placeholder. `--open-access`
+asks Unpaywall for a legal copy of each (one request a paper, and only
+with `user_email` set); `--json` prints the list for programs.
+
 A preprint server keeps one DOI for all of a preprint's versions, so its
 record takes the newest title while an older PDF still prints the old one,
 and the title check refuses it. When the DOI is a preprint's and all its

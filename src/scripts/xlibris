@@ -333,6 +333,10 @@ def duplicates(args):
         n=xdup.repair(found,sys.stdout)
         sys.stdout.write('%d published paper%s now a placeholder.\n'%(n,' is' if n==1 else 's are'))
 
+def wanted(args):
+    import xlibris.wanted as xwanted
+    xwanted.report(sys.stdout,open_access=args.open_access,as_json=args.json)
+
 def lint(args):
     import xlibris.lint as xlint
     found=xlint.find(ignore_affirmed=getattr(args,'ignore_affirmed',False))
@@ -715,6 +719,16 @@ if __name__ == "__main__":
     parser_lint.add_argument('--ignore-affirmed',dest='ignore_affirmed',action='store_true',
         help='List people affirmed different too, when they may be one, to check what was affirmed')
     parser_lint.set_defaults(cmd='lint',func=lint)
+
+    parser_wanted = subparsers.add_parser('wanted', help="List the papers held only as a placeholder",
+        description="Lists the papers whose PDF the library doesn't have, held as a placeholder: each "
+                    "with its title, year, doi.org link, and the preprint or manuscript its placeholder "
+                    "shows.  Download one, then xlibris import FILE puts it in place of the placeholder.")
+    parser_wanted.add_argument('--open-access',dest='open_access',action='store_true',
+        help="Ask Unpaywall for a legal open-access copy of each: one request a paper, and only with "
+             "the user_email setting")
+    parser_wanted.add_argument('--json',action='store_true',help='Print the list as JSON')
+    parser_wanted.set_defaults(cmd='wanted',func=wanted)
 
     parser_overrides = subparsers.add_parser('overrides', help='List entries imported with other check settings',
         description="Lists the entries imported with --title-match, --author-match or --check-pages "

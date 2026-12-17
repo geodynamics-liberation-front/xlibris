@@ -160,3 +160,55 @@ class LintTests(PlaceholderTest):
     def test_an_up_to_date_placeholder_is_not_listed(self):
         self.paper_with_manuscript()
         self.assertEqual(xlint.find()['placeholders'], [])
+
+
+class WantedTests(PlaceholderTest):
+    def report(self, **kw):
+        import xlibris.wanted as xwanted
+        out = io.StringIO()
+        n = xwanted.report(out, **kw)
+        return n, out.getvalue()
+
+    def test_a_placeholder_is_listed_until_its_pdf_is_imported(self):
+        import xlibris.wanted as xwanted
+        paper, manuscript = self.paper_with_manuscript()
+        self.assertEqual([a.id for a in xwanted.find()], [paper.id])
+        n, out = self.report()
+        self.assertEqual(n, 1)
+        self.assertIn('  %s\n' % paper.filename, out)
+        self.assertIn('https://doi.org/%s' % PROXY_DOI, out)
+        self.assertIn("shows its author's manuscript %s" % manuscript.filename, out)
+        # Neither the manuscript, nor an entry without a DOI, is wanted
+        self.assertNotIn('  %s\n' % manuscript.filename, out)
+        cmd.import_file(self.copy(mark='published'), PROXY_DOI)
+        self.assertEqual(xwanted.find(), [])
+        self.assertEqual(self.report(), (0, 'No placeholders: the library has a PDF of every paper with a DOI.\n'))
+
+    def test_open_access_is_asked_only_with_an_email(self):
+        import xlibris.client as client
+        import xlibris.unpaywall as unpaywall
+        from . import fixtures
+        self.paper_with_manuscript()
+        asked = []
+        with mock.patch.object(client, 'user_email', None):
+            _, out = self.report(open_access=True, oa_lookup=lambda doi: asked.append(doi))
+        self.assertEqual(asked, [])
+        self.assertIn('only asked with the user_email setting', out)
+        record = open(os.path.join(fixtures.TEST_DIR, 'fixtures', 'unpaywall', '10.1371%2Fjournal.pmed.0020124.json')).read()
+        with mock.patch.object(client, 'user_email', 'reader@example.org'), \
+                mock.patch.object(unpaywall, 'fetch', lambda doi: asked.append(doi) or record):
+            _, out = self.report(open_access=True)
+        self.assertEqual(asked, [PROXY_DOI])
+        self.assertRegex(out, r'open access: https?://\S+')
+        with mock.patch.object(client, 'user_email', 'reader@example.org'):
+            _, out = self.report(open_access=True, oa_lookup=lambda doi: '')
+        self.assertIn('no open-access copy known to Unpaywall', out)
+
+    def test_json(self):
+        import json
+        paper, manuscript = self.paper_with_manuscript()
+        _, out = self.report(as_json=True)
+        [entry] = json.loads(out)
+        self.assertEqual((entry['filename'], entry['doi'], entry['shows'], entry['shows_kind']),
+                         (paper.filename, PROXY_DOI, manuscript.filename, "author's manuscript"))
+        self.assertNotIn('open_access', entry)

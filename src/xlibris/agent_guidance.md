@@ -113,7 +113,9 @@ preprint's or manuscript's PDF.
 - A placeholder stands in for a paper whose PDF the library doesn't
   have.  When the library holds its preprint or manuscript, the
   placeholder's later pages are that version, not the published paper:
-  say so when you quote from one.
+  say so when you quote from one.  `xlibris wanted` lists the papers held
+  only as a placeholder; `--open-access` makes a request a paper, so run
+  it only when the operator asks.
 
 ### A retitled preprint
 
