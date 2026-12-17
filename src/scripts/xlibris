@@ -272,7 +272,7 @@ def lint(args):
     import xlibris.lint as xlint
     found=xlint.find()
     problems=xlint.report(found,sys.stdout)
-    if args.fix and found['unused']:
+    if args.fix and found['copies']:
         n=xlint.fix(found,sys.stdout)
         sys.stdout.write('%d file%s removed.\n'%(n,'' if n==1 else 's'))
         problems-=n
@@ -594,10 +594,12 @@ if __name__ == "__main__":
     parser_duplicates.set_defaults(cmd='duplicates',func=duplicates)
 
     parser_lint = subparsers.add_parser('lint', help="Check the library's files against its entries",
-        description="Lists files in the library's documents folder that no entry names, and entries "
-                    "whose file is missing, changing nothing.  The exit status is 1 when it finds any.")
+        description="Lists, changing nothing, the files in the library's documents folder that no entry "
+                    "names, sorted into extra copies of files the library holds, other versions of an "
+                    "entry's PDF, and PDFs not in the library; and entries whose file is missing.  The "
+                    "exit status is 1 when it finds any.")
     parser_lint.add_argument('--fix',action='store_true',
-        help='Remove the files no entry names.  A missing file is only reported.')
+        help='Remove the extra copies.  The rest is only reported, with the command to import it.')
     parser_lint.set_defaults(cmd='lint',func=lint)
 
     parser_overrides = subparsers.add_parser('overrides', help='List entries imported with other check settings',

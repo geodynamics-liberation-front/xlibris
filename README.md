@@ -227,16 +227,24 @@ A threshold of 0 accepts anything. The entry records the settings and the
 scores, and `xlibris overrides` lists such entries. Agents are told to use
 these only for a file you have named.
 
-### Files no entry names
+### Checking the library's files
 
     xlibris lint
 
-lists, changing nothing, files in the documents folder that no entry
-names, such as an entry's old file that an older xlibris left behind when
-an import renamed the entry, and entries whose file is missing.  The exit
-status is 1 when it finds any.  `xlibris lint --fix` removes the files no
-entry names; a missing file is only reported.  An import that renames an
-entry now removes its old file itself.
+lists, changing nothing, the files in the documents folder that no entry
+names, and entries whose file is missing.  The exit status is 1 when it
+finds any.  The unnamed files are sorted:
+
+- extra copies of files the library holds, such as an entry's old file
+  that an older xlibris left behind when an import renamed the entry;
+- other versions of an entry's PDF: named for its DOI, with other bytes,
+  such as a scan from before it was OCR'd.  Import one to use it instead
+  of the entry's file, or delete it;
+- PDFs not in the library, to import.
+
+`xlibris lint --fix` removes the extra copies only, and the rest is
+reported with the command to import it.  An import that renames an entry
+now removes its old file itself.
 
 ### What the library holds twice
 
