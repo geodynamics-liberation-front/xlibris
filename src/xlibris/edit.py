@@ -287,6 +287,9 @@ def moved_issue(old, changed):
 def rename(store, settings, article):
     """Renames an article's PDF to the name format_filename now gives it"""
     old = article.filename
+    if xlstore.NO_DOI + '-' in (old or '') and not article.doi:
+        # An entry without a DOI keeps the name it was given at import
+        return None
     new = settings.format_filename(xlstore.FilenameView(article)) + os.path.splitext(old)[1]
     if new == old:
         return None

@@ -46,7 +46,38 @@ def guess_source(s):
     else:
         raise ValueError("Unknow source '%s'" % s)
 
+NODOI_DETAILS=('title','authors','year','container','publisher','place','date','volume','issue',
+              'pages','degree','ids','url','supplement_of')
+
+def import_nodoi(args):
+    import xlibris.nodoi as xnodoi
+    if args.doi or getattr(args,'manuscript_of',None) or getattr(args,'pdf_title',None) \
+            or getattr(args,'doi_printed',False):
+        sys.stderr.write("--no-doi is for a document without a DOI: not with --doi or --manuscript-of.\n")
+        sys.exit(2)
+    if len(args.source)!=1 or not os.path.isfile(args.source[0]):
+        sys.stderr.write("--no-doi imports a single PDF file.\n")
+        sys.exit(2)
+    cmd.import_tags=tuple(args.tags or ())
+    try:
+        stored=xnodoi.import_document(args.source[0],args.no_doi,args.title,args.authors,args.year,
+                                      container=args.container,publisher=args.publisher,place=args.place,
+                                      date=args.date,volume=args.volume,issue=args.issue,pages=args.pages,
+                                      degree=args.degree or 'phd',ids=args.ids,url=args.url,
+                                      supplement_of=args.supplement_of)
+    except xnodoi.NoDoiError as e:
+        sys.stderr.write('xlibris import --no-doi: %s\n'%e)
+        sys.exit(2)
+    if stored is None:
+        sys.exit(1)
+
 def import_document(args):
+    if getattr(args,'no_doi',None):
+        return import_nodoi(args)
+    given=[name for name in NODOI_DETAILS if getattr(args,name,None)]
+    if given:
+        sys.stderr.write("--%s goes with --no-doi.\n"%given[0].replace('_','-'))
+        sys.exit(2)
     LOG.debug("Import document")
     LOG.debug("Method: %s", args.method)
     LOG.debug("Source(s): %s", args.source)
@@ -196,6 +227,31 @@ def page(args):
     if not xsearch.page_text(os.path.basename(args.source),args.pages):
         sys.exit(1)
 
+def nodoi_report(args):
+    import xlibris.nodoi as xnodoi
+    xnodoi.report(find=args.find,as_json=args.json)
+
+def set_doi(args):
+    import xlibris.nodoi as xnodoi
+    if xnodoi.set_doi(os.path.basename(args.source),args.doi) is None:
+        sys.exit(1)
+
+def find_doi(args):
+    import xlibris.nodoi as xnodoi
+    if not xnodoi.find_doi(' '.join(args.title),as_json=args.json):
+        sys.exit(1)
+
+def downgrade(args):
+    import xlibris.xlibris_db as xldb
+    import xlibris.settings as xsettings
+    try:
+        backup=xldb.downgrade(xsettings.settings.db_file,args.version)
+    except xldb.DowngradeError as e:
+        sys.stderr.write('xlibris downgrade: %s\n'%e)
+        sys.exit(1)
+    sys.stdout.write('The database is at schema version %d%s.\n'
+                     %(args.version,', backup at %s'%backup if backup else ' already'))
+
 def mount(args):
     mountpoint=os.path.abspath(args.mountpoint or settings.mountpoint_dir)
     options=[o for opts in args.options for o in opts.split(',') if o]
@@ -293,6 +349,34 @@ if __name__ == "__main__":
                                help="The PDF file is the author's manuscript of the paper with this DOI, "
                                     "and has no DOI of its own.  It is kept as its own entry, "
                                     "linked to the paper, and checked against the PDF's first pages")
+    nodoi_group = parser_import.add_argument_group('a document without a DOI',
+        "Only when the document has no DOI with any registrar: see agent-guidance.  The title and at "
+        "least one author's surname must be on the PDF's first pages.")
+    nodoi_group.add_argument('--no-doi',metavar='KIND',dest='no_doi',
+        choices=['thesis','abstract','report','chapter','lecture-notes','article','manuscript','supplement'],
+        help='Import the PDF as a document of this kind without a DOI: thesis, abstract, report, chapter, '
+             'lecture-notes, article, manuscript or supplement')
+    nodoi_group.add_argument('--title',help='Its title, as printed')
+    nodoi_group.add_argument('--author',dest='authors',action='append',metavar='"SURNAME, GIVEN"',
+        help='An author, in order; give it once for each')
+    nodoi_group.add_argument('--year',help='The year it was published, presented or submitted')
+    nodoi_group.add_argument('--in',dest='container',metavar='NAME',
+        help='Where it was published or held: the university (thesis), meeting (abstract), institution '
+             'or report series (report), book (chapter), journal (article), course or collection '
+             '(lecture notes, optional) or where it was submitted (manuscript, optional)')
+    nodoi_group.add_argument('--publisher',help='Its publisher, as for a chapter or report')
+    nodoi_group.add_argument('--place',help="The meeting's place, or the university's town")
+    nodoi_group.add_argument('--date',help="The meeting's dates, as 2007-05-19/2007-05-24 or as text")
+    nodoi_group.add_argument('--volume')
+    nodoi_group.add_argument('--issue')
+    nodoi_group.add_argument('--pages',help='As 12-34')
+    nodoi_group.add_argument('--degree',choices=['phd','masters'],help='For a thesis: phd (the default) or masters')
+    nodoi_group.add_argument('--id',dest='ids',action='append',metavar='SCHEME:VALUE',
+        help='A permanent identifier: handle:, urn:, isbn:, report: or abstract:, such as '
+             'report:SAND92-1382 or "abstract:JpGU 2007 I128-P026"; no two entries can share one')
+    nodoi_group.add_argument('--url',help='Where it was found')
+    nodoi_group.add_argument('--supplement-of',dest='supplement_of',metavar='DOI',
+        help="For a supplement: its paper's DOI.  The paper need not be in the library")
     parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII, -t title', nargs='+')
     parser_import.set_defaults(cmd='import',func=import_document)
 
@@ -375,6 +459,33 @@ if __name__ == "__main__":
     parser_page.add_argument('source',help='The paper, by its file name')
     parser_page.add_argument('pages',nargs='+',type=int,metavar='PAGE',help='Page numbers, from 1')
     parser_page.set_defaults(cmd='page',func=page)
+
+    parser_nodoi = subparsers.add_parser('nodoi', help='List the entries without a DOI',
+        description="Lists every entry without a DOI, with its kind, details, identifiers and tags, "
+                    "so they can be reviewed or looked up again.")
+    parser_nodoi.add_argument('--find',metavar='TEXT',help='Only entries whose title, authors or identifiers contain TEXT')
+    parser_nodoi.add_argument('--json',action='store_true',help='Print them as JSON')
+    parser_nodoi.set_defaults(cmd='nodoi',func=nodoi_report)
+
+    parser_set_doi = subparsers.add_parser('set-doi', help='Give an entry without a DOI the DOI found for it',
+        description="Turns an entry without a DOI into an ordinary entry for DOI, keeping its tags and "
+                    "identifiers.  Refused when the DOI's record does not match the PDF, as for an import.")
+    parser_set_doi.add_argument('source',help='The entry, by its stored name')
+    parser_set_doi.add_argument('doi',help='Its DOI')
+    parser_set_doi.set_defaults(cmd='set-doi',func=set_doi)
+
+    parser_find_doi = subparsers.add_parser('find-doi', help='Look for the DOI of a title',
+        description="Looks a title up in CrossRef, then OpenAlex, then DataCite, and lists the works "
+                    "with close titles and their DOIs.  Exit status 1 when none is found.")
+    parser_find_doi.add_argument('title',nargs='+',help='The title, as printed')
+    parser_find_doi.add_argument('--json',action='store_true',help='Print them as JSON')
+    parser_find_doi.set_defaults(cmd='find-doi',func=find_doi)
+
+    parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
+        description="Takes the library's database back to schema version 3, for an xlibris from before "
+                    "entries without a DOI.  Refused while there are any; a backup is made first.")
+    parser_downgrade.add_argument('version',type=int,choices=[3])
+    parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',
         description='Mounts the library as a read-only filesystem. Does nothing if it is '

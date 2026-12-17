@@ -78,6 +78,9 @@ class LibraryTest(unittest.TestCase):
         for doi in dois:
             pdf = os.path.join(self.settings.download_dir, 'download.pdf')
             shutil.copy(os.path.join(fixtures.PDF_DIR, 'book.pdf'), pdf)
+            # A file of its own: the same file is never stored twice
+            with open(pdf, 'ab') as f:
+                f.write(('%% stands in for %s\n' % doi).encode())
             article = fixtures.parse_fixture(doi)
             cmd.import_article(article, pdf)
             filenames[doi] = article.filename

@@ -85,6 +85,48 @@ imported later is Geod. `xlibris edit FILE
 abbreviation=G3` changes it for the whole journal, and a settings file can
 define `abbreviate_journal(title)` to use its own rule.
 
+### Documents without a DOI
+
+Theses, meeting abstracts, reports, lecture notes and the like often have
+no DOI. Look for one first: `xlibris find-doi "TITLE"` asks CrossRef,
+OpenAlex and DataCite. When there is none, the document can be imported
+with its details given:
+
+    xlibris import --no-doi thesis --title "Effects of Plate Subduction on the Earth's Deep Water Cycles" \
+        --author "Rüpke, Lars Helmuth" --year 2004 --in "Christian-Albrechts-Universität zu Kiel" ruepke.pdf
+
+The kinds are `thesis` (`--degree masters` for a master's), `abstract`,
+`report`, `chapter`, `lecture-notes`, `article`, `manuscript` and
+`supplement`. `--in` is where it was published or held: the university,
+meeting, institution or report series, book or journal. `--place`,
+`--date`, `--publisher`, `--volume`, `--issue`, `--pages` and `--url` are
+optional. `--id` keeps a permanent identifier, `handle:`, `urn:`, `isbn:`,
+`report:` or `abstract:`, such as `--id report:SAND92-1382`; no two entries
+can share one, however it is written. A supplement names its paper with
+`--supplement-of DOI`, and is linked to it whether or not the paper is in
+the library.
+
+As for a DOI, the title and at least one author's surname must be on the
+PDF's first pages, or it is not imported. The stored name has
+`nodoi-` and part of the PDF's SHA-256 where a DOI would be, and the kind
+where the journal would be, as in `Rüpke-PhD-2004-nodoi-56cc35f4.pdf`; it
+is not changed when details are corrected with `xlibris edit`. In BibTeX
+they are `@phdthesis`, `@mastersthesis`, `@inproceedings` (abstracts),
+`@techreport`, `@incollection`, `@misc` (lecture notes and supplements),
+`@article` and `@unpublished`.
+
+`xlibris nodoi` lists every entry without a DOI, `--find TEXT` those whose
+title, authors or identifiers contain it. When a DOI turns up later,
+`xlibris set-doi FILE DOI` makes the entry an ordinary one, keeping its
+tags, if the DOI's record matches the PDF.
+
+No file is stored twice: importing a PDF that is already in the library,
+with a DOI or without, only adds the tags, and says which entry it is.
+
+These entries need the database's schema version 4, which adds a table of
+identifiers. `xlibris downgrade 3` takes the database back for an older
+xlibris, once there are no such entries.
+
 ### Searching the papers' text
 
 The text of each PDF is extracted, with `pdftotext`, when it is imported,

@@ -1,6 +1,7 @@
 """Preprints and author manuscripts: versions of a published paper."""
 import argparse
 import os
+import shutil
 
 from . import fixtures
 from .test_agent_import import AgentTest, load_script, pdf, PROXY_PDF, PROXY_DOI, OTHER_DOI
@@ -29,7 +30,12 @@ class ManuscriptTests(AgentTest):
 
     def test_the_published_paper_is_a_separate_entry(self):
         cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
-        cmd.import_manuscript(pdf(PROXY_PDF), PROXY_DOI)
+        # Another file: the same file is never stored twice
+        manuscript = os.path.join(self.settings.download_dir, 'manuscript.pdf')
+        shutil.copy(pdf(PROXY_PDF), manuscript)
+        with open(manuscript, 'ab') as f:
+            f.write(b'% the manuscript\n')
+        cmd.import_manuscript(manuscript, PROXY_DOI)
         rows = self.query('SELECT doi, type, version_of, filename FROM article ORDER BY id')
         self.assertEqual([(d, t, v) for d, t, v, _ in rows],
                          [(PROXY_DOI, 'journal-article', None), (None, 'manuscript', PROXY_DOI)])

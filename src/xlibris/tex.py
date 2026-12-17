@@ -73,6 +73,27 @@ def bibtex_fields(article):
     elif article.type==xlstore.PREPRINT:
         # Posted on a server such as arXiv, which stands as its journal
         fields+=[('howpublished',journal.title)]
+    elif article.type in (xlstore.PHD_THESIS,xlstore.MASTERS_THESIS):
+        fields+=[('school',journal.title),
+                 ('address',issue.conference_location)]
+    elif article.type==xlstore.REPORT:
+        fields+=[('institution',journal.title),
+                 ('number',identifier(article,'report')),
+                 ('pages',pages),
+                 ('publisher',issue.publisher)]
+    elif article.type==xlstore.ABSTRACT:
+        fields+=[('booktitle',journal.title),
+                 ('number',identifier(article,'abstract')),
+                 ('pages',pages)]
+    elif article.type==xlstore.LECTURE_NOTES:
+        fields+=[('howpublished','Lecture notes, %s'%journal.title
+                  if journal.title!='Lecture notes' else journal.title),
+                 ('publisher',issue.publisher)]
+    elif article.type==xlstore.SUPPLEMENT:
+        fields+=[('howpublished','Supplementary material')]
+    elif article.type==xlstore.MANUSCRIPT:
+        fields+=[('howpublished',journal.title if not article.version_of
+                  and journal.title!='Unpublished manuscripts' else '')]
     else:
         fields+=[('journal',journal.title),
                  ('volume',issue.volume),
@@ -80,18 +101,32 @@ def bibtex_fields(article):
                  ('pages',pages)]
     if article.type in (xlstore.PROCEEDINGS_ARTICLE,xlstore.PROCEEDINGS):
         fields+=conference_fields(issue,article)
+    if article.type==xlstore.ABSTRACT:
+        fields+=[('address',issue.conference_location),
+                 ('eventdate',issue.conference_date if ISO_DATES.match(issue.conference_date or '') else '')]
     fields+=[('month',month),
              ('year',pub.year)]
     if article.type in BOOK_LIKE:
-        fields.append(('isbn',issue.isbn))
+        fields.append(('isbn',issue.isbn or identifier(article,'isbn')))
+    elif identifier(article,'isbn'):
+        fields.append(('isbn',identifier(article,'isbn')))
     fields+=[('url',article.url)]
     if article.doi:
         fields.append(('doi',article.doi))
     notes=[]
-    if article.type==xlstore.MANUSCRIPT:
+    if article.type==xlstore.MANUSCRIPT and article.version_of:
         notes.append('Author manuscript of doi:%s'%article.version_of)
+    elif article.type==xlstore.MANUSCRIPT:
+        notes.append('Manuscript')
+    elif article.type==xlstore.SUPPLEMENT:
+        notes.append('Supplementary material to doi:%s'%article.version_of)
+    elif article.type==xlstore.ABSTRACT:
+        notes.append('Abstract')
     elif article.type==xlstore.PREPRINT and article.version_of:
         notes.append('Preprint; published as doi:%s'%article.version_of)
+    for scheme,prefix in (('handle','hdl:'),('urn','')):
+        if identifier(article,scheme):
+            notes.append(prefix+identifier(article,scheme))
     if article.pdf_title:
         notes.append('Titled {%s} on this copy'%article.pdf_title)
     if notes:
@@ -102,7 +137,19 @@ def bibtex_fields(article):
 
 ENTRY_TYPES={xlstore.BOOK:'book',xlstore.BOOK_CHAPTER:'incollection',
              xlstore.PROCEEDINGS_ARTICLE:'inproceedings',xlstore.PROCEEDINGS:'proceedings',
-             xlstore.PREPRINT:'misc',xlstore.MANUSCRIPT:'unpublished'}
+             xlstore.PREPRINT:'misc',xlstore.MANUSCRIPT:'unpublished',
+             xlstore.PHD_THESIS:'phdthesis',xlstore.MASTERS_THESIS:'mastersthesis',
+             xlstore.REPORT:'techreport',xlstore.ABSTRACT:'inproceedings',
+             xlstore.LECTURE_NOTES:'misc',xlstore.SUPPLEMENT:'misc'}
+
+def identifier(article,scheme):
+    """The value of an entry's identifier in a scheme, such as its report number, or ''"""
+    if article.doi or article.id is None or article._store is None:
+        return ''
+    for row in article._store.db.get_identifiers(article.id):
+        if row['scheme']==scheme:
+            return row['value']
+    return ''
 BOOK_LIKE=(xlstore.BOOK,xlstore.BOOK_CHAPTER,xlstore.PROCEEDINGS_ARTICLE,xlstore.PROCEEDINGS)
 ISO_DATES=re.compile(r'^\d{4}(-\d{2}){0,2}(/\d{4}(-\d{2}){0,2})?$')
 

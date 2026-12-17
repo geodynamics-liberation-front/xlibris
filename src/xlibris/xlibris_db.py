@@ -36,8 +36,11 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # user_version).  Raise it whenever a table changes, so that an older
 # xlibris refuses the database instead of rebuilding its tables to the old
 # layout and dropping what it doesn't know.
-# 1: as in xlibris 0.1.0.  2: article.version_of.  3: article.pdf_title
-SCHEMA_VERSION=3
+# 1: as in xlibris 0.1.0.  2: article.version_of.  3: article.pdf_title.
+# 4: the identifier table, and entries without a DOI (see downgrade)
+SCHEMA_VERSION=4
+# The kinds of entry that only schema 4 has: documents without a DOI
+SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement')
 
 
 class NewerDatabaseError(Exception):
@@ -51,6 +54,43 @@ def schema_version(db):
     conn=sqlite3.connect(db)
     try:
         return conn.execute('PRAGMA user_version').fetchone()[0]
+    finally:
+        conn.close()
+
+
+class DowngradeError(Exception):
+    pass
+
+
+def downgrade(db,to_version=3):
+    """
+    Takes a database back to schema version 3, for an xlibris from before
+    entries without a DOI: drops the identifier table.  Refused while the
+    library has entries only schema 4 knows; remove them first.  The
+    database is copied first, to <db>.<time>.bak.  Returns the backup.
+    """
+    if to_version!=3:
+        raise DowngradeError('Only a downgrade to schema version 3 is possible')
+    found=schema_version(db)
+    if found==3:
+        return None
+    if found!=4:
+        raise DowngradeError('%s is at schema version %d, not 4'%(db,found))
+    conn=sqlite3.connect(db)
+    try:
+        marks=','.join('?'*len(SCHEMA_4_TYPES))
+        rows=conn.execute('SELECT filename FROM article WHERE type IN (%s) '
+                          'OR (doi IS NULL AND version_of IS NULL) '
+                          'OR id IN (SELECT article_id FROM identifier)'%marks,SCHEMA_4_TYPES).fetchall()
+        if not rows and conn.execute('SELECT count(*) FROM identifier').fetchone()[0]:
+            rows=[('identifiers',)]
+        if rows:
+            raise DowngradeError('%d entries need schema 4: %s.  Remove them first.'
+                                 %(len(rows),', '.join(r[0] for r in rows)))
+        backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
+        shutil.copy2(db,backup)
+        conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; PRAGMA user_version=3; COMMIT;')
+        return backup
     finally:
         conn.close()
 
@@ -122,6 +162,14 @@ class XLibrisDB(Database):
                                 ('day','INTEGER'),
                                 ('media_type','TEXT'),
                                 ('UNIQUE','(article_id,media_type)')],
+        # Permanent identifiers other than DOIs, of entries without one: a
+        # handle, URN, ISBN, report number or meeting abstract number.
+        # normalized is the value as compared, so two entries can't share one
+        'identifier': [('article_id','INTEGER'),
+                       ('scheme','TEXT NOT NULL'),
+                       ('value','TEXT NOT NULL'),
+                       ('normalized','TEXT NOT NULL'),
+                       ('UNIQUE','(scheme,normalized)')],
         'tag': [('id','INTEGER PRIMARY KEY'),
                 ('name','TEXT UNIQUE')],
         'article_tag': [('article_id','INTEGER'),
@@ -171,6 +219,22 @@ class XLibrisDB(Database):
         finally:
             conn.close()
 
+
+#
+# Identifier Methods
+#
+    def add_identifier(self,article_id,scheme,value,normalized):
+        return self._insert('identifier',[article_id,scheme,value,normalized])
+    def get_identifiers(self,article_id):
+        return self._get_rows('identifier',{},{'article_id':article_id})
+    def get_identifier(self,scheme,normalized):
+        return self._get_row('identifier',equal={'scheme':scheme,'normalized':normalized})
+    def get_all_identifiers(self):
+        return self._get_rows('identifier',{},{})
+    def move_identifiers(self,from_article_id,to_article_id):
+        return self._update('identifier',{'article_id':to_article_id},{'article_id':from_article_id})
+    def del_identifiers(self,article_id):
+        self._delete('identifier',{'article_id':article_id})
 
 # 
 # Journal Methods

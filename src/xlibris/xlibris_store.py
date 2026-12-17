@@ -39,6 +39,16 @@ PROCEEDINGS='proceedings'
 # published paper's DOI in version_of.
 PREPRINT='preprint'
 MANUSCRIPT='manuscript'
+# Documents without a DOI (see nodoi): these, and books, chapters, journal
+# articles and manuscripts imported without one
+PHD_THESIS='phd-thesis'
+MASTERS_THESIS='masters-thesis'
+ABSTRACT='abstract'
+REPORT='report'
+LECTURE_NOTES='lecture-notes'
+SUPPLEMENT='supplement'
+# What stands for the DOI in the stored name of an entry without one
+NO_DOI='nodoi'
 
 # Roles a person has in an article
 AUTHOR='author'
@@ -258,13 +268,37 @@ class FilenameView(object):
     def __getattr__(self,name):
         if name=='doi':
             return filename_doi(self._article)
+        if name=='issue' and getattr(self._article,'nodoi_key',None):
+            return _KindIssue(self._article)
         return getattr(self._article,name)
+
+
+class _KindIssue(object):
+    """
+    The issue of an entry without a DOI, as format_filename sees it: its
+    journal's abbreviation is the kind of document, such as PhD or Report
+    """
+    def __init__(self,article):
+        self._article_issue=article.issue
+        self.journal=type('Kind',(),{'title':article.issue.journal.title,
+                                     'abbreviation':KIND_LABELS.get(article.type,'Doc')})()
+
+    def __getattr__(self,name):
+        return getattr(self._article_issue,name)
+
+
+# How the kind of a document without a DOI shows in its stored name
+KIND_LABELS={PHD_THESIS:'PhD',MASTERS_THESIS:'MSc',ABSTRACT:'Abstract',REPORT:'Report',
+             BOOK_CHAPTER:'Chapter',LECTURE_NOTES:'Notes',JOURNAL_ARTICLE:'Article',
+             MANUSCRIPT:'Manuscript',SUPPLEMENT:'Supplement',BOOK:'Book'}
 
 
 def filename_doi(article):
     """What stands for an article's DOI in its filename"""
     if article.doi:
         return article.doi
+    if getattr(article,'nodoi_key',None):
+        return '%s-%s'%(NO_DOI,article.nodoi_key)
     if article.version_of:
         return '%s-of-%s'%(article.type,article.version_of)
     raise ValueError('%s has neither a DOI nor a published version'%article)
@@ -493,6 +527,7 @@ class XLibrisStore(object):
     def remove_article(self,article):
         # Untag the article
         self.untag_article(article)
+        self.db.del_identifiers(article.id)
         # delete article publications
         self.db.del_article_publication_from_article(article.id)
         # Unlink the authors from the article
@@ -509,6 +544,9 @@ class XLibrisStore(object):
         if article.id == None:
             if article.doi:
                 article_row=self.db.get_article_by_doi(article.doi)
+            elif getattr(article,'nodoi_key',None):
+                # A document without a DOI is always a new entry
+                article_row=None
             elif article.version_of:
                 # An author's manuscript is known by the paper it is of
                 rows=self.db.get_article_versions(article.version_of,article.type)

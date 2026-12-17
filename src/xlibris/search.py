@@ -360,7 +360,12 @@ def print_results(query, results, papers, unsearched, as_json=False, out=None, m
         who = p['authors'][0].split()[-1] if p['authors'] else ''
         if len(p['authors']) > 1:
             who += ' et al.'
-        ident = 'doi:%s' % p['doi'] if p['doi'] else '%s of doi:%s' % (p['type'], p['version_of'])
+        if p['doi']:
+            ident = 'doi:%s' % p['doi']
+        elif p['version_of']:
+            ident = '%s of doi:%s' % (p['type'], p['version_of'])
+        else:
+            ident = '%s, no DOI' % p['type']
         out.write('%d. %s, page %d\n   %s  %s (%s) %s\n   %s\n\n'
                   % (n, p['filename'], r.page, ident, who, p['year'] or 'n.d.', p['title'],
                      snippet(r, start_mark=start, end_mark=end)))

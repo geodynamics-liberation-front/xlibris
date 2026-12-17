@@ -119,9 +119,72 @@ Never use it for a DOI in the text or in a list of references, which
 belongs to a work the PDF cites.  If you are unsure, report the file to
 the operator.  Name every file you imported this way in your final report.
 
+### A document without a DOI
+
+Theses, meeting abstracts, reports, lecture notes, some chapters and
+articles, unpublished manuscripts and supplements may have no DOI.  This
+route is a last resort.  First look for a DOI; you have looked when you
+have done all of these:
+
+1. Read the first pages and any cover page for a DOI, and note any other
+   identifier: a handle (`hdl:`), a URN (`urn:nbn:...`), an ISBN, a
+   report number, or a meeting's abstract number.
+2. Run `xlibris find-doi "TITLE AS PRINTED"`, which asks CrossRef,
+   OpenAlex and DataCite; many theses and reports have a DataCite DOI.
+   Compare each work it lists, its authors, year and kind, with the PDF.
+   A work that matches is imported with its DOI as above, not this way.
+3. If the PDF names a repository, such as a university library, OSTI or
+   an institutional archive, and you can reach it, look there for its DOI
+   or handle.
+
+When none of these finds a DOI, propose the entry to the operator and
+wait for their approval, as for tags: the file, its kind, title, authors,
+year, where it was published or held, and any identifiers.  These details
+are typed, not fetched, so check each against the PDF, and leave out
+what the PDF does not say rather than guess it.  Then:
+
+    xlibris import --no-doi KIND --title "TITLE AS PRINTED" --author "SURNAME, GIVEN" --year YEAR --in "WHERE" --tag PROJECT --tag SUBJECT FILE
+
+- KIND is `thesis` (with `--degree masters` for a master's), `abstract`,
+  `report`, `chapter`, `lecture-notes`, `article`, `manuscript` or
+  `supplement`.
+- Give `--author` once for each author, in order.
+- `--in` is the university for a thesis, the meeting for an abstract,
+  the institution or report series for a report, the book for a chapter,
+  the journal for an article; for lecture notes the course or collection,
+  and for a manuscript where it was submitted, both optional.  `--place`,
+  `--date`, `--publisher`, `--volume`, `--issue`, `--pages` and `--url`
+  are optional.
+- `--id SCHEME:VALUE` keeps an identifier: `handle:`, `urn:`, `isbn:`
+  (for a whole book or thesis, not a chapter), `report:` or `abstract:`,
+  such as `--id report:SAND92-1382` or
+  `--id "abstract:JpGU 2007 I128-P026"`, the meeting and year with the
+  number.  No two entries can share one.
+- Each abstract of a meeting is its own entry, all with the same `--in`.
+  Lecture notes in several files are an entry for each file, with the
+  notes' overall title as `--in`.
+- A supplement takes its paper's DOI with `--supplement-of DOI`, whether
+  or not the paper is in the library; the paper is not imported.
+
+xlibris checks that the title and at least one author's surname are on
+the PDF's first pages.  Exit status 1 means it was refused: check the
+title as printed and the surnames, and if it is still refused, report the
+file to the operator.  Exit status 2 means a detail can't be used; the
+message says which.  A file that is already in the library, with a DOI or
+without, is never stored twice: it is only tagged, and xlibris names the
+entry it matched.
+
+`xlibris nodoi` lists every entry without a DOI.  If a DOI turns up later,
+`xlibris set-doi FILE DOI` turns the entry into an ordinary one, keeping
+its tags, and is refused if the DOI's record does not match the PDF.
+
+Never import the operator's own working files this way: drafts, page
+proofs, cover letters, reviews and correspondence about their papers.
+List them in your report instead.
+
 When you have finished, tell the operator how many papers you imported
-with each tag, which were preprints or manuscripts, and list every file
-you did not import with the reason.
+with each tag, which were preprints or manuscripts, which were imported
+without a DOI, and list every file you did not import with the reason.
 
 ## Searching the papers' text
 

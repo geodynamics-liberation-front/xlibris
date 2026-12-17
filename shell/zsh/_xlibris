@@ -28,6 +28,10 @@ _xlibris() {
 					alias\:Alias\ author\ names\
 					bibtex\:Create\ BibTeX\ reference\ file \
 					edit\:Edit\ a\ document\'s\ fields \
+					nodoi\:List\ the\ entries\ without\ a\ DOI \
+					set-doi\:Give\ an\ entry\ without\ a\ DOI\ its\ DOI \
+					find-doi\:Look\ for\ the\ DOI\ of\ a\ title \
+					downgrade\:Take\ the\ database\ back\ for\ an\ older\ xlibris \
 					extract\:Keep\ the\ text\ of\ papers\ for\ search \
 					page\:Print\ the\ kept\ text\ of\ a\ paper\'s\ pages \
 					scans\:List\ papers\ with\ no\ text\ to\ search \
@@ -53,6 +57,21 @@ _xlibris() {
 					"--doi-printed[with --doi, the first page prints this DOI as its own]" \
 					"--pdf-title[with --doi, the title a retitled preprint prints]:title:" \
 					"--manuscript-of[the PDF is the author manuscript of this DOI]:DOI:" \
+					"--no-doi[import as a document without a DOI]:kind:(thesis abstract report chapter lecture-notes article manuscript supplement)" \
+					"--title[its title, as printed]:title:" \
+					"*--author[an author, as Surname, Given]:author:" \
+					"--year[its year]:year:" \
+					"--in[where it was published or held]:name:" \
+					"--publisher[its publisher]:publisher:" \
+					"--place[the meeting's place or university's town]:place:" \
+					"--date[the meeting's dates]:date:" \
+					"--volume[volume]:volume:" \
+					"--issue[issue]:issue:" \
+					"--pages[pages, as 12-34]:pages:" \
+					"--degree[for a thesis]:degree:(phd masters)" \
+					"*--id[an identifier, as SCHEME:VALUE]:identifier:" \
+					"--url[where it was found]:url:" \
+					"--supplement-of[for a supplement, its paper's DOI]:DOI:" \
 					"*:file to import:_files -g '*.pdf'" \
 					&& return 0
 				;;

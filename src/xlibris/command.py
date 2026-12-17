@@ -5,6 +5,7 @@ from . import registry
 from . import openalex
 from . import doi
 from . import search as xsearch
+from . import nodoi as xnodoi
 from . import edit as xedit
 from . import pii as xpii
 from . import lookup
@@ -401,8 +402,19 @@ def import_file(f,doi_number=None,pdf_title=None,doi_printed=False):
         return
     import_article(article,f)
 
-def import_article(article,f):
+def import_article(article,f,check_duplicate=True,import_published=True):
+    """
+    Stores an article with its PDF, f, and tags it.  Returns the entry, or,
+    when f is the same file as one already in the library, that entry, only
+    tagged.  import_published: also import the published version of a
+    preprint or manuscript.
+    """
     store=settings.settings.store
+    if check_duplicate:
+        existing=xnodoi.find_duplicate(f)
+        if existing is not None:
+            xnodoi._tag_existing(existing,f)
+            return existing
     if article.type==xlstore.PREPRINT and not article.version_of:
         # Many arXiv records don't name the paper; OpenAlex may know it
         article.version_of=openalex.published_doi(article)
@@ -442,9 +454,10 @@ def import_article(article,f):
     imported.append(filename)
     tagged=" tagged %s"%', '.join(import_tags) if import_tags else ''
     _interaction.write("Stored as %s%s\n"%(dest,tagged))
-    if article.version_of:
+    if article.version_of and import_published:
         import_published_version(article)
     _interaction.write("Import complete.\n\n\n")
+    return article
 
 def import_published_version(version):
     """

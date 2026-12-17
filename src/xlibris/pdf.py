@@ -44,6 +44,14 @@ def get_proxy(article):
     lines=['Proxy for an article whose PDF was not available','']
     for s in (article.title,'doi:%s'%article.doi,article.url):
         lines.extend(textwrap.wrap(unidecode('%s'%(s or '')),80))
+    return simple_pdf(lines)
+
+def simple_pdf(lines):
+    """
+    A single page PDF of lines of text, in Helvetica.  Returns the name of a
+    temporary file, the caller is responsible for removing it.
+    """
+    lines=[unidecode(l) for l in lines]
     text=''.join(['(%s) Tj T*\n'%l.replace('\\','\\\\').replace('(','\\(').replace(')','\\)')
         for l in lines])
     stream='BT /F1 11 Tf 14 TL 72 720 Td\n%sET'%text
