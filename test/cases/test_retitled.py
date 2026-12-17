@@ -143,3 +143,87 @@ class AuthorsInTextTests(AgentTest):
         # A surname inside another word is not the author
         self.assertFalse(lookup.authors_in_text([xlstore.Author('', 'Li')], 'Lithosphere and climate'))
         self.assertFalse(lookup.authors_in_text([], 'anything'))
+
+
+CHAPTER = '10.1007/978-3-031-19502-0_8'
+CHAPTER_PDF = 'chapter_doi_footer.pdf'
+
+
+class DoiPrintedTests(AgentTest):
+    """--doi-printed: a person decides the DOI on the first page is the PDF's own"""
+
+    def articles(self):
+        return self.query('SELECT doi FROM article')
+
+    def test_refused_without_the_flag_with_a_hint(self):
+        cmd.import_file(pdf(CHAPTER_PDF), CHAPTER)
+        self.assertEqual(self.articles(), [])
+        self.assertIn('import it again with --doi-printed', self.output())
+
+    def test_imported_with_the_flag(self):
+        cmd.import_tags = ('imp',)
+        cmd.import_file(pdf(CHAPTER_PDF), CHAPTER, doi_printed=True)
+        self.assertEqual(self.articles(), [(CHAPTER,)])
+        out = self.output()
+        self.assertIn("Accepted a PDF that doesn't show the record's title", out)
+        self.assertIn('Reinforcement Learning', out)
+
+    def test_the_doi_must_be_on_the_first_page(self):
+        # Cited on page 2, where references are
+        cmd.import_file(pdf('doi_on_page_two.pdf'), PROXY_DOI, doi_printed=True)
+        self.assertEqual(self.articles(), [])
+        self.assertIn('does not print doi:%s' % PROXY_DOI, self.output())
+
+    def test_another_doi_than_the_one_printed(self):
+        # The chapter's PDF given another paper's DOI
+        cmd.import_file(pdf(CHAPTER_PDF), PROXY_DOI, doi_printed=True)
+        self.assertEqual(self.articles(), [])
+
+    def test_no_hint_when_the_doi_is_not_printed(self):
+        cmd.import_file(pdf(CERPA_PDF), PROXY_DOI)
+        self.assertNotIn('--doi-printed', self.output())
+
+    def test_guidance_says_when(self):
+        guidance = cmd.agent_guidance()
+        self.assertIn('--doi-printed', guidance)
+        self.assertIn('import it again with --doi-printed', guidance)
+
+    def test_command_line(self):
+        script = load_script()
+
+        def run(**kw):
+            args = argparse.Namespace(source=[pdf(CHAPTER_PDF)], method='guess', tags=None,
+                                      manuscript_of=None, pdf_title=None, **kw)
+            try:
+                script.import_document(args)
+            except SystemExit as e:
+                return e.code
+            return 0
+        self.assertEqual(run(doi=None, doi_printed=True), 2)
+        self.assertEqual(run(doi=CHAPTER, doi_printed=False), 1)
+        self.assertEqual(run(doi=CHAPTER, doi_printed=True), 0)
+
+
+class PublishedFallbackTests(AgentTest):
+    """A published DOI no agency knows: OpenAlex is asked for the paper"""
+
+    def test_openalex_gives_the_paper(self):
+        from unittest import mock
+        import xlibris.openalex as openalex
+        cmd.import_tags = ('imp',)
+        with mock.patch.object(openalex, 'published_doi', return_value=PROXY_DOI) as asked:
+            # Cerpa's record names a published DOI that isn't captured
+            cmd.import_file(pdf(CERPA_PDF), CERPA, PDF_TITLE)
+        asked.assert_called()
+        self.assertIn((PROXY_DOI, 'imp'), self.tags())
+
+    def test_not_asked_when_the_named_paper_is_found(self):
+        from unittest import mock
+        import xlibris.openalex as openalex
+        import xlibris.registry as registry
+        real = registry.get_article_from_doi
+        found = lambda doi: real(PROXY_DOI) if doi == CERPA_PUBLISHED else real(doi)
+        with mock.patch.object(openalex, 'published_doi') as asked, \
+                mock.patch.object(registry, 'get_article_from_doi', found):
+            cmd.import_file(pdf(CERPA_PDF), CERPA, PDF_TITLE)
+        asked.assert_not_called()

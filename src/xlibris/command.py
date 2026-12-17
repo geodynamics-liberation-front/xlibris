@@ -306,7 +306,11 @@ def retitled_preprint(article,text):
     return (article.type==xlstore.PREPRINT and len(article.authors)>=RETITLED_MIN_AUTHORS and
             lookup.authors_in_text(article.authors,text))
 
-def _checked_article(f,doi_number,pdf_title=None):
+def doi_on_first_page(f,doi_number):
+    """Whether the first page of a PDF prints exactly this DOI"""
+    return doi_number.lower() in [d.lower() for d in doi.doi_from_string(xpdf.first_pages_text(f,pages=1))]
+
+def _checked_article(f,doi_number,pdf_title=None,doi_printed=False):
     """
     The article for a DOI given for a PDF, if the PDF shows its title.  A
     preprint retitled after this PDF was posted is accepted with pdf_title,
@@ -330,10 +334,24 @@ def _checked_article(f,doi_number,pdf_title=None):
                            "a preprint's, and all its authors (%s) are on the PDF's first pages.\n"
                            %(article.doi,article.title,f,pdf_title,', '.join(a.surname for a in article.authors)))
         return article
+    printed=doi_on_first_page(f,article.doi)
+    if doi_printed and printed:
+        _interaction.write("Accepted a PDF that doesn't show the record's title.  doi:%s has the title\n"
+                           "    '%s'\n"
+                           "which is not on the first pages of %s, but its first page prints\n"
+                           "this DOI, and --doi-printed says it is the PDF's own.\n"
+                           %(article.doi,article.title,f))
+        return article
     _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
                        "    '%s'\n"
                        "on its first pages, so it was not imported.  Check the DOI.\n"
                        %(f,article.doi,article.title))
+    if doi_printed:
+        _interaction.error("--doi-printed was given, but its first page does not print doi:%s.\n"%article.doi)
+    elif printed:
+        _interaction.error("Its first page prints this DOI, though.  If it is printed as the PDF's own DOI,\n"
+                           "with the journal or book (in a header, footer or on a cover page), and not\n"
+                           "as a work the PDF cites, import it again with --doi-printed.\n")
     if retitled and pdf_title:
         _interaction.error("The title given with --pdf-title, '%s', is not on its first pages either.\n"
                            "Give it exactly as printed, of at least three words.\n"%pdf_title)
@@ -364,7 +382,7 @@ def import_manuscript(f,published_doi):
     article.type=xlstore.MANUSCRIPT
     import_article(article,f)
 
-def import_file(f,doi_number=None,pdf_title=None):
+def import_file(f,doi_number=None,pdf_title=None,doi_printed=False):
     """
     Imports a PDF, finding its DOI in the PDF or, given doi_number, using
     that instead.  pdf_title is the title the PDF prints, for a preprint
@@ -372,7 +390,7 @@ def import_file(f,doi_number=None,pdf_title=None):
     """
     LOG.debug("Importing file '%s'",f)
     if doi_number!=None:
-        article=_checked_article(f,doi_number,pdf_title)
+        article=_checked_article(f,doi_number,pdf_title,doi_printed)
         if article==None:
             return
     else:
@@ -443,6 +461,15 @@ def import_published_version(version):
                            %(published_doi,existing.filename))
         return
     published=registry.get_article_from_doi(published_doi)
+    if published==None and version.type==xlstore.PREPRINT and version.doi:
+        # The record names a DOI no agency knows; OpenAlex may know the paper
+        other=openalex.published_doi(version)
+        if other and other.lower()!=published_doi.lower():
+            LOG.debug('OpenAlex gives %s for %s, whose record names %s',other,version.doi,published_doi)
+            existing=store.get_article_by_doi(other)
+            if existing==None:
+                published_doi=other
+                published=registry.get_article_from_doi(other)
     if published==None or published.type in (xlstore.PREPRINT,xlstore.MANUSCRIPT):
         _interaction.write("The published version, doi:%s, was not found, so only the %s was imported.\n"
                            %(published_doi,version.type))

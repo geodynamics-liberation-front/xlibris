@@ -34,7 +34,7 @@ _xlibris()
 		;;
       import)
 		if [[ "${cur}" == -* ]]; then
-			COMPREPLY=( $( compgen -W "--tag --doi --pdf-title --manuscript-of -f -d -u -p -t" -- $cur ))
+			COMPREPLY=( $( compgen -W "--tag --doi --doi-printed --pdf-title --manuscript-of -f -d -u -p -t" -- $cur ))
 		else
 			_filedir '@(pdf)'
 		fi

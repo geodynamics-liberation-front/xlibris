@@ -16,6 +16,8 @@ for t in  \
 	article_preprint  \
 	article_arxiv  \
 	article_retitled_preprint  \
+	chapter_doi_footer  \
+	doi_on_page_two  \
 	book ; do
 		echo $t
 		pdflatex $t.tex

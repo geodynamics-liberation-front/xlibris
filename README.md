@@ -105,6 +105,17 @@ It must be on the PDF's first pages as given. xlibris prints both titles,
 and keeps the printed one with the entry (`pdf_title` in `xlibris edit`,
 and a note in BibTeX). For anything else, `--pdf-title` changes nothing.
 
+A PDF with no title in its text, such as a chapter whose title is an
+image, fails the title check too. If its first page prints the DOI given,
+xlibris says so, and once you have seen that the DOI is printed as the
+PDF's own (in a header, a footer or on a cover page, not as a reference),
+`--doi-printed` imports it:
+
+    xlibris import --doi 10.1007/978-3-642-05146-3_2 --doi-printed chapter.pdf
+
+xlibris checks that the first page prints exactly that DOI; the decision
+that it is the PDF's own is yours.
+
 An author's manuscript, the accepted text without the journal's layout,
 has no DOI of its own:
 

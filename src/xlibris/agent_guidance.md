@@ -79,9 +79,9 @@ DOI with a preprint's or manuscript's PDF.
   after "Stored as".
 - Exit status 1: it was not imported, and the message says why.  If the
   title did not match, check the DOI again; never work around the check.
-  If it still does not match, report the file to the operator.  The one
-  exception is a retitled preprint, below, and only when xlibris's message
-  says so.
+  If it still does not match, report the file to the operator.  There are
+  two exceptions, below, each only when xlibris's message suggests it: a
+  retitled preprint, and a PDF that prints its own DOI.
 - Importing a paper that is already in the library only adds the tags, so
   it is safe to run again.
 
@@ -104,6 +104,20 @@ it with the entry, and prints both titles.  Never use `--pdf-title` for
 any other refusal: for a published paper, or a PDF whose authors differ,
 report the file to the operator.  Name every file you imported this way
 in your final report, with both titles.
+
+### A PDF that prints its own DOI
+
+Some PDFs have no title in their text: a scan, or a chapter whose title is
+an image.  When such a PDF's first page prints the DOI you gave, xlibris's
+refusal says so and to import it again with --doi-printed.  Look at where
+the DOI is printed.  Only if it is the PDF's own, printed with the journal
+or book in a header, a footer or on a cover page, import it again:
+
+    xlibris import --doi DOI --doi-printed --tag PROJECT --tag SUBJECT FILE
+
+Never use it for a DOI in the text or in a list of references, which
+belongs to a work the PDF cites.  If you are unsure, report the file to
+the operator.  Name every file you imported this way in your final report.
 
 When you have finished, tell the operator how many papers you imported
 with each tag, which were preprints or manuscripts, and list every file
