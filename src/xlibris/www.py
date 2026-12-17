@@ -24,10 +24,8 @@ except ImportError:
 
 DX_URL="https://doi.org/%s"
 
-# The header sent when a publisher refuses xlibris's own: an academic who
-# never updates their browser.  browser_user_agent in the settings
-# replaces it, and None there turns the second try off.
-BROWSER_USER_AGENT='Mozilla/5.0 (Macintosh; Intel Mac OS X 10.8; rv:24.0) Gecko/20100101 Firefox/24.0'
+# The header sent when a publisher refuses xlibris's own; see client
+BROWSER_USER_AGENT=client.BROWSER_USER_AGENT
 
 # Sites that refused xlibris's header and are sent the browser's instead,
 # so they are not asked twice for each page
@@ -52,7 +50,7 @@ class PageUnavailable(Exception):
 
 def browser_user_agent():
     """The header for the second try, or None when it is turned off"""
-    return getattr(xlsettings.settings,'browser_user_agent',BROWSER_USER_AGENT)
+    return client.browser_user_agent()
 
 def _host(url):
     return urllib.parse.urlsplit(url).netloc.lower()

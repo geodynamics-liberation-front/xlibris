@@ -35,13 +35,16 @@ class RequestTests(unittest.TestCase):
     def setUp(self):
         self.requests = []
         self.answers = []
+        self.browser = client.BROWSER_USER_AGENT
         self.sleeps = []
         self.clock = [1000.0]
         patches = [
             mock.patch.object(client.urllib.request, 'urlopen', self.urlopen),
             mock.patch.object(client.time, 'sleep', self.sleep),
             mock.patch.object(client.time, 'monotonic', lambda: self.clock[0]),
-            mock.patch.object(client, '_last_request', None),
+            mock.patch.object(client, '_last_request', {}),
+            mock.patch.object(client, '_browser_hosts', set()),
+            mock.patch.object(client, 'browser_user_agent', lambda: self.browser),
             mock.patch.object(client, 'user_email', None),
         ]
         for p in patches:
@@ -91,6 +94,19 @@ class RequestTests(unittest.TestCase):
             crossref.fetch_unixref(doi)
         self.assertEqual(self.sleeps, [client.MIN_INTERVAL] * 2)
 
+    def test_each_service_is_spaced_on_its_own(self):
+        self.answers = ['a', 'b']
+        client.get('https://api.crossref.org/works/10.1/a')
+        client.get('https://api.datacite.org/dois/10.1/b')
+        self.assertEqual(self.sleeps, [])
+
+    def test_arxiv_is_asked_every_3_seconds(self):
+        self.answers = ['a', 'b', 'c']
+        client.get('https://export.arxiv.org/api/query?id_list=1')
+        client.get('https://api.crossref.org/works/10.1/a')
+        client.get('https://export.arxiv.org/api/query?id_list=2')
+        self.assertEqual(self.sleeps, [3.0])
+
     def test_no_wait_when_requests_are_already_apart(self):
         self.answers = ['a', 'b']
         crossref.fetch_unixref('10.1/a')
@@ -134,6 +150,44 @@ class RequestTests(unittest.TestCase):
         self.answers = [urllib.error.URLError('no network')]
         with self.assertLogs(xlibris.LOG, 'WARNING'):
             self.assertEqual(crossref.dois_for_alternative_id('S0031920101002187'), [])
+
+
+    # What is asked for
+    def test_accept_header(self):
+        self.answers = ['{}']
+        client.get('https://doi.org/10.1/a', accept='application/vnd.citationstyles.csl+json')
+        self.assertEqual(self.requests[-1].get_header('Accept'), 'application/vnd.citationstyles.csl+json')
+        self.answers = ['{}']
+        client.get('https://api.crossref.org/works/10.1/a')
+        self.assertIsNone(self.requests[-1].get_header('Accept'))
+
+    # When refused
+    def test_refused_is_asked_once_more_as_a_browser(self):
+        self.answers = [http_error(403), 'ok']
+        self.assertEqual(client.get('https://api.example.org/a'), 'ok')
+        agents = [r.get_header('User-agent') for r in self.requests]
+        self.assertEqual(agents, [client.user_agent(), self.browser])
+
+    def test_then_that_service_gets_the_browser_header_from_the_start(self):
+        self.answers = [http_error(403), 'ok', 'ok2', 'other']
+        client.get('https://api.example.org/a')
+        client.get('https://api.example.org/b')
+        client.get('https://api.crossref.org/works/10.1/a')
+        agents = [r.get_header('User-agent') for r in self.requests]
+        self.assertEqual(agents, [client.user_agent(), self.browser, self.browser, client.user_agent()])
+
+    def test_refused_as_a_browser_too(self):
+        self.answers = [http_error(403), http_error(403)]
+        with self.assertRaises(client.ServiceError):
+            client.get('https://api.example.org/a')
+        self.assertEqual(len(self.requests), 2)
+
+    def test_no_second_try_when_the_browser_header_is_off(self):
+        self.browser = None
+        self.answers = [http_error(403)]
+        with self.assertRaises(client.ServiceError):
+            client.get('https://api.example.org/a')
+        self.assertEqual(len(self.requests), 1)
 
 
 class VersionTests(unittest.TestCase):
