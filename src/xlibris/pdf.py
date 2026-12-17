@@ -217,15 +217,18 @@ class CheckPages(object):
             said+=', after skipping %s'%', '.join('page %d (%s)'%(n,why) for n,why in self.skipped)
         return said
 
-def check_pages(pdf):
+def check_pages(pdf,pages=None):
     """
     The pages of a PDF its details are checked against: the first ones
     with text, skipping blank pages and notices such as a microfilm
-    publisher's 'Information to users'
+    publisher's 'Information to users'.  pages, if given, is how many of
+    them are read for both the title and the authors.
     """
+    title_pages=pages or CHECK_TITLE_PAGES
+    author_pages=pages or CHECK_AUTHOR_PAGES
     try:
         with open(os.devnull) as nul:
-            out=subprocess.check_output(["pdftotext","-f","1","-l",str(CHECK_MAX_PAGES),pdf,'-'],
+            out=subprocess.check_output(["pdftotext","-f","1","-l",str(max(CHECK_MAX_PAGES,author_pages+5)),pdf,'-'],
                                         stderr=nul).decode('utf-8','replace')
         texts=out.split('\f')
     except (OSError,subprocess.CalledProcessError):
@@ -233,7 +236,7 @@ def check_pages(pdf):
     content=[]
     skipped=[]
     for n,text in enumerate(texts,1):
-        if len(content)>=CHECK_AUTHOR_PAGES:
+        if len(content)>=max(title_pages,author_pages):
             break
         if sum(c.isalpha() for c in text)<_BLANK_LETTERS:
             if n<len(texts) or text.strip():
@@ -245,4 +248,4 @@ def check_pages(pdf):
         content.append((n,text))
     # Trailing blank pages past the end of the PDF are not worth naming
     skipped=[(n,why) for n,why in skipped if n<=max([c for c,_ in content],default=0) or why!='blank']
-    return CheckPages(content[:CHECK_TITLE_PAGES],content[:CHECK_AUTHOR_PAGES],skipped)
+    return CheckPages(content[:title_pages],content[:author_pages],skipped)

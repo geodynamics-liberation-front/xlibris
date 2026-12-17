@@ -31,7 +31,7 @@ _xlibris() {
 					nodoi\:List\ the\ entries\ without\ a\ DOI \
 					set-doi\:Give\ an\ entry\ without\ a\ DOI\ its\ DOI \
 					find-doi\:Look\ for\ the\ DOI\ of\ a\ title \
-					confirmed\:List\ the\ entries\ confirmed\ by\ hand \
+					overrides\:List\ entries\ imported\ with\ other\ check\ settings \
 					duplicates\:List\ what\ the\ library\ holds\ twice \
 					merge\:Merge\ two\ entries\ for\ one\ paper \
 					placeholder\:Replace\ a\ published\ paper\'s\ PDF\ with\ a\ placeholder \

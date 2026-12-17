@@ -83,11 +83,16 @@ preprint's or manuscript's PDF.
   If it still does not match, report the file to the operator.  There are
   two exceptions, below, each only when xlibris's message suggests it: a
   retitled preprint, and a PDF that prints its own DOI.
-- `--confirmed-by NAME` imports a PDF whatever the check says, and the
-  entry records who confirmed it.  It is the operator's: never give it
-  unless the operator has named the file and told you to, and then give
-  the operator's name, never your own.  Don't suggest it to get past a
-  refusal; report the refusal instead.
+- Every import prints the scores, from 0 to 1, of the title and of each
+  author's surname against the PDF, and the page each was found on.  On a
+  refusal, report the scores and the thresholds they missed to the
+  operator.
+- Use the default thresholds.  `--title-match`, `--author-match` and
+  `--check-pages` change them for one file, and are the operator's: give
+  them only for a file the operator has named, with the values the
+  operator gave.  A threshold of 0 accepts anything.  Never lower one to
+  get past a refusal on your own.  An entry imported with other settings
+  records them, and `xlibris overrides` lists them.
 - Importing a paper that is already in the library only adds the tags, so
   it is safe to run again.
 - A file whose bytes are already in the library under another entry is

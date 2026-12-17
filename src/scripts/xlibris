@@ -64,15 +64,28 @@ def import_nodoi(args):
                                       container=args.container,publisher=args.publisher,place=args.place,
                                       date=args.date,volume=args.volume,issue=args.issue,pages=args.pages,
                                       degree=args.degree or 'phd',ids=args.ids,url=args.url,
-                                      supplement_of=args.supplement_of,
-                                      confirmed_by=getattr(args,'confirmed_by',None))
+                                      supplement_of=args.supplement_of)
     except xnodoi.NoDoiError as e:
         sys.stderr.write('xlibris import --no-doi: %s\n'%e)
         sys.exit(2)
     if stored is None:
         sys.exit(1)
 
+def set_check_options(args):
+    """The thresholds and pages read of the check against the PDF, for this import"""
+    import xlibris.check as xcheck
+    given=[getattr(args,n,None) for n in ('title_match','author_match','check_pages')]
+    if any(v is not None for v in given) and len(args.source)!=1:
+        sys.stderr.write("--title-match, --author-match and --check-pages are for a single PDF file.\n")
+        sys.exit(2)
+    try:
+        xcheck.set_options(*given)
+    except ValueError as e:
+        sys.stderr.write('xlibris import: %s\n'%e)
+        sys.exit(2)
+
 def import_document(args):
+    set_check_options(args)
     if getattr(args,'no_doi',None):
         return import_nodoi(args)
     given=[name for name in NODOI_DETAILS if getattr(args,name,None)]
@@ -91,9 +104,6 @@ def import_document(args):
         sys.exit(2)
     if getattr(args,'doi_printed',False) and not args.doi:
         sys.stderr.write("--doi-printed goes with --doi.\n")
-        sys.exit(2)
-    if getattr(args,'confirmed_by',None) and not ((args.doi or manuscript_of) and len(args.source)==1):
-        sys.stderr.write("--confirmed-by goes with --doi, --manuscript-of or --no-doi, for a single PDF file.\n")
         sys.exit(2)
     if getattr(args,'pdf_title',None) and not args.doi:
         sys.stderr.write("--pdf-title goes with --doi, for a preprint retitled after its PDF was posted.\n")
@@ -117,10 +127,9 @@ def import_document(args):
 def import_source(args,s):
     LOG.debug("Source: %s"%s)
     if getattr(args,'manuscript_of',None):
-        cmd.import_manuscript(s,args.manuscript_of,confirmed_by=getattr(args,'confirmed_by',None))
+        cmd.import_manuscript(s,args.manuscript_of)
     elif args.doi:
-        cmd.import_file(s,args.doi,getattr(args,'pdf_title',None),getattr(args,'doi_printed',False),
-                        getattr(args,'confirmed_by',None))
+        cmd.import_file(s,args.doi,getattr(args,'pdf_title',None),getattr(args,'doi_printed',False))
     elif args.method=="file":
         cmd.import_file(s)
     elif args.method=="doi":
@@ -259,24 +268,28 @@ def duplicates(args):
         n=xdup.repair(found,sys.stdout)
         sys.stdout.write('%d published paper%s now a placeholder.\n'%(n,' is' if n==1 else 's are'))
 
-def confirmed(args):
+def overrides(args):
     import json
     import xlibris.settings as xsettings
     store=xsettings.settings.store
     rows=[]
-    for c in store.db.get_confirmations():
+    for c in store.db.get_check_settings():
         found=store.db._select('SELECT filename FROM article WHERE id=?',['filename'],(c['article_id'],))
-        rows.append({'filename':found[0]['filename'] if found else None,'confirmed_by':c['confirmed_by'],
-                     'confirmed_at':c['confirmed_at'],'check_said':c['check_said']})
-    rows.sort(key=lambda r:r['confirmed_at'])
+        rows.append({'filename':found[0]['filename'] if found else None,'checked_at':c['checked_at'],
+                     'settings':c['settings'],'scores':json.loads(c['scores'])})
+    rows.sort(key=lambda r:r['checked_at'])
     if args.json:
         json.dump(rows,sys.stdout,ensure_ascii=False,indent=1)
         sys.stdout.write('\n')
         return
     for r in rows:
-        sys.stdout.write('%s\n   confirmed by %s, %s; the check said %s\n'
-                         %(r['filename'],r['confirmed_by'],r['confirmed_at'],r['check_said']))
-    sys.stdout.write('%d entr%s confirmed by hand.\n'%(len(rows),'y' if len(rows)==1 else 'ies'))
+        sc=r['scores']
+        said=['title %.2f'%sc['title_score']] if sc.get('title_score') is not None else []
+        said+=['%s %.2f'%(a['surname'],a['score']) for a in sc['authors']]
+        sys.stdout.write('%s\n   imported %s with %s; scores: %s\n'
+                         %(r['filename'],r['checked_at'],r['settings'],', '.join(said)))
+    sys.stdout.write('%d entr%s imported with check settings other than the defaults.\n'
+                     %(len(rows),'y' if len(rows)==1 else 'ies'))
 
 def _entry(source):
     import xlibris.settings as xsettings
@@ -403,12 +416,20 @@ if __name__ == "__main__":
                                help="With --doi, for a preprint retitled after its PDF was posted: the title "
                                     "the PDF prints.  Accepted only when the DOI is a preprint's, all its "
                                     "authors are on the PDF's first pages, and so is this title")
-    parser_import.add_argument('--confirmed-by',dest='confirmed_by',metavar='NAME',
-                               help="For the operator only, never an agent unless the operator has named "
-                                    "the file: NAME has looked at the PDF and confirms it is this document, so "
-                                    "it is imported even if its title or authors are not found on it.  The "
-                                    "entry records who confirmed it, when, and what the check said "
-                                    "(xlibris confirmed lists them)")
+    import xlibris.check as xcheck
+    check_group=parser_import.add_argument_group('the check against the PDF',
+        "The title, and each author's surname, are scored from 0 to 1 against the PDF's first pages "
+        "with text.  These are the operator's: an agent uses the defaults unless the operator names "
+        "the file.  An entry imported with other settings records them (xlibris overrides lists them).")
+    check_group.add_argument('--title-match',dest='title_match',type=float,metavar='SCORE',
+        help='The score the title needs, 0 to 1 (default %.2f); 0 accepts any'%xcheck.TITLE_MATCH)
+    check_group.add_argument('--author-match',dest='author_match',type=float,metavar='SCORE',
+        help='The score each surname needs, 0 to 1 (default %.2f): one less its wrong letters over its '
+             'length, so at the default one wrong letter passes only in a name of seven letters or more; '
+             '0 accepts any'%xcheck.AUTHOR_MATCH)
+    check_group.add_argument('--check-pages',dest='check_pages',type=int,metavar='N',
+        help='How many pages with text are read, for the title and the authors (by default 2 for '
+             'the title and 3 for the authors)')
     parser_import.add_argument('--doi-printed',action='store_true',dest='doi_printed',
                                help="With --doi: the PDF's first page prints this DOI as its own, so it is "
                                     "imported even if the record's title is not found on it, as for a scan "
@@ -561,11 +582,11 @@ if __name__ == "__main__":
     parser_duplicates.add_argument('--json',action='store_true',help='Print the list as JSON')
     parser_duplicates.set_defaults(cmd='duplicates',func=duplicates)
 
-    parser_confirmed = subparsers.add_parser('confirmed', help='List the entries confirmed by hand',
-        description="Lists the entries imported with --confirmed-by: who confirmed each, when, and what "
-                    "the check of its title and authors against the PDF said.")
-    parser_confirmed.add_argument('--json',action='store_true',help='Print them as JSON')
-    parser_confirmed.set_defaults(cmd='confirmed',func=confirmed)
+    parser_overrides = subparsers.add_parser('overrides', help='List entries imported with other check settings',
+        description="Lists the entries imported with --title-match, --author-match or --check-pages "
+                    "other than the defaults: when, the settings, and the scores.")
+    parser_overrides.add_argument('--json',action='store_true',help='Print them as JSON')
+    parser_overrides.set_defaults(cmd='overrides',func=overrides)
 
     parser_merge = subparsers.add_parser('merge', help='Merge two entries for one paper',
         description="Makes DROP part of KEEP: KEEP gets DROP's tags and identifiers, DROP's preprints "
@@ -583,7 +604,7 @@ if __name__ == "__main__":
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
         description="Takes the library's database back to schema version 4, for an xlibris from before "
-                    "confirmations by hand, or 3, from before entries without a DOI.  Refused while there "
+                    "recorded check settings, or 3, from before entries without a DOI.  Refused while there "
                     "are any; a backup is made first.")
     parser_downgrade.add_argument('version',type=int,choices=[3,4])
     parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)

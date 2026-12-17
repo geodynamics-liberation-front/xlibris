@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='agent-guidance alias bibtex downgrade edit extract find-doi nodoi confirmed duplicates merge placeholder page remove scans search set-doi check import mount unmount umount service setup tag untag'
+    COMMANDS='agent-guidance alias bibtex downgrade edit extract find-doi nodoi overrides duplicates merge placeholder page remove scans search set-doi check import mount unmount umount service setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\

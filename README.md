@@ -202,19 +202,30 @@ well. Its file is named as the paper's would be, with `manuscript-of-`
 before the DOI. In BibTeX a preprint is a `@misc` and a manuscript an
 `@unpublished`, each with a note naming the published paper.
 
-### When the check against the PDF is wrong
+### The check against the PDF
 
-An import checks the title, and for a document without a DOI an author,
-against the PDF's first pages with text on them, past blank pages and
-notices such as a microfilm publisher's: the title on the first two and
-the authors on the first three. A refusal says which pages were read.
-When you have looked at the PDF and know what it is, confirm it:
+An import checks the details against the PDF's first pages with text on
+them, past blank pages and notices such as a microfilm publisher's: the
+title on the first two, the authors on the first three. Each is scored
+from 0 to 1, ignoring case, spacing, punctuation, hyphens, line breaks,
+ligatures and accents, so OCR errors and marks against names (`Furuichi1*`)
+cost little. A long title passes at 0.85; one of 6 words or fewer only
+exactly, as short titles turn up on pages that only cite them. A surname
+is scored against whole words by its wrong letters over its length, and
+passes at 0.85, so one wrong letter is allowed only in a name of 7 letters
+or more and `Li` or `Wu` must be exact. A DOI import needs the title;
+an import without a DOI, the title and one author. Every import prints the
+scores and the pages they were found on, and a refusal the thresholds
+missed. See docs/check.md for how the thresholds were chosen.
 
-    xlibris import --doi 10.7907/541t-s191 --confirmed-by "Your Name" thesis.pdf
+When you have looked at a PDF and know what it is, the thresholds and the
+pages read can be set for that one file:
 
-It works with `--doi`, `--manuscript-of` and `--no-doi`. The entry records
-who confirmed it, when, and what the check said; `xlibris confirmed` lists
-them. Agents are told never to use it unless you have named the file.
+    xlibris import --doi 10.7907/541t-s191 --title-match 0.6 --check-pages 5 thesis.pdf
+
+A threshold of 0 accepts anything. The entry records the settings and the
+scores, and `xlibris overrides` lists such entries. Agents are told to use
+these only for a file you have named.
 
 ### What the library holds twice
 

@@ -149,12 +149,14 @@ class ImportTests(NoDoiTest):
     def test_title_not_on_the_pdf(self):
         self.assertIsNone(self.import_kind('report', title='Markers for a waste repository in salt'))
         self.assertEqual(self.rows(), [])
-        self.assertIn("does not show the title 'Markers for a waste repository in salt'", self.errors())
+        self.assertIn("the title's best score is", self.errors())
+        # Seven words need more than a long title's 0.85
+        self.assertIn('below the threshold 0.96', self.errors())
 
     def test_no_author_on_the_pdf(self):
         self.assertIsNone(self.import_kind('report', authors=['Someone, Else']))
         self.assertEqual(self.rows(), [])
-        self.assertIn('any of its authors (Someone)', self.errors())
+        self.assertIn('no author reaches the threshold: Someone', self.errors())
 
     def test_one_author_is_enough(self):
         self.assertIsNotNone(self.import_kind('report', authors=['Trauth, Kathleen M.', 'Missing, Not']))
@@ -422,17 +424,17 @@ class SchemaTests(unittest.TestCase):
         self.assertTrue(xldb.downgrade(self.db, 3))
         self.assertEqual(xldb.schema_version(self.db), 3)
         version_3 = self.dump()
-        self.assertFalse(any('identifier' in line or 'confirmation' in line for line in version_3))
+        self.assertFalse(any('identifier' in line or 'check_setting' in line for line in version_3))
         # Opened by this xlibris again, it is upgraded, the rows unchanged
         xldb.XLibrisDB(self.db)
         self.assertEqual(xldb.schema_version(self.db), 5)
-        self.assertEqual([l for l in self.dump() if 'identifier' not in l and 'confirmation' not in l],
+        self.assertEqual([l for l in self.dump() if 'identifier' not in l and 'check_setting' not in l],
                          version_3)
         # And to 4, keeping the identifier table
         self.assertTrue(xldb.downgrade(self.db, 4))
         self.assertEqual(xldb.schema_version(self.db), 4)
         self.assertTrue(any('identifier' in line for line in self.dump()))
-        self.assertFalse(any('confirmation' in line for line in self.dump()))
+        self.assertFalse(any('check_setting' in line for line in self.dump()))
         self.assertIsNone(xldb.downgrade(self.db, 4))
         # A backup was made
         self.assertTrue([f for f in os.listdir(self.dir) if f.endswith('.bak')])
@@ -444,9 +446,9 @@ class SchemaTests(unittest.TestCase):
             xldb.downgrade(self.db, 3)
         self.assertEqual(xldb.schema_version(self.db), 5)
 
-    def test_refused_with_confirmations(self):
+    def test_refused_with_check_settings(self):
         db = xldb.XLibrisDB(self.db)
-        db.add_confirmation(1, 'The Operator', '2026-12-17T10:00:00', 'the title was not found')
+        db.add_check_setting(1, '2026-12-17T10:00:00', 'title threshold 0.50 (default 0.85)', '{}')
         for version in (3, 4):
             with self.assertRaises(xldb.DowngradeError):
                 xldb.downgrade(self.db, version)

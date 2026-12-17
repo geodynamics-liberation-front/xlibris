@@ -38,7 +38,7 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # layout and dropping what it doesn't know.
 # 1: as in xlibris 0.1.0.  2: article.version_of.  3: article.pdf_title.
 # 4: the identifier table, and entries without a DOI (see downgrade)
-# 5: the confirmation table
+# 5: the check_setting table
 SCHEMA_VERSION=5
 # The kinds of entry that only schema 4 has: documents without a DOI
 SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement')
@@ -66,11 +66,11 @@ class DowngradeError(Exception):
 def downgrade(db,to_version=3):
     """
     Takes a database back to schema version 4, for an xlibris from before
-    confirmations: drops the confirmation table; or to 3, for one from
-    before entries without a DOI: drops the identifier table too.  Refused
-    while the library has what only the newer schema knows; remove it
-    first.  The database is copied first, to <db>.<time>.bak.  Returns the
-    backup, or None when it is at that version already.
+    check settings were recorded: drops the check_setting table; or to 3,
+    for one from before entries without a DOI: drops the identifier table
+    too.  Refused while the library has what only the newer schema knows;
+    remove it first.  The database is copied first, to <db>.<time>.bak.
+    Returns the backup, or None when it is at that version already.
     """
     if to_version not in (3,4):
         raise DowngradeError('Only a downgrade to schema version 3 or 4 is possible')
@@ -82,15 +82,16 @@ def downgrade(db,to_version=3):
     conn=sqlite3.connect(db)
     try:
         if found==5:
-            confirmed=conn.execute('SELECT a.filename FROM confirmation c LEFT JOIN article a '
-                                   'ON a.id=c.article_id').fetchall()
-            if confirmed:
-                raise DowngradeError('%d entries were confirmed by hand, which schema 4 cannot record: %s.  '
-                                     'Remove them first.'%(len(confirmed),', '.join(str(r[0]) for r in confirmed)))
+            recorded=conn.execute('SELECT a.filename FROM check_setting c LEFT JOIN article a '
+                                  'ON a.id=c.article_id').fetchall()
+            if recorded:
+                raise DowngradeError('%d entries were imported with check settings other than the '
+                                     'defaults, which schema 4 cannot record: %s.  Remove them first.'
+                                     %(len(recorded),', '.join(str(r[0]) for r in recorded)))
         if to_version==4:
             backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
             shutil.copy2(db,backup)
-            conn.executescript('BEGIN; DROP TABLE IF EXISTS confirmation; PRAGMA user_version=4; COMMIT;')
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS check_setting; PRAGMA user_version=4; COMMIT;')
             return backup
         marks=','.join('?'*len(SCHEMA_4_TYPES))
         rows=conn.execute('SELECT filename FROM article WHERE type IN (%s) '
@@ -103,7 +104,7 @@ def downgrade(db,to_version=3):
                                  %(len(rows),', '.join(r[0] for r in rows)))
         backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
         shutil.copy2(db,backup)
-        conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; DROP TABLE IF EXISTS confirmation; '
+        conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; DROP TABLE IF EXISTS check_setting; '
                            'PRAGMA user_version=3; COMMIT;')
         return backup
     finally:
@@ -185,13 +186,13 @@ class XLibrisDB(Database):
                        ('value','TEXT NOT NULL'),
                        ('normalized','TEXT NOT NULL'),
                        ('UNIQUE','(scheme,normalized)')],
-        # Entries the operator confirmed by hand were the document their PDF
-        # is, when the check of its title and authors against the PDF failed:
-        # who, when, and what the check said
-        'confirmation': [('article_id','INTEGER'),
-                         ('confirmed_by','TEXT NOT NULL'),
-                         ('confirmed_at','TEXT NOT NULL'),
-                         ('check_said','TEXT NOT NULL')],
+        # Entries imported with thresholds or pages read other than the
+        # defaults, for the check of their details against the PDF: when,
+        # the settings, and the scores (JSON, see check.Result.as_dict)
+        'check_setting': [('article_id','INTEGER'),
+                          ('checked_at','TEXT NOT NULL'),
+                          ('settings','TEXT NOT NULL'),
+                          ('scores','TEXT NOT NULL')],
         'tag': [('id','INTEGER PRIMARY KEY'),
                 ('name','TEXT UNIQUE')],
         'article_tag': [('article_id','INTEGER'),
@@ -259,16 +260,16 @@ class XLibrisDB(Database):
         self._delete('identifier',{'article_id':article_id})
 
 #
-# Confirmation Methods
+# Check Setting Methods
 #
-    def add_confirmation(self,article_id,confirmed_by,confirmed_at,check_said):
-        return self._insert('confirmation',[article_id,confirmed_by,confirmed_at,check_said])
-    def get_confirmations(self,article_id=None):
-        return self._get_rows('confirmation',{},{} if article_id is None else {'article_id':article_id})
-    def move_confirmations(self,from_article_id,to_article_id):
-        return self._update('confirmation',{'article_id':to_article_id},{'article_id':from_article_id})
-    def del_confirmations(self,article_id):
-        self._delete('confirmation',{'article_id':article_id})
+    def add_check_setting(self,article_id,checked_at,settings,scores):
+        return self._insert('check_setting',[article_id,checked_at,settings,scores])
+    def get_check_settings(self,article_id=None):
+        return self._get_rows('check_setting',{},{} if article_id is None else {'article_id':article_id})
+    def move_check_settings(self,from_article_id,to_article_id):
+        return self._update('check_setting',{'article_id':to_article_id},{'article_id':from_article_id})
+    def del_check_settings(self,article_id):
+        self._delete('check_setting',{'article_id':article_id})
 
 # 
 # Journal Methods

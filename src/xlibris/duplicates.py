@@ -264,7 +264,7 @@ def merge(keep, drop, out):
         for name in tags:
             store.tag_article(keep, xlstore.Tag(name))
         store.db.move_identifiers(drop.id, keep.id)
-        store.db.move_confirmations(drop.id, keep.id)
+        store.db.move_check_settings(drop.id, keep.id)
         if drop.doi and keep.doi:
             store.db.relink_versions(drop.doi, keep.doi)
     command.remove([drop.filename])

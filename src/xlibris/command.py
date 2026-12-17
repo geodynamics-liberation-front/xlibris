@@ -10,6 +10,7 @@ from . import duplicates as xduplicates
 from . import edit as xedit
 from . import pii as xpii
 from . import lookup
+from . import check as xcheck
 from .lookup import dois_for_pii
 import os
 import shutil
@@ -99,7 +100,8 @@ def get_article(pdf):
             seen.update(dois)
             LOG.debug("%s candidates: %s",name,dois)
             for a in get_all_articles(dois,defaultdict(lambda: [])):
-                (verified if lookup.title_in_text(a.title,first_pages) else unverified).append(a)
+                match,needed=xcheck.title_score(a.title,[(1,first_pages)])
+                (verified if match.score>=needed else unverified).append(a)
             if verified:
                 break
         if not verified and not unverified and metadata['title']:
@@ -298,37 +300,46 @@ def import_with_pdf_from_web(article,url=None):
 # on its first pages: one surname could be on any paper
 RETITLED_MIN_AUTHORS=2
 
-def retitled_preprint(article,text):
+def retitled_preprint(article,result):
     """
     Whether a PDF that doesn't show its record's title may still be the
     record's preprint: a preprint server keeps one DOI for every version,
     and its record takes the newest title.  It may when the DOI is a
-    preprint's and all of its authors, at least two, are on the PDF's
-    first pages.
+    preprint's and all of its authors, at least two, reach their
+    thresholds on the PDF's first pages.  result is the check's
+    check.Result, or the text of those pages.
     """
-    return (article.type==xlstore.PREPRINT and len(article.authors)>=RETITLED_MIN_AUTHORS and
-            lookup.authors_in_text(article.authors,text))
+    if article.type!=xlstore.PREPRINT or len(article.authors)<RETITLED_MIN_AUTHORS:
+        return False
+    if isinstance(result,str):
+        pages=[(1,result)]
+        return all(xcheck.surname_score(a.surname,pages).score>=xcheck.surname_threshold(a.surname)
+                   for a in article.authors)
+    return all(m.score>=t for s,m,t in result.authors)
 
 def doi_on_first_page(f,doi_number):
     """Whether the first page of a PDF prints exactly this DOI"""
     return doi_number.lower() in [d.lower() for d in doi.doi_from_string(xpdf.first_pages_text(f,pages=1))]
 
-def _checked_article(f,doi_number,pdf_title=None,doi_printed=False,confirmed_by=None):
+def _checked_article(f,doi_number,pdf_title=None,doi_printed=False):
     """
-    The article for a DOI given for a PDF, if the PDF shows its title.  A
-    preprint retitled after this PDF was posted is accepted with pdf_title,
-    the title the PDF prints, when retitled_preprint allows it; that title
-    is kept as the article's pdf_title.  confirmed_by, the operator's name,
-    accepts it whatever the check says, and the article records who.
+    The article for a DOI given for a PDF, if the PDF shows its title: its
+    score reaches the threshold (see the check module).  A preprint
+    retitled after this PDF was posted is accepted with pdf_title, the
+    title the PDF prints, when retitled_preprint allows it; that title is
+    kept as the article's pdf_title.  The article keeps the check's result
+    as check_result.
     """
     article=article_for_doi(doi_number)
     if article==None:
         return None
-    pages=xpdf.check_pages(f)
-    text=pages.title_text
-    if lookup.title_in_text(article.title,text):
+    result=xcheck.check_pdf(f,article.title,[a.surname for a in article.authors],need_authors=None)
+    article.check_result=result
+    _interaction.write("Checked %s against doi:%s: %s.\n"%(f,article.doi,result.scores()))
+    if result.title_passed:
         return article
-    retitled=retitled_preprint(article,pages.author_text)
+    text=result.pages.title_text
+    retitled=retitled_preprint(article,result)
     if retitled and pdf_title and lookup.title_printed(pdf_title,text):
         article.pdf_title=pdf_title
         _interaction.write("Accepted a title that differs from the record's.  doi:%s has the title\n"
@@ -347,14 +358,13 @@ def _checked_article(f,doi_number,pdf_title=None,doi_printed=False,confirmed_by=
                            "this DOI, and --doi-printed says it is the PDF's own.\n"
                            %(article.doi,article.title,f))
         return article
-    if confirmed_by:
-        confirm(article,f,confirmed_by,"the title '%s' was not found: %s"%(article.title,pages.describe()))
-        return article
     _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
                        "    '%s'\n"
-                       "on its first pages, so it was not imported.  Check the DOI.\n"
-                       "(Of its pages, %s.)\n"
-                       %(f,article.doi,article.title,pages.describe()))
+                       "so it was not imported: its best title score is %.2f%s, below the threshold %.2f.\n"
+                       "Check the DOI.  (Of its pages, %s.)\n"
+                       %(f,article.doi,article.title,result.title.score,
+                         ' on page %d'%result.title.page if result.title.page else '',
+                         result.title_threshold,result.pages.describe()))
     if doi_printed:
         _interaction.error("--doi-printed was given, but its first page does not print doi:%s.\n"%article.doi)
     elif printed:
@@ -373,32 +383,27 @@ def _checked_article(f,doi_number,pdf_title=None,doi_printed=False,confirmed_by=
                            "PDF's first pages; this one is not.\n"%RETITLED_MIN_AUTHORS)
     return None
 
-def confirm(article,f,confirmed_by,check_said):
+def record_check(article):
     """
-    Accepts a PDF the check against its details refused, because the
-    operator, confirmed_by, has looked at it; the entry will record it
+    Records the scores and settings an article was imported with, when the
+    thresholds or pages read were not the defaults
     """
-    article.confirmation=(confirmed_by,check_said)
-    _interaction.write("Not checked against the PDF: %s confirmed that %s is this document.  "
-                       "The check said %s.  The entry records the confirmation.\n"
-                       %(confirmed_by,f,check_said))
+    result=getattr(article,'check_result',None)
+    if result is None or result.options.is_default():
+        return
+    import datetime
+    import json
+    settings.settings.store.db.add_check_setting(
+        article.id,datetime.datetime.now().isoformat(timespec='seconds'),result.options.describe(),
+        json.dumps(result.as_dict()))
 
-def record_confirmation(article):
-    """Records that the operator confirmed an article's PDF, if they did"""
-    confirmation=getattr(article,'confirmation',None)
-    if confirmation:
-        import datetime
-        by,said=confirmation
-        settings.settings.store.db.add_confirmation(
-            article.id,by,datetime.datetime.now().isoformat(timespec='seconds'),said)
-
-def import_manuscript(f,published_doi,confirmed_by=None):
+def import_manuscript(f,published_doi):
     """
     Imports a PDF of an author's manuscript of a published paper: an entry
     of its own, with no DOI, that records the published paper's DOI
     """
     LOG.debug("Importing '%s' as a manuscript of %s",f,published_doi)
-    article=_checked_article(f,published_doi,confirmed_by=confirmed_by)
+    article=_checked_article(f,published_doi)
     if article==None:
         return
     if article.type in (xlstore.PREPRINT,xlstore.MANUSCRIPT):
@@ -410,7 +415,7 @@ def import_manuscript(f,published_doi,confirmed_by=None):
     article.type=xlstore.MANUSCRIPT
     import_article(article,f)
 
-def import_file(f,doi_number=None,pdf_title=None,doi_printed=False,confirmed_by=None):
+def import_file(f,doi_number=None,pdf_title=None,doi_printed=False):
     """
     Imports a PDF, finding its DOI in the PDF or, given doi_number, using
     that instead.  pdf_title is the title the PDF prints, for a preprint
@@ -418,7 +423,7 @@ def import_file(f,doi_number=None,pdf_title=None,doi_printed=False,confirmed_by=
     """
     LOG.debug("Importing file '%s'",f)
     if doi_number!=None:
-        article=_checked_article(f,doi_number,pdf_title,doi_printed,confirmed_by)
+        article=_checked_article(f,doi_number,pdf_title,doi_printed)
         if article==None:
             return
     else:
@@ -491,7 +496,7 @@ def import_article(article,f,check_duplicate=True,import_published=True):
     article.filename=filename
     store_with_pdf(store,article,f,dest,settings.settings.move_file)
     xsearch.store_text(article)
-    record_confirmation(article)
+    record_check(article)
     for name in import_tags:
         store.tag_article(article,xlstore.Tag(name))
     imported.append(filename)

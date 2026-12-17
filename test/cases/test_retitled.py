@@ -100,12 +100,12 @@ class RetitledPreprintTests(AgentTest):
         self.assertEqual(self.articles(), [])
 
     def test_one_author_is_not_enough(self):
-        import xlibris.lookup as lookup
+        import xlibris.check as xcheck
         import xlibris.xlibris_store as xlstore
         article = xlstore.Article(CERPA, RECORD_TITLE, '', '', None, None, type='preprint')
         article.authors.append(xlstore.Author('Nestor', 'Cerpa'))
         text = 'Hydrated peridotites ... Nestor G. Cerpa'
-        self.assertTrue(lookup.authors_in_text(article.authors, text))
+        self.assertEqual(xcheck.surname_score('Cerpa', [(1, text)]).score, 1.0)
         self.assertFalse(cmd.retitled_preprint(article, text))
 
 
@@ -130,19 +130,6 @@ class RetitledCommandLineTests(AgentTest):
     def test_pdf_title_needs_doi(self):
         self.assertEqual(self.run_import([pdf(CERPA_PDF)], pdf_title=PDF_TITLE), 2)
         self.assertEqual(self.query('SELECT doi FROM article'), [])
-
-
-class AuthorsInTextTests(AgentTest):
-    def test_surnames_as_words(self):
-        import xlibris.lookup as lookup
-        import xlibris.xlibris_store as xlstore
-        people = [xlstore.Author('José Alberto', 'Padrón-Navarta'), xlstore.Author('Diane', 'Arcay')]
-        self.assertTrue(lookup.authors_in_text(people, 'Padron Navarta, J. A. and D. ARCAY'))
-        # Every author, not most
-        self.assertFalse(lookup.authors_in_text(people, 'Padron Navarta, J. A. and D. Smith'))
-        # A surname inside another word is not the author
-        self.assertFalse(lookup.authors_in_text([xlstore.Author('', 'Li')], 'Lithosphere and climate'))
-        self.assertFalse(lookup.authors_in_text([], 'anything'))
 
 
 CHAPTER = '10.1007/978-3-031-19502-0_8'
