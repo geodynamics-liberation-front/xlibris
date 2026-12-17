@@ -47,17 +47,25 @@ MIN_PART = FULL_TITLE
 class Options(object):
     def __init__(self, title_match=None, author_match=None, pages=None):
         self.title_match = TITLE_MATCH if title_match is None else title_match
+        # A threshold the operator gives holds for a title of any length:
+        # only the default is raised for short titles (see title_threshold)
+        self.title_given = title_match is not None
         self.author_match = AUTHOR_MATCH if author_match is None else author_match
         self.pages = pages
 
     def is_default(self):
-        return (self.title_match >= TITLE_MATCH and self.author_match >= AUTHOR_MATCH
+        """
+        Whether nothing is looser than the defaults: a title threshold given
+        holds for short titles too, which need an exact match by default
+        """
+        return ((not self.title_given or self.title_match >= 1.0) and self.author_match >= AUTHOR_MATCH
                 and self.pages is None)
 
     def describe(self):
         said = []
-        if self.title_match != TITLE_MATCH:
-            said.append('title threshold %.2f (default %.2f)' % (self.title_match, TITLE_MATCH))
+        if self.title_given and self.title_match < 1.0:
+            said.append('title threshold %.2f (default %.2f, exact for %d words or fewer)'
+                        % (self.title_match, TITLE_MATCH, SHORT_TITLE))
         if self.author_match != AUTHOR_MATCH:
             said.append('author threshold %.2f (default %.2f)' % (self.author_match, AUTHOR_MATCH))
         if self.pages is not None:
@@ -85,8 +93,14 @@ def _fold(text):
     return unidecode(unicodedata.normalize('NFKC', text or '')).lower()
 
 
+# PowerPoint's and Keynote's PDFs often lose the 'ti' ligature of fonts such
+# as Calibri, which pdftotext gives as '=': 'Convec=on'.  Only between
+# letters, two or more before it, so 'a=b' in an equation is left alone.
+_LOST_TI = re.compile(r'(?<=[a-z]{2})=(?=[a-z])')
+
+
 def _tokens(text):
-    return re.findall(r'[a-z0-9]+', _fold(text))
+    return re.findall(r'[a-z0-9]+', _LOST_TI.sub('ti', _fold(text)))
 
 
 class Match(object):
@@ -170,14 +184,15 @@ def _parts(title):
     return parts
 
 
-def title_score(title, pages, threshold=None):
+def title_score(title, pages, threshold=None, flat=False):
     """
     The score of title against the pages, (page number, text), and the
     page: the best ratio of its letters against a stretch of the text of
     about as many words; for a long title, failing that, the share of its
     words within a short stretch.  A title of parts (see _parts) may score
     by a part instead.  Returns the Match and the threshold it is held to,
-    choosing the part that passes by most.
+    choosing the part that passes by most.  flat: hold the title to
+    threshold whatever its length, as for a threshold the operator gave.
     """
     threshold = options.title_match if threshold is None else threshold
     title = re.sub(r'<[^>]+>', ' ', title or '')  # CrossRef's <i> and the like
@@ -189,10 +204,10 @@ def title_score(title, pages, threshold=None):
         m = _ordered_score(words, pages, Match())
         if m.score < 1.0:
             _scattered_score(words, pages, m)
-        needed = title_threshold(part, threshold)
+        needed = title_threshold(part, threshold, flat)
         if chosen is None or m.score - needed > chosen[0].score - chosen[1]:
             chosen = (m, needed)
-    return chosen or (Match(), title_threshold(title, threshold))
+    return chosen or (Match(), title_threshold(title, threshold, flat))
 
 
 def _eased(threshold, size, short, full):
@@ -203,12 +218,15 @@ def _eased(threshold, size, short, full):
     return 1.0 - (1.0 - threshold) * ease
 
 
-def title_threshold(title, threshold=None):
+def title_threshold(title, threshold=None, flat=False):
     """
     The score a title needs: exact for one of SHORT_TITLE words or fewer,
-    easing to threshold at FULL_TITLE words.  A threshold of 0 accepts any.
+    easing to threshold at FULL_TITLE words.  flat: threshold whatever the
+    length.  A threshold of 0 accepts any.
     """
     threshold = options.title_match if threshold is None else threshold
+    if flat:
+        return threshold
     return _eased(threshold, len(_tokens(re.sub(r'<[^>]+>', ' ', title or ''))), SHORT_TITLE, FULL_TITLE)
 
 
@@ -287,6 +305,18 @@ class Result(object):
         self.options = opts
         self.need_authors = need_authors    # 'any', 'all' or None
 
+    def exact_title_note(self):
+        """
+        Why a short title was held to an exact match, when that refused it;
+        '' otherwise
+        """
+        if self.title is None or self.title_passed or self.title_threshold < 1.0 \
+                or getattr(self.options, 'title_given', False):
+            return ''
+        return ('  A title of %d words or fewer must match exactly by default, as its words turn up by '
+                'chance; --title-match, which is the operator\'s, sets the score it needs for one file.'
+                % SHORT_TITLE)
+
     @property
     def title_passed(self):
         return self.title is not None and (self.title_threshold <= 0 or
@@ -338,7 +368,8 @@ def check_pdf(f, title=None, surnames=(), need_authors='any', opts=None):
     """
     opts = opts or options
     pages = xpdf.check_pages(f, opts.pages)
-    title_match, needed = title_score(title, pages.title_pages, opts.title_match) if title is not None \
+    title_match, needed = title_score(title, pages.title_pages, opts.title_match,
+                                      getattr(opts, 'title_given', False)) if title is not None \
         else (None, None)
     authors = [(s, surname_score(s, pages.author_pages), opts.author_match)
                for s in surnames]

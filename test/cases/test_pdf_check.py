@@ -198,6 +198,14 @@ class ScoreTests(unittest.TestCase):
                 'By O. C. Zienkiewicz, Department of Civil Engineering')
         self.assertGreaterEqual(self.title(title, page), xcheck.TITLE_MATCH)
 
+    def test_a_lost_ti_ligature(self):
+        # PowerPoint's PDFs: 'Convection' comes out as 'Convec=on'
+        self.assertEqual(self.title('Geodynamics III: Mantle Convection',
+                                    'Geodynamics III\nMantle Convec=on\nConvec=on Everywhere'), 1.0)
+        self.assertEqual(xcheck._tokens('ini=al es=mate'), ['initial', 'estimate'])
+        # Not in an equation
+        self.assertEqual(xcheck._tokens('a=b, x =y, T=10'), ['a', 'b', 'x', 'y', 't', '10'])
+
     def test_a_short_part_of_a_title_is_not_enough(self):
         # Nine words of the title in the prose of another paper
         title = 'On the likelihood of plate tectonics on super-Earths: Does size matter?'
@@ -264,15 +272,59 @@ class ThresholdTests(CheckTest):
         cmd.import_file(self.other_pdf(), PROXY_DOI)
         self.assertEqual(self.dois(), [PROXY_DOI])
         [row] = self.settings.store.db.get_check_settings()
-        self.assertEqual(row['settings'], 'title threshold 0.00 (default 0.85)')
+        self.assertEqual(row['settings'], 'title threshold 0.00 (default 0.85, exact for 6 words or fewer)')
         scores = json.loads(row['scores'])
         self.assertEqual(scores['title_threshold'], 0)
         self.assertLess(scores['title_score'], 0.85)
         out = io.StringIO()
         with mock.patch('sys.stdout', out):
             load_script().overrides(argparse.Namespace(json=False))
-        self.assertIn('with title threshold 0.00 (default 0.85); scores: title 0.', out.getvalue())
+        self.assertIn('with title threshold 0.00 (default 0.85, exact for 6 words or fewer); scores: title 0.',
+                      out.getvalue())
         self.assertIn('1 entry imported with check settings other than the defaults', out.getvalue())
+
+    def short_title_pdf(self):
+        # One letter lost: close to the title, but not exact
+        return self.pdf([['Geodynamics III: Mantle Convecton', 'Bruce Buffett']], 'slides.pdf')
+
+    def import_slides(self):
+        return nodoi.import_document(self.short_title_pdf(), 'slides', 'Geodynamics III: Mantle Convection',
+                                     ['Buffett, Bruce'], '2012', container='CIDER 2012')
+
+    def test_a_short_title_needs_an_exact_match_by_default_and_says_so(self):
+        self.assertIsNone(self.import_slides())
+        self.assertRegex(self.output(), r'title 0\.9\d on page 1 \(needs 1\.00\)')
+        self.assertIn('A title of 6 words or fewer must match exactly by default', self.output())
+
+    def test_a_given_threshold_holds_for_a_short_title(self):
+        xcheck.set_options(title_match=0.95)
+        stored = self.import_slides()
+        self.assertIsNotNone(stored, self.output())
+        self.assertRegex(self.output(), r'title 0\.9\d on page 1 \(needs 0\.95\)')
+        # Looser than the default for this title, so it is recorded
+        [row] = self.settings.store.db.get_check_settings()
+        self.assertIn('title threshold 0.95', row['settings'])
+
+    def test_no_note_when_the_operator_gave_the_threshold(self):
+        xcheck.set_options(title_match=1.0)
+        self.assertIsNone(self.import_slides())
+        self.assertIn('(needs 1.00)', self.output())
+        self.assertNotIn('must match exactly by default', self.output())
+
+    def test_the_doi_route_says_so_too(self):
+        # As if the paper's eight-word title were short
+        with mock.patch.object(xcheck, 'SHORT_TITLE', 8), mock.patch.object(xcheck, 'FULL_TITLE', 12):
+            cmd.import_file(self.pdf([[PROXY_TITLE[:-3], 'A. Mark Jellinek and David Bercovici']]), PROXY_DOI)
+        self.assertEqual(self.dois(), [])
+        self.assertIn('A title of 8 words or fewer must match exactly by default', self.output())
+
+    def test_a_given_threshold_holds_on_the_doi_route_too(self):
+        xcheck.set_options(title_match=0.5)
+        self.assertEqual(xcheck.check_pdf(self.short_title_pdf(), 'Mantle convection',
+                                          ()).title_threshold, 0.5)
+        xcheck.set_options()
+        self.assertEqual(xcheck.check_pdf(self.short_title_pdf(), 'Mantle convection',
+                                          ()).title_threshold, 1.0)
 
     def test_more_pages_are_recorded(self):
         path = self.pdf([['Something else entirely, with enough words on it to be read as a page'],

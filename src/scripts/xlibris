@@ -502,7 +502,8 @@ if __name__ == "__main__":
         "with text.  These are the operator's: an agent uses the defaults unless the operator names "
         "the file.  An entry imported with other settings records them (xlibris overrides lists them).")
     check_group.add_argument('--title-match',dest='title_match',type=float,metavar='SCORE',
-        help='The score the title needs, 0 to 1 (default %.2f); 0 accepts any'%xcheck.TITLE_MATCH)
+        help='The score the title needs, 0 to 1, whatever its length; 0 accepts any.  By default '
+             '%.2f, and a title of %d words or fewer must match exactly'%(xcheck.TITLE_MATCH,xcheck.SHORT_TITLE))
     check_group.add_argument('--author-match',dest='author_match',type=float,metavar='SCORE',
         help='The score each surname needs, 0 to 1 (default %.2f): one less its wrong letters over its '
              'length, so at the default one wrong letter passes only in a name of seven letters or more; '

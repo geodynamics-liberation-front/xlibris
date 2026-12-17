@@ -223,7 +223,8 @@ title on the first two, the authors on the first three. Each is scored
 from 0 to 1, ignoring case, spacing, punctuation, hyphens, line breaks,
 ligatures and accents, so OCR errors and marks against names (`Furuichi1*`)
 cost little. A long title passes at 0.85; one of 6 words or fewer only
-exactly, as short titles turn up on pages that only cite them. A surname
+exactly, as short titles turn up on pages that only cite them. The `ti`
+ligature that PowerPoint's PDFs lose (`Convec=on`) is read as `ti`. A surname
 is scored against whole words by its wrong letters over its length, and
 passes at 0.85, so one wrong letter is allowed only in a name of 7 letters
 or more and `Li` or `Wu` must be exact. A DOI import needs the title;
@@ -236,7 +237,9 @@ pages read can be set for that one file:
 
     xlibris import --doi 10.7907/541t-s191 --title-match 0.6 --check-pages 5 thesis.pdf
 
-A threshold of 0 accepts anything. The entry records the settings and the
+A threshold given holds for a title of any length, so `--title-match 0.95`
+lets a short title pass with one letter wrong. A threshold of 0 accepts
+anything. The entry records the settings and the
 scores, and `xlibris overrides` lists such entries. Agents are told to use
 these only for a file you have named.
 

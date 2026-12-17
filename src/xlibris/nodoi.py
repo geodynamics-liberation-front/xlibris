@@ -250,7 +250,8 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
     out.write('Checked %s: %s.\n' % (f, result.scores()))
     if not result.passed:
         out.error("%s was not imported: %s.  Check the details: the title as printed, and the "
-                  "authors' surnames.  (Of its pages, %s.)\n" % (f, refusal(result), result.pages.describe()))
+                  "authors' surnames.  (Of its pages, %s.)%s\n" % (f, refusal(result), result.pages.describe(),
+                                                                  result.exact_title_note()))
         return None
 
     article = xlstore.Article(None, title.strip(), url or None, None, first_page, last_page, type=type_)

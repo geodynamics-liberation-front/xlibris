@@ -362,10 +362,10 @@ def _checked_article(f,doi_number,pdf_title=None,doi_printed=False):
     _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
                        "    '%s'\n"
                        "so it was not imported: its best title score is %.2f%s, below the threshold %.2f.\n"
-                       "Check the DOI.  (Of its pages, %s.)\n"
+                       "Check the DOI.  (Of its pages, %s.)%s\n"
                        %(f,article.doi,article.title,result.title.score,
                          ' on page %d'%result.title.page if result.title.page else '',
-                         result.title_threshold,result.pages.describe()))
+                         result.title_threshold,result.pages.describe(),result.exact_title_note()))
     if doi_printed:
         _interaction.error("--doi-printed was given, but its first page does not print doi:%s.\n"%article.doi)
     elif printed:

@@ -15,7 +15,10 @@ publisher's.  `--check-pages N` reads N pages for both.
 ## Titles
 
 Before scoring, case, spacing, punctuation, hyphens, line breaks,
-ligatures, accents and CrossRef's markup are left out.  A title scores 1
+ligatures, accents and CrossRef's markup are left out.  An `=` between
+letters, with two or more before it, is read as `ti`: PowerPoint's and
+Keynote's PDFs lose the `ti` ligature of fonts such as Calibri, and
+pdftotext gives "Convec=on".  An equation's `a=b` is left alone.  A title scores 1
 when its letters are printed in order.  Otherwise it takes the best of:
 
 - **Ordered:** difflib's ratio between the title's letters and the letters
@@ -127,7 +130,10 @@ Zhong, White and Wilde).  That is why the default is
 ## Lowering a threshold
 
 `--title-match`, `--author-match` and `--check-pages` apply to one import.
-A threshold of 0 accepts anything, so these are the operator's override
-for a file they have looked at.  An entry imported with a threshold below
-the default, or with `--check-pages`, records the scores and the settings
-used, and `xlibris overrides` lists them.
+A title threshold given holds for a title of any length: the exact match
+for short titles is the default's, and the operator who has looked at the
+file decides.  A threshold of 0 accepts anything, so these are the
+operator's override for a file they have looked at.  An entry imported
+with a threshold looser than the default for its title (any title
+threshold below 1), or with `--check-pages`, records the scores and the
+settings used, and `xlibris overrides` lists them.
