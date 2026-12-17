@@ -180,3 +180,69 @@ def preprint_marks(pdf,version_doi=None):
         if pattern.search(text):
             return reason
     return None
+
+# What is checked against the details given for a PDF: its first pages
+# with something on them, past blank pages and notices put in front of a
+# scan; the title on CHECK_TITLE_PAGES of them, and the authors, who may
+# close a preface, on CHECK_AUTHOR_PAGES
+CHECK_TITLE_PAGES=2
+CHECK_AUTHOR_PAGES=3
+CHECK_MAX_PAGES=8
+_BLANK_LETTERS=15
+_NOTICE=re.compile(r'information to users|reproduced from the microfilm|this manuscript has been reproduced'
+                   r'|\bUMI\b|ProQuest|University Microfilms|Early English Books',re.I)
+
+class CheckPages(object):
+    """The text of a PDF's pages that the details given for it are checked against"""
+    def __init__(self,title_pages,author_pages,skipped):
+        self.title_pages=title_pages      # [(page number, text)]
+        self.author_pages=author_pages
+        self.skipped=skipped              # [(page number, why)]
+    @property
+    def title_text(self):
+        return '\n'.join(t for _,t in self.title_pages)
+    @property
+    def author_text(self):
+        return '\n'.join(t for _,t in self.author_pages)
+    def describe(self):
+        """Which pages were read, as a refusal says"""
+        def pages(ps):
+            ns=[n for n,_ in ps]
+            if not ns:
+                return 'none'
+            return 'page %d'%ns[0] if len(ns)==1 else 'pages %s'%', '.join(str(n) for n in ns)
+        said='the title was looked for on %s and the authors on %s'%(
+            pages(self.title_pages),pages(self.author_pages))
+        if self.skipped:
+            said+=', after skipping %s'%', '.join('page %d (%s)'%(n,why) for n,why in self.skipped)
+        return said
+
+def check_pages(pdf):
+    """
+    The pages of a PDF its details are checked against: the first ones
+    with text, skipping blank pages and notices such as a microfilm
+    publisher's 'Information to users'
+    """
+    try:
+        with open(os.devnull) as nul:
+            out=subprocess.check_output(["pdftotext","-f","1","-l",str(CHECK_MAX_PAGES),pdf,'-'],
+                                        stderr=nul).decode('utf-8','replace')
+        texts=out.split('\f')
+    except (OSError,subprocess.CalledProcessError):
+        texts=[pdf_to_text(pdf) or '']
+    content=[]
+    skipped=[]
+    for n,text in enumerate(texts,1):
+        if len(content)>=CHECK_AUTHOR_PAGES:
+            break
+        if sum(c.isalpha() for c in text)<_BLANK_LETTERS:
+            if n<len(texts) or text.strip():
+                skipped.append((n,'blank'))
+            continue
+        if not content and _NOTICE.search(text):
+            skipped.append((n,'a notice'))
+            continue
+        content.append((n,text))
+    # Trailing blank pages past the end of the PDF are not worth naming
+    skipped=[(n,why) for n,why in skipped if n<=max([c for c,_ in content],default=0) or why!='blank']
+    return CheckPages(content[:CHECK_TITLE_PAGES],content[:CHECK_AUTHOR_PAGES],skipped)

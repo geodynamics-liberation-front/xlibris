@@ -120,10 +120,38 @@ def title_printed(title, text):
     return _letters(title) in _letters(text)
 
 
+# Affiliation and footnote marks printed against a name, with no space:
+# 1, 1,2, a, *, and the like.  unidecode makes the superscript digits
+# digits and the asterisk operator '*'.
+_MARK = r'(?:[0-9]+(?:,[0-9]+)*|[a-h](?![a-z])|[*\u2020\u2021\u00a7\u00b6#\[\]()])'
+
+
+def _fold_keeping_marks(text):
+    """Lower case without accents, keeping the dagger and similar marks unidecode would change"""
+    kept = {c: c for c in '\u2020\u2021\u00a7\u00b6'}
+    return ''.join(kept.get(c) or unidecode(c) for c in (text or '')).lower()
+
+
+def surname_in_text(surname, text):
+    """
+    Whether a surname is printed in text: as words of their own, though
+    affiliation and footnote marks may run on from it or before it
+    ('Furuichi1*', 'Nakagawa1,2', 'Smitha,', '*Olson'), never inside a
+    longer word
+    """
+    words = re.findall(r'[a-z0-9]+', unidecode(surname or '').lower())
+    if not words:
+        return False
+    text = _fold_keeping_marks(text)
+    # Each word of a surname such as 'van der Hilst', in any order, as
+    # 'Hilst, R. D. van der' is printed too
+    return all(re.search(r'(?<![a-z])%s(?:%s)*(?![a-z])' % (re.escape(w), _MARK), text)
+               for w in words)
+
+
 def authors_in_text(authors, text):
-    """Whether every author's surname is a word, or words, in text"""
-    words = _words(text)
-    return bool(authors) and all(_words(a.surname) and _words(a.surname) <= words for a in authors)
+    """Whether every author's surname is printed in text: see surname_in_text"""
+    return bool(authors) and all(surname_in_text(a.surname, text) for a in authors)
 
 
 def title_similarity(a, b):

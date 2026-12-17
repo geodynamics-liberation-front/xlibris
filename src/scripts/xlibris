@@ -64,7 +64,8 @@ def import_nodoi(args):
                                       container=args.container,publisher=args.publisher,place=args.place,
                                       date=args.date,volume=args.volume,issue=args.issue,pages=args.pages,
                                       degree=args.degree or 'phd',ids=args.ids,url=args.url,
-                                      supplement_of=args.supplement_of)
+                                      supplement_of=args.supplement_of,
+                                      confirmed_by=getattr(args,'confirmed_by',None))
     except xnodoi.NoDoiError as e:
         sys.stderr.write('xlibris import --no-doi: %s\n'%e)
         sys.exit(2)
@@ -91,6 +92,9 @@ def import_document(args):
     if getattr(args,'doi_printed',False) and not args.doi:
         sys.stderr.write("--doi-printed goes with --doi.\n")
         sys.exit(2)
+    if getattr(args,'confirmed_by',None) and not ((args.doi or manuscript_of) and len(args.source)==1):
+        sys.stderr.write("--confirmed-by goes with --doi, --manuscript-of or --no-doi, for a single PDF file.\n")
+        sys.exit(2)
     if getattr(args,'pdf_title',None) and not args.doi:
         sys.stderr.write("--pdf-title goes with --doi, for a preprint retitled after its PDF was posted.\n")
         sys.exit(2)
@@ -113,9 +117,10 @@ def import_document(args):
 def import_source(args,s):
     LOG.debug("Source: %s"%s)
     if getattr(args,'manuscript_of',None):
-        cmd.import_manuscript(s,args.manuscript_of)
+        cmd.import_manuscript(s,args.manuscript_of,confirmed_by=getattr(args,'confirmed_by',None))
     elif args.doi:
-        cmd.import_file(s,args.doi,getattr(args,'pdf_title',None),getattr(args,'doi_printed',False))
+        cmd.import_file(s,args.doi,getattr(args,'pdf_title',None),getattr(args,'doi_printed',False),
+                        getattr(args,'confirmed_by',None))
     elif args.method=="file":
         cmd.import_file(s)
     elif args.method=="doi":
@@ -254,6 +259,25 @@ def duplicates(args):
         n=xdup.repair(found,sys.stdout)
         sys.stdout.write('%d published paper%s now a placeholder.\n'%(n,' is' if n==1 else 's are'))
 
+def confirmed(args):
+    import json
+    import xlibris.settings as xsettings
+    store=xsettings.settings.store
+    rows=[]
+    for c in store.db.get_confirmations():
+        found=store.db._select('SELECT filename FROM article WHERE id=?',['filename'],(c['article_id'],))
+        rows.append({'filename':found[0]['filename'] if found else None,'confirmed_by':c['confirmed_by'],
+                     'confirmed_at':c['confirmed_at'],'check_said':c['check_said']})
+    rows.sort(key=lambda r:r['confirmed_at'])
+    if args.json:
+        json.dump(rows,sys.stdout,ensure_ascii=False,indent=1)
+        sys.stdout.write('\n')
+        return
+    for r in rows:
+        sys.stdout.write('%s\n   confirmed by %s, %s; the check said %s\n'
+                         %(r['filename'],r['confirmed_by'],r['confirmed_at'],r['check_said']))
+    sys.stdout.write('%d entr%s confirmed by hand.\n'%(len(rows),'y' if len(rows)==1 else 'ies'))
+
 def _entry(source):
     import xlibris.settings as xsettings
     article=xsettings.settings.store.get_article_by_filename(os.path.basename(source))
@@ -379,6 +403,12 @@ if __name__ == "__main__":
                                help="With --doi, for a preprint retitled after its PDF was posted: the title "
                                     "the PDF prints.  Accepted only when the DOI is a preprint's, all its "
                                     "authors are on the PDF's first pages, and so is this title")
+    parser_import.add_argument('--confirmed-by',dest='confirmed_by',metavar='NAME',
+                               help="For the operator only, never an agent unless the operator has named "
+                                    "the file: NAME has looked at the PDF and confirms it is this document, so "
+                                    "it is imported even if its title or authors are not found on it.  The "
+                                    "entry records who confirmed it, when, and what the check said "
+                                    "(xlibris confirmed lists them)")
     parser_import.add_argument('--doi-printed',action='store_true',dest='doi_printed',
                                help="With --doi: the PDF's first page prints this DOI as its own, so it is "
                                     "imported even if the record's title is not found on it, as for a scan "
@@ -531,6 +561,12 @@ if __name__ == "__main__":
     parser_duplicates.add_argument('--json',action='store_true',help='Print the list as JSON')
     parser_duplicates.set_defaults(cmd='duplicates',func=duplicates)
 
+    parser_confirmed = subparsers.add_parser('confirmed', help='List the entries confirmed by hand',
+        description="Lists the entries imported with --confirmed-by: who confirmed each, when, and what "
+                    "the check of its title and authors against the PDF said.")
+    parser_confirmed.add_argument('--json',action='store_true',help='Print them as JSON')
+    parser_confirmed.set_defaults(cmd='confirmed',func=confirmed)
+
     parser_merge = subparsers.add_parser('merge', help='Merge two entries for one paper',
         description="Makes DROP part of KEEP: KEEP gets DROP's tags and identifiers, DROP's preprints "
                     "and manuscripts become KEEP's, and DROP and its PDF are removed.  Only for one "
@@ -546,9 +582,10 @@ if __name__ == "__main__":
     parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
-        description="Takes the library's database back to schema version 3, for an xlibris from before "
-                    "entries without a DOI.  Refused while there are any; a backup is made first.")
-    parser_downgrade.add_argument('version',type=int,choices=[3])
+        description="Takes the library's database back to schema version 4, for an xlibris from before "
+                    "confirmations by hand, or 3, from before entries without a DOI.  Refused while there "
+                    "are any; a backup is made first.")
+    parser_downgrade.add_argument('version',type=int,choices=[3,4])
     parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',

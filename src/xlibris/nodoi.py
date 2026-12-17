@@ -161,20 +161,20 @@ def check_against_pdf(f, title, authors):
     Why the PDF does not show the title and an author on its first pages,
     or None when it does
     """
-    text = xpdf.first_pages_text(f)
+    pages = xpdf.check_pages(f)
     problems = []
-    if not lookup.title_in_text(title, text):
+    if not lookup.title_in_text(title, pages.title_text):
         problems.append("the title '%s'" % title)
-    if not any(lookup.authors_in_text([a], text) for a in authors):
+    if not any(lookup.authors_in_text([a], pages.author_text) for a in authors):
         problems.append('any of its authors (%s)' % ', '.join(a.surname for a in authors))
     if not problems:
         return None
-    return ' or '.join(problems)
+    return '%s (of its pages, %s)' % (' or '.join(problems), pages.describe())
 
 
 def import_document(f, kind, title, authors, year, container=None, publisher=None, place=None,
                     date=None, volume=None, issue=None, pages=None, degree='phd', ids=(), url=None,
-                    supplement_of=None):
+                    supplement_of=None, confirmed_by=None):
     """
     Imports a PDF without a DOI, with the details given.  Returns the
     entry, or None when it was refused, after saying why.  Raises
@@ -236,6 +236,11 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
                       'so it was not imported.\n' % (supplement_of, f))
             return None
     problem = check_against_pdf(f, title, people)
+    if problem and confirmed_by:
+        problem = None
+        confirmation = (confirmed_by, 'it does not show %s' % check_against_pdf(f, title, people))
+    else:
+        confirmation = None
     if problem:
         out.error("%s does not show %s on its first pages, so it was not imported.  Check the "
                   "details: the title as printed, and the authors' surnames.\n" % (f, problem))
@@ -257,6 +262,8 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
     out.write('Importing %s without a DOI, as %s: %s (%s)%s\n'
               % (f, type_, article.title, ', '.join(a.surname for a in people),
                  ''.join(', %s:%s' % (s, v) for s, v, _ in parsed)))
+    if confirmation:
+        command.confirm(article, f, *confirmation)
     stored = command.import_article(article, f, check_duplicate=False, import_published=False)
     if stored is None:
         return None
@@ -352,6 +359,7 @@ def set_doi(filename, doi_number):
     if stored is None:
         return None
     store.db.move_identifiers(article.id, stored.id)
+    store.db.move_confirmations(article.id, stored.id)
     with store.db.transaction():
         store.remove_article(article)
     xsearch.remove_text(article.id)

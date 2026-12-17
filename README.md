@@ -202,6 +202,20 @@ well. Its file is named as the paper's would be, with `manuscript-of-`
 before the DOI. In BibTeX a preprint is a `@misc` and a manuscript an
 `@unpublished`, each with a note naming the published paper.
 
+### When the check against the PDF is wrong
+
+An import checks the title, and for a document without a DOI an author,
+against the PDF's first pages with text on them, past blank pages and
+notices such as a microfilm publisher's: the title on the first two and
+the authors on the first three. A refusal says which pages were read.
+When you have looked at the PDF and know what it is, confirm it:
+
+    xlibris import --doi 10.7907/541t-s191 --confirmed-by "Your Name" thesis.pdf
+
+It works with `--doi`, `--manuscript-of` and `--no-doi`. The entry records
+who confirmed it, when, and what the check said; `xlibris confirmed` lists
+them. Agents are told never to use it unless you have named the file.
+
 ### What the library holds twice
 
 A file is never stored twice. Importing a file already in the library as

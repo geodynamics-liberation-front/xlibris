@@ -38,7 +38,8 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # layout and dropping what it doesn't know.
 # 1: as in xlibris 0.1.0.  2: article.version_of.  3: article.pdf_title.
 # 4: the identifier table, and entries without a DOI (see downgrade)
-SCHEMA_VERSION=4
+# 5: the confirmation table
+SCHEMA_VERSION=5
 # The kinds of entry that only schema 4 has: documents without a DOI
 SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement')
 
@@ -64,20 +65,33 @@ class DowngradeError(Exception):
 
 def downgrade(db,to_version=3):
     """
-    Takes a database back to schema version 3, for an xlibris from before
-    entries without a DOI: drops the identifier table.  Refused while the
-    library has entries only schema 4 knows; remove them first.  The
-    database is copied first, to <db>.<time>.bak.  Returns the backup.
+    Takes a database back to schema version 4, for an xlibris from before
+    confirmations: drops the confirmation table; or to 3, for one from
+    before entries without a DOI: drops the identifier table too.  Refused
+    while the library has what only the newer schema knows; remove it
+    first.  The database is copied first, to <db>.<time>.bak.  Returns the
+    backup, or None when it is at that version already.
     """
-    if to_version!=3:
-        raise DowngradeError('Only a downgrade to schema version 3 is possible')
+    if to_version not in (3,4):
+        raise DowngradeError('Only a downgrade to schema version 3 or 4 is possible')
     found=schema_version(db)
-    if found==3:
+    if found<=to_version:
         return None
-    if found!=4:
-        raise DowngradeError('%s is at schema version %d, not 4'%(db,found))
+    if found not in (4,5):
+        raise DowngradeError('%s is at schema version %d, not 4 or 5'%(db,found))
     conn=sqlite3.connect(db)
     try:
+        if found==5:
+            confirmed=conn.execute('SELECT a.filename FROM confirmation c LEFT JOIN article a '
+                                   'ON a.id=c.article_id').fetchall()
+            if confirmed:
+                raise DowngradeError('%d entries were confirmed by hand, which schema 4 cannot record: %s.  '
+                                     'Remove them first.'%(len(confirmed),', '.join(str(r[0]) for r in confirmed)))
+        if to_version==4:
+            backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
+            shutil.copy2(db,backup)
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS confirmation; PRAGMA user_version=4; COMMIT;')
+            return backup
         marks=','.join('?'*len(SCHEMA_4_TYPES))
         rows=conn.execute('SELECT filename FROM article WHERE type IN (%s) '
                           'OR (doi IS NULL AND version_of IS NULL) '
@@ -89,7 +103,8 @@ def downgrade(db,to_version=3):
                                  %(len(rows),', '.join(r[0] for r in rows)))
         backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
         shutil.copy2(db,backup)
-        conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; PRAGMA user_version=3; COMMIT;')
+        conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; DROP TABLE IF EXISTS confirmation; '
+                           'PRAGMA user_version=3; COMMIT;')
         return backup
     finally:
         conn.close()
@@ -170,6 +185,13 @@ class XLibrisDB(Database):
                        ('value','TEXT NOT NULL'),
                        ('normalized','TEXT NOT NULL'),
                        ('UNIQUE','(scheme,normalized)')],
+        # Entries the operator confirmed by hand were the document their PDF
+        # is, when the check of its title and authors against the PDF failed:
+        # who, when, and what the check said
+        'confirmation': [('article_id','INTEGER'),
+                         ('confirmed_by','TEXT NOT NULL'),
+                         ('confirmed_at','TEXT NOT NULL'),
+                         ('check_said','TEXT NOT NULL')],
         'tag': [('id','INTEGER PRIMARY KEY'),
                 ('name','TEXT UNIQUE')],
         'article_tag': [('article_id','INTEGER'),
@@ -235,6 +257,18 @@ class XLibrisDB(Database):
         return self._update('identifier',{'article_id':to_article_id},{'article_id':from_article_id})
     def del_identifiers(self,article_id):
         self._delete('identifier',{'article_id':article_id})
+
+#
+# Confirmation Methods
+#
+    def add_confirmation(self,article_id,confirmed_by,confirmed_at,check_said):
+        return self._insert('confirmation',[article_id,confirmed_by,confirmed_at,check_said])
+    def get_confirmations(self,article_id=None):
+        return self._get_rows('confirmation',{},{} if article_id is None else {'article_id':article_id})
+    def move_confirmations(self,from_article_id,to_article_id):
+        return self._update('confirmation',{'article_id':to_article_id},{'article_id':from_article_id})
+    def del_confirmations(self,article_id):
+        self._delete('confirmation',{'article_id':article_id})
 
 # 
 # Journal Methods

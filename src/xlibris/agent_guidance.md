@@ -83,6 +83,11 @@ preprint's or manuscript's PDF.
   If it still does not match, report the file to the operator.  There are
   two exceptions, below, each only when xlibris's message suggests it: a
   retitled preprint, and a PDF that prints its own DOI.
+- `--confirmed-by NAME` imports a PDF whatever the check says, and the
+  entry records who confirmed it.  It is the operator's: never give it
+  unless the operator has named the file and told you to, and then give
+  the operator's name, never your own.  Don't suggest it to get past a
+  refusal; report the refusal instead.
 - Importing a paper that is already in the library only adds the tags, so
   it is safe to run again.
 - A file whose bytes are already in the library under another entry is

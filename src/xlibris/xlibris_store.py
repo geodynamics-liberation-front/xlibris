@@ -528,6 +528,7 @@ class XLibrisStore(object):
         # Untag the article
         self.untag_article(article)
         self.db.del_identifiers(article.id)
+        self.db.del_confirmations(article.id)
         # delete article publications
         self.db.del_article_publication_from_article(article.id)
         # Unlink the authors from the article

@@ -418,15 +418,22 @@ class SchemaTests(unittest.TestCase):
         article.issue = xlstore.Issue('1', '2')
         article.issue.journal = xlstore.Journal('Nature', 'Nat')
         store.store_article(article)
-        self.assertEqual(xldb.schema_version(self.db), 4)
+        self.assertEqual(xldb.schema_version(self.db), 5)
         self.assertTrue(xldb.downgrade(self.db, 3))
         self.assertEqual(xldb.schema_version(self.db), 3)
         version_3 = self.dump()
-        self.assertFalse(any('identifier' in line for line in version_3))
+        self.assertFalse(any('identifier' in line or 'confirmation' in line for line in version_3))
         # Opened by this xlibris again, it is upgraded, the rows unchanged
         xldb.XLibrisDB(self.db)
+        self.assertEqual(xldb.schema_version(self.db), 5)
+        self.assertEqual([l for l in self.dump() if 'identifier' not in l and 'confirmation' not in l],
+                         version_3)
+        # And to 4, keeping the identifier table
+        self.assertTrue(xldb.downgrade(self.db, 4))
         self.assertEqual(xldb.schema_version(self.db), 4)
-        self.assertEqual([l for l in self.dump() if 'identifier' not in l], version_3)
+        self.assertTrue(any('identifier' in line for line in self.dump()))
+        self.assertFalse(any('confirmation' in line for line in self.dump()))
+        self.assertIsNone(xldb.downgrade(self.db, 4))
         # A backup was made
         self.assertTrue([f for f in os.listdir(self.dir) if f.endswith('.bak')])
 
@@ -435,7 +442,15 @@ class SchemaTests(unittest.TestCase):
         db.add_identifier(1, 'report', 'X-1', 'X1')
         with self.assertRaises(xldb.DowngradeError):
             xldb.downgrade(self.db, 3)
-        self.assertEqual(xldb.schema_version(self.db), 4)
+        self.assertEqual(xldb.schema_version(self.db), 5)
+
+    def test_refused_with_confirmations(self):
+        db = xldb.XLibrisDB(self.db)
+        db.add_confirmation(1, 'The Operator', '2026-12-17T10:00:00', 'the title was not found')
+        for version in (3, 4):
+            with self.assertRaises(xldb.DowngradeError):
+                xldb.downgrade(self.db, version)
+        self.assertEqual(xldb.schema_version(self.db), 5)
 
 
 class FindDoiTests(NoDoiTest):
