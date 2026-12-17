@@ -181,7 +181,11 @@ what the PDF does not say rather than guess it.  Then:
   `lecture-notes`, `manual` (of software or an instrument), `article`,
   `manuscript` or `supplement`.  `other` is for what fits none of these;
   say why when you propose it.
-- Give `--author` once for each author, in order.
+- Give `--author` once for each author, in order.  Before proposing the
+  entry, run `xlibris authors SURNAME` for each author and type the name
+  as the library already has it, if the PDF agrees.  A name that may be
+  only one person in the library is joined to them, and the import says
+  so: report that line to the operator.
 - `--in` is the university for a thesis, the meeting for an abstract or
   poster, the meeting or course for slides, the institution or report
   series for a report, the book for a chapter, the journal for an

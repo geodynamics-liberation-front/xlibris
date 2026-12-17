@@ -116,14 +116,19 @@ def report(found, out):
                       else 'shows a version the library no longer holds'))
     store = settings.settings.store
     if found['similar_authors']:
-        out.write('People who may be one person, with their papers (xlibris alias SPELLING... PERSON '
-                  'joins them; xlibris different A B affirms they are not):\n')
+        out.write('People who may be one person, with their papers.  The command under each joins them '
+                  'under the most fully written name, once you have checked they are one; '
+                  'xlibris different A B affirms they are not:\n')
         for group in xauthors.groups(found['similar_authors']):
             out.write('  %s\n' % ';  '.join('%s (%d)' % (xauthors.handle(store, p), store.paper_count(p))
                                              for p in group))
-            for a, b, affirmed in found['similar_authors']:
-                if affirmed and a in group:
-                    out.write('    [affirmed different: #%d and #%d]\n' % (a, b))
+            affirmed = [(a, b) for a, b, yes in found['similar_authors'] if yes and a in group]
+            for a, b in affirmed:
+                out.write('    [affirmed different: #%d and #%d]\n' % (a, b))
+            if affirmed:
+                continue
+            command, why_not = xauthors.alias_command(store, group)
+            out.write('    %s\n' % (command or 'no one command joins them: %s' % why_not))
     if found['guessed_authors']:
         out.write('Papers placed with one of several people of a name by a guess '
                   '(xlibris assign FILE NAME #id places one):\n')

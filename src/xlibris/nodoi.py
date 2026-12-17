@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 
 from unidecode import unidecode
@@ -155,6 +156,30 @@ def _authors(texts):
     return people
 
 
+def place_typed_authors(store, people):
+    """
+    Places each typed author whom nobody in the library has exactly the
+    name of with the one person whose name they may be, if there is only
+    one (authors.similar_person): 'Quill, Dana' with 'Quill, Dana Q.'.  So
+    a typed name doesn't make a second person, whom lint would list
+    beside the first.  Returns what was done, as lines.
+    """
+    from . import authors as xauthors
+    said = []
+    used = []
+    for p in people:
+        pid = xauthors.similar_person(store, p.given_name, p.surname, used)
+        if pid is None:
+            continue
+        used.append(pid)
+        p.id, p._store, p._placed_by = pid, store, 'similar'
+        name = '%s, %s' % (p.surname, p.given_name)
+        said.append('%s is taken as %s, the only person in the library whose name it may be '
+                    '(xlibris alias --undo %s makes it its own person)'
+                    % (name, xauthors.handle(store, pid), shlex.quote(name)))
+    return said
+
+
 def _pages(text):
     if not text:
         return None, None
@@ -253,6 +278,9 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
                   "authors' surnames.  (Of its pages, %s.)%s\n" % (f, refusal(result), result.pages.describe(),
                                                                   result.exact_title_note()))
         return None
+
+    for line in place_typed_authors(store, people):
+        out.write(line + '\n')
 
     article = xlstore.Article(None, title.strip(), url or None, None, first_page, last_page, type=type_)
     article.version_of = supplement_of

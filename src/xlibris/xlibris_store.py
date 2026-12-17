@@ -731,7 +731,7 @@ class XLibrisStore(object):
                 and known not in used:
             return before['author_id'],before['placed_by']
         if known is not None and known not in used:
-            return self.row_for_spelling(known,given,surname),'name'
+            return self.row_for_spelling(known,given,surname),getattr(person,'_placed_by','name')
         if before is not None:
             row=self.db.get_author(before['author_id'])
             if row is not None and (row['given_name'],row['surname'])==(given,surname) \

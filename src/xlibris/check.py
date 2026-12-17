@@ -22,6 +22,7 @@ import unicodedata
 from unidecode import unidecode
 
 from . import pdf as xpdf
+from .fulltext import LOST_TI
 
 # The defaults, chosen from the scores of the test PDFs and a library of
 # 300 papers: see docs/check.md
@@ -94,9 +95,9 @@ def _fold(text):
 
 
 # PowerPoint's and Keynote's PDFs often lose the 'ti' ligature of fonts such
-# as Calibri, which pdftotext gives as '=': 'Convec=on'.  Only between
-# letters, two or more before it, so 'a=b' in an equation is left alone.
-_LOST_TI = re.compile(r'(?<=[a-z]{2})=(?=[a-z])')
+# as Calibri, which pdftotext gives as '=': 'Convec=on'.  Search puts it
+# back the same way (fulltext.LOST_TI).
+_LOST_TI = LOST_TI
 
 
 def _tokens(text):

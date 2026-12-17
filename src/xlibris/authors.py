@@ -26,6 +26,7 @@ PLACED_BY = {
     'coauthors': 'of the people of that name, the one who has published with its other authors',
     'guess': 'of the people of that name, the one with most papers: a guess',
     'operator': 'the operator assigned it',
+    'similar': 'a typed name: the only person whose name may be it (the same surname, given names that agree)',
 }
 
 _ORCID = re.compile(r'(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dXx])')
@@ -350,6 +351,58 @@ def similar(store, ignore_affirmed=False):
                     continue
                 pairs.append((a, b, affirmed))
     return pairs
+
+
+def similar_person(store, given, surname, used=()):
+    """
+    The one person a typed name, such as an import without a DOI is given,
+    may be, when nobody in the library has exactly that name: the same
+    surname, ignoring case and accents, and given names that agree
+    (given_names_agree) with one of their spellings.  None when there is no
+    such person or several.  used: people already on the paper.
+    """
+    if not given or store.db.get_authors_by_name(given, surname):
+        return None
+    key = ''.join(fold(surname).split())
+    found = set()
+    for row in store.db.get_all_author():
+        if ''.join(fold(row['surname']).split()) == key and given_names_agree(given, row['given_name'] or ''):
+            found.add(store.person_id(row['id']))
+    found -= set(used)
+    return found.pop() if len(found) == 1 else None
+
+
+def _fullness(store, person_id):
+    """How fully a person's name is written: the name an alias of a group joins them under"""
+    row = store.db.get_author(person_id)
+    given = row['given_name'] or ''
+    return (len(re.sub(r'[^A-Za-z]', '', unicodedata.normalize('NFKD', given))),
+            any(unicodedata.combining(c) for c in unicodedata.normalize('NFKD', row['surname'] or '')),
+            not (row['surname'] or '').isupper(), given.count('.'), store.paper_count(person_id), -person_id)
+
+
+def mount_name(store, person_id):
+    """'Quill, Dana #12': a person's name and #id, as the alias command takes it"""
+    row = store.db.get_author(person_id)
+    name = '%s, %s' % (row['surname'], row['given_name']) if row['given_name'] else row['surname']
+    return '%s #%d' % (name, person_id)
+
+
+def alias_command(store, group):
+    """
+    The command that joins a group of people who may be one, under the
+    most fully written name, or None and why not, when two of them can't
+    be one person
+    """
+    import shlex
+    for i, a in enumerate(group):
+        for b in group[i + 1:]:
+            why = why_different(store, a, b)
+            if why:
+                return None, '%s and %s are not one person: %s' % (handle(store, a), handle(store, b), why)
+    dest = max(group, key=lambda p: _fullness(store, p))
+    names = [mount_name(store, p) for p in group if p != dest] + [mount_name(store, dest)]
+    return 'xlibris alias ' + ' '.join(shlex.quote(n) for n in names), None
 
 
 def groups(pairs):

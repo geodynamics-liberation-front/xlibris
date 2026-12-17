@@ -49,14 +49,19 @@ MARK_END = '\x03'
 
 # A hyphen at the end of a line, before a word continued on the next
 _LINE_END_HYPHEN = re.compile(r'(\w)[-‐­]\s*\n\s*(\w)')
+# The "ti" ligature PowerPoint's PDFs lose to '=' ("Convec=on"): between
+# letters, after two lower-case ones, so 'a=b' and 'T=10' are left alone
+LOST_TI = re.compile(r'(?<=[a-z]{2})=(?=[a-z])')
 
 
 def normalize(text):
     """
     Text as it is indexed and searched: ligatures and other compatibility
-    characters folded (fi for U+FB01), soft hyphens kept only at line ends
+    characters folded (fi for U+FB01), the "ti" PowerPoint loses put back
+    (LOST_TI), soft hyphens kept only at line ends
     """
     text = unicodedata.normalize('NFKC', text or '')
+    text = LOST_TI.sub('ti', text)
     return re.sub('­(?!\\s*\n)', '', text)
 
 

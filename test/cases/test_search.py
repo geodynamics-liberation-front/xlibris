@@ -36,6 +36,11 @@ class PassageTests(unittest.TestCase):
         self.assertEqual(text, 'the fluid is efficient')
         self.assertEqual(joined, '')
 
+    def test_a_lost_ti_ligature(self):
+        # As pdftotext gives PowerPoint's PDFs in fonts such as Calibri
+        [(text, _)] = ft.passages_of_page('Mantle Convec=on and es=mates, where a=b and T=10')
+        self.assertEqual(text, 'Mantle Convection and estimates, where a=b and T=10')
+
     def test_long_pages_are_split_and_short_blocks_merged(self):
         page = '\n\n'.join(['word ' * 30] * 3 + ['other ' * 500])
         passages = ft.passages_of_page(page)
@@ -83,6 +88,10 @@ class TextStoreTests(unittest.TestCase):
                       'weaken', 'wagging', 'wag-ging'):
             self.assertEqual(self.found(query), [(1, 1)], query)
         self.assertEqual(self.found('"dependent temperature"'), [])
+
+    def test_a_lost_ti_ligature_is_found(self):
+        self.store.store(1, 'x', ft.TEXT, ['Geodynamics III: Mantle Convec=on'])
+        self.assertEqual(self.found('"mantle convection"'), [(1, 1)])
 
     def test_marks(self):
         self.store.store(1, 'x', ft.TEXT, ['The compaction pressure falls'])

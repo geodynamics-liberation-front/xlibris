@@ -28,7 +28,11 @@ database, not in it:
   gives the same passages with the same identities.
 
 Before it is kept, text is normalized: ligatures and other compatibility
-characters are folded (NFKC), so "ﬂuid" is kept as "fluid". A word broken
+characters are folded (NFKC), so "ﬂuid" is kept as "fluid", and the "ti"
+ligature that PowerPoint's PDFs lose to `=` is put back, so "Convec=on" is
+kept as "Convection" (an `=` after two lower-case letters and before
+another; `a=b` is left alone). Text kept before this was done is mended
+by `xlibris extract --force`. A word broken
 by a hyphen at a line end is kept both ways, whole with its hyphen in
 `passage.text` ("temperature-dependent", "wag-ging") and without it in
 `passage.joined` ("temperaturedependent", "wagging"). pdftotext itself

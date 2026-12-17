@@ -242,6 +242,48 @@ class DecisionTests(StoreTest):
         self.paper(person('Fay', 'Birch'))
         self.assertEqual(xauthors.similar(self.store), [])
 
+    def test_similar_person(self):
+        self.paper(person('Dana Q.', 'Quill'))
+        [dana] = self.people('Dana Q.', 'Quill')
+        self.assertEqual(xauthors.similar_person(self.store, 'Dana', 'QUILL'), dana)
+        self.assertEqual(xauthors.similar_person(self.store, 'D.', 'Quill'), dana)
+        # Someone has exactly the name: placed as any name is
+        self.assertIsNone(xauthors.similar_person(self.store, 'Dana Q.', 'Quill'))
+        self.assertIsNone(xauthors.similar_person(self.store, 'Dora', 'Quill'))
+        self.assertIsNone(xauthors.similar_person(self.store, '', 'Quill'))
+        self.assertIsNone(xauthors.similar_person(self.store, 'Dana', 'Quill', used=[dana]))
+        # Two it may be
+        self.paper(person('Dana R.', 'Quill'))
+        self.assertIsNone(xauthors.similar_person(self.store, 'Dana', 'Quill'))
+
+    def test_the_alias_command_joins_under_the_fullest_name(self):
+        self.paper(person('D.', 'Quill'))
+        self.paper(person('Dana Q.', 'Quill'))
+        self.paper(person('Dana', "O'Quill"))
+        self.paper(person('D.', "O'Quill"))
+        d, dana = self.people('D.', 'Quill')[0], self.people('Dana Q.', 'Quill')[0]
+        command, why = xauthors.alias_command(self.store, [d, dana])
+        self.assertIsNone(why)
+        self.assertEqual(command, "xlibris alias 'Quill, D. #%d' 'Quill, Dana Q. #%d'" % (d, dana))
+        # Quoted for the shell
+        o = sorted(xauthors.people_with_surname(self.store, "O'Quill"))
+        command, _ = xauthors.alias_command(self.store, o)
+        import shlex
+        names = shlex.split(command)[2:]
+        self.assertEqual(names[-1], "O'Quill, Dana #%d" % self.people('Dana', "O'Quill")[0])
+        xauthors.alias(self.store, names[:-1], names[-1])
+        self.assertEqual(len(xauthors.people_with_surname(self.store, "O'Quill")), 1)
+
+    def test_no_alias_command_for_people_who_cant_all_be_one(self):
+        # D. may be either, but Dana Q. and Dana R. wrote a paper together
+        self.paper(person('D.', 'Quill'))
+        self.paper(person('Dana Q.', 'Quill'), person('Dana R.', 'Quill'))
+        group = sorted(xauthors.people_with_surname(self.store, 'Quill'))
+        self.assertEqual(xauthors.groups(xauthors.similar(self.store)), [group])
+        command, why = xauthors.alias_command(self.store, group)
+        self.assertIsNone(command)
+        self.assertIn('authors of the same paper', why)
+
     def test_a_shared_name_is_refused_with_the_candidates(self):
         self.paper(person('Dana', 'Quill'), person('Dana', 'Quill'))
         with self.assertRaisesRegex(xauthors.AuthorError, r'is 2 people: #\d+ Quill, Dana .*#\d+ Quill, Dana'):
@@ -415,13 +457,16 @@ class ScriptTests(AgentTest):
             store.store_article(article)
         code, out = self.run_script('lint', fix=False)
         self.assertEqual(code, 1)
-        self.assertRegex(out, r'may be one person.*\n  #\d+ Quill, Dana Q\. \(1\);  #\d+ Quill, D\. \(1\)\n')
+        self.assertRegex(out, r'may be one person.*\n  #\d+ Quill, Dana Q\. \(1\);  #\d+ Quill, D\. \(1\)\n'
+                              r"    xlibris alias 'Quill, D\. #\d+' 'Quill, Dana Q\. #\d+'\n")
         code, out = self.run_script('different', names=['Quill, Dana Q.', 'Quill, D.'], undo=False)
         self.assertEqual(code, 0, out)
         code, out = self.run_script('lint', fix=False)
         self.assertNotIn('Quill', out)
         code, out = self.run_script('lint', fix=False, ignore_affirmed=True)
         self.assertRegex(out, r'\[affirmed different: #\d+ and #\d+\]')
+        # No command to join people affirmed different
+        self.assertNotIn('xlibris alias', out)
         code, out = self.run_script('alias', names=['Quill, D.', 'Quill, Dana Q.'], undo=False)
         self.assertEqual(code, 1)
         self.assertIn('Not changed', out)

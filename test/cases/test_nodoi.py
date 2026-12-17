@@ -426,6 +426,59 @@ class CommandLineTests(NoDoiTest):
         self.assertEqual(len(self.rows()), 1)
 
 
+class TypedAuthorTests(NoDoiTest):
+    """A typed name joins the one person it may be, rather than making another"""
+    def person_of(self, name):
+        import xlibris.authors as xauthors
+        return xauthors.people_named(self.settings.store, name)
+
+    def another(self, kind, mark, **changes):
+        """Imports another file of a kind: the same page with mark added"""
+        lines, details = KINDS[kind]
+        stored = nodoi.import_document(self.make_pdf(lines + [mark], '%s-%s.pdf' % (kind, mark)), kind,
+                                       **dict(details, **changes))
+        self.assertIsNotNone(stored, self.errors())
+        return stored
+
+    def test_a_typed_name_joins_the_one_person_it_may_be(self):
+        self.import_kind('chapter', authors=['Wesseling, P.'])
+        notes = self.import_kind('lecture-notes')
+        self.assertIsNotNone(notes, self.errors())
+        [p] = self.person_of('Wesseling, P.')
+        self.assertEqual(self.person_of('Wesseling, Pieter'), [p])
+        self.assertIn('Wesseling, Pieter is taken as #%d Wesseling, P., the only person' % p, self.output())
+        [link] = self.settings.store.db.get_article_links(notes.id)
+        self.assertEqual(link['placed_by'], 'similar')
+        # And undone as any spelling is
+        import xlibris.authors as xauthors
+        xauthors.alias_undo(self.settings.store, ['Wesseling, Pieter'])
+        self.assertNotEqual(self.person_of('Wesseling, Pieter'), [p])
+
+    def test_accents_and_case_are_ignored(self):
+        self.import_kind('thesis')
+        self.another('thesis', 'again', authors=['Rupke, Lars'], ids=[], degree='masters')
+        self.assertEqual(self.person_of('Rupke, Lars'), self.person_of('Rüpke, Lars H.'))
+
+    def test_two_people_it_may_be_are_left_for_lint(self):
+        self.import_kind('chapter', authors=['Wesseling, P.'])
+        self.import_kind('lecture-notes', authors=['Wesseling, Pieter'], title='Multigrid methods, lecture 3: Smoothing')
+        import xlibris.authors as xauthors
+        xauthors.alias_undo(self.settings.store, ['Wesseling, Pieter'])
+        # Now two people, P. and Pieter, either of whom 'Wesseling, P. W.' may be
+        self.another('lecture-notes', '2005', authors=['Wesseling, P. W.'], year='2005')
+        self.assertNotIn('Wesseling, P. W. is taken', self.output())
+        self.assertEqual(len(self.person_of('Wesseling, P. W.')), 1)
+        self.assertNotIn(self.person_of('Wesseling, P. W.')[0],
+                         self.person_of('Wesseling, P.') + self.person_of('Wesseling, Pieter'))
+
+    def test_an_exact_name_is_placed_as_before(self):
+        self.import_kind('chapter')
+        notes = self.import_kind('lecture-notes')
+        [link] = self.settings.store.db.get_article_links(notes.id)
+        self.assertEqual(link['placed_by'], 'name')
+        self.assertNotIn('is taken as', self.output())
+
+
 class GuidanceTests(NoDoiTest):
     def test_guidance(self):
         guidance = cmd.agent_guidance()
