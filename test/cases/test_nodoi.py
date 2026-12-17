@@ -429,3 +429,19 @@ class SchemaTests(unittest.TestCase):
         with self.assertRaises(xldb.DowngradeError):
             xldb.downgrade(self.db, 3)
         self.assertEqual(xldb.schema_version(self.db), 4)
+
+
+class FindDoiTests(NoDoiTest):
+    def test_lists_close_titles(self):
+        from . import fixtures
+        found = fixtures.parse_fixture(PROXY_DOI)
+        with mock.patch.object(cmd, 'get_titled_articles', return_value=[found]) as search:
+            out = io.StringIO()
+            rows = nodoi.find_doi('Seismic tremors and magma wagging during explosive volcanism', out=out)
+        search.assert_called_once_with('Seismic tremors and magma wagging during explosive volcanism')
+        self.assertEqual([(r['doi'], r['year'], r['similarity']) for r in rows], [(PROXY_DOI, 2011, 1.0)])
+        self.assertIn('doi:%s  Jellinek, Bercovici, 2011' % PROXY_DOI, out.getvalue())
+        with mock.patch.object(cmd, 'get_titled_articles', return_value=[]):
+            out = io.StringIO()
+            self.assertEqual(nodoi.find_doi('Nothing like it', as_json=True, out=out), [])
+            self.assertEqual(json.loads(out.getvalue()), [])

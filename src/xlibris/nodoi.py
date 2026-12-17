@@ -429,7 +429,8 @@ def find_doi(title, as_json=False, out=None):
     for a in found:
         pub = a.get_earliest_publication()
         rows.append({'doi': a.doi, 'type': a.type, 'title': a.title,
-                     'authors': [p.surname for p in a.authors], 'year': pub.year if pub else None,
+                     'authors': [p.surname for p in a.authors],
+                     'year': int(pub.year) if pub and str(pub.year).isdigit() else None,
                      'in': a.issue.journal.title if a.issue and a.issue.journal else None,
                      'similarity': round(lookup.title_similarity(a.title, title), 2)})
     if as_json:
