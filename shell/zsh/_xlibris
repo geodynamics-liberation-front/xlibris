@@ -28,6 +28,10 @@ _xlibris() {
 					alias\:Alias\ author\ names\
 					bibtex\:Create\ BibTeX\ reference\ file \
 					edit\:Edit\ a\ document\'s\ fields \
+					extract\:Keep\ the\ text\ of\ papers\ for\ search \
+					page\:Print\ the\ kept\ text\ of\ a\ paper\'s\ pages \
+					scans\:List\ papers\ with\ no\ text\ to\ search \
+					search\:Search\ the\ text\ of\ the\ library\'s\ papers \
 					remove\:Remove\ file\ from\ library \
 					check\:Check\ the\ XLibris\ environment \
 					import\:import\ document \
@@ -50,6 +54,31 @@ _xlibris() {
 					"--pdf-title[with --doi, the title a retitled preprint prints]:title:" \
 					"--manuscript-of[the PDF is the author manuscript of this DOI]:DOI:" \
 					"*:file to import:_files -g '*.pdf'" \
+					&& return 0
+				;;
+				(search)
+					_arguments -s \
+					"*--tag[only papers with this tag]:tag:" \
+					"*--author[only papers by this surname]:surname:" \
+					"*--journal[only papers in this journal or book]:name:" \
+					"--year[only papers from this year or range]:year:" \
+					"--limit[at most this many passages]:number:" \
+					"--per-paper[at most this many passages from one paper]:number:" \
+					"*--method[how passages are ranked]:method:(keyword)" \
+					"--json[print results as JSON]" \
+					"*:words to find:" \
+					&& return 0
+				;;
+				(extract)
+					_arguments -s \
+					"--force[extract every paper again]" \
+					"--rebuild-index[build the keyword index again]" \
+					&& return 0
+				;;
+				(page)
+					_arguments -s \
+					":paper:_files -g '*.pdf'" \
+					"*:page number:" \
 					&& return 0
 				;;
 				(bibtex)

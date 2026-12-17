@@ -165,6 +165,37 @@ def edit(args):
     if not cmd.edit(os.path.basename(args.source),args.fields):
         sys.exit(1)
 
+def search(args):
+    import xlibris.search as xsearch
+    query=' '.join(args.query)
+    methods=args.methods or ['keyword']
+    try:
+        results,papers,unsearched=xsearch.search(query,tags=args.tags or (),authors=args.authors or (),
+                                                 journals=args.journals or (),year=args.year,
+                                                 limit=args.limit,per_paper=args.per_paper,methods=methods)
+    except xsearch.SearchError as e:
+        sys.stderr.write('xlibris search: %s\n'%e)
+        sys.exit(2)
+    xsearch.print_results(query,results,papers,unsearched,as_json=args.json,methods=methods)
+    if not results:
+        sys.exit(1)
+
+def extract(args):
+    import xlibris.search as xsearch
+    try:
+        xsearch.extract(force=args.force,rebuild_index=args.rebuild_index)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+def scans(args):
+    import xlibris.search as xsearch
+    xsearch.scans()
+
+def page(args):
+    import xlibris.search as xsearch
+    if not xsearch.page_text(os.path.basename(args.source),args.pages):
+        sys.exit(1)
+
 def mount(args):
     mountpoint=os.path.abspath(args.mountpoint or settings.mountpoint_dir)
     options=[o for opts in args.options for o in opts.split(',') if o]
@@ -296,6 +327,54 @@ if __name__ == "__main__":
     parser_edit.add_argument('fields',nargs='*',metavar='FIELD=VALUE',
         help="Fields to change, such as 'title=A better title' or 'authors=King, Scott D.'")
     parser_edit.set_defaults(cmd='edit',func=edit)
+
+    parser_search = subparsers.add_parser('search', help="Search the text of the library's papers",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description="Find passages in the library's papers.  Every word must be in a passage; "
+                    "words in double quotes match as a phrase.  Case, accents, ligatures, words "
+                    "hyphenated across lines and word endings (weaken, weakening) do not matter.\n\n"
+                    "Each result names the paper's file, its DOI and the page.  Passages are "
+                    "extracted text, which garbles equations, tables and columns: read the page "
+                    "before relying on one.  Exit status 1 when nothing is found.",
+        epilog='examples:\n'
+               '  xlibris search \'"compaction pressure"\' --tag imp\n'
+               '  xlibris search slab dehydration --author Cerpa --year 2015-2022 --json')
+    parser_search.add_argument('query',nargs='+',help='Words to find; quote a phrase')
+    parser_search.add_argument('-t','--tag',dest='tags',action='append',metavar='TAG',
+        help='Only papers with this tag; give it more than once for papers with all of them')
+    parser_search.add_argument('--author',dest='authors',action='append',metavar='SURNAME',
+        help='Only papers by an author with this surname')
+    parser_search.add_argument('--journal',dest='journals',action='append',metavar='NAME',
+        help='Only papers whose journal or book title, or its abbreviation, contains NAME')
+    parser_search.add_argument('--year',metavar='YEAR',help='Only papers from YEAR, or a range such as 2005-2011')
+    parser_search.add_argument('-n','--limit',type=int,default=20,help='At most this many passages (20); 0 for all')
+    parser_search.add_argument('--per-paper',type=int,default=3,dest='per_paper',
+        help='At most this many passages from one paper (3); 0 for no limit')
+    parser_search.add_argument('--method',dest='methods',action='append',choices=['keyword'],
+        help='How passages are ranked; keyword is the only one so far')
+    parser_search.add_argument('--json',action='store_true',help='Print results as JSON, for programs')
+    parser_search.set_defaults(cmd='search',func=search)
+
+    parser_extract = subparsers.add_parser('extract', help="Keep the text of papers for search",
+        description="Extracts and keeps the text of every paper that has none kept, or whose PDF "
+                    "has changed.  Papers imported now have it kept as they are imported; this is "
+                    "for those imported before.  It can be stopped and run again.")
+    parser_extract.add_argument('--force',action='store_true',help='Extract every paper again')
+    parser_extract.add_argument('--rebuild-index',action='store_true',dest='rebuild_index',
+        help='Build the keyword index again from the kept text')
+    parser_extract.set_defaults(cmd='extract',func=extract)
+
+    parser_scans = subparsers.add_parser('scans', help="List papers with no text to search",
+        description="Lists the papers whose PDFs have no text, such as scans without OCR, "
+                    "and any whose PDF could not be read or is missing.")
+    parser_scans.set_defaults(cmd='scans',func=scans)
+
+    parser_page = subparsers.add_parser('page', help="Print the kept text of a paper's pages",
+        description="Prints the text kept for search of the given pages of a paper, as found by "
+                    "xlibris search.  It is extracted text, not the page as printed.")
+    parser_page.add_argument('source',help='The paper, by its file name')
+    parser_page.add_argument('pages',nargs='+',type=int,metavar='PAGE',help='Page numbers, from 1')
+    parser_page.set_defaults(cmd='page',func=page)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',
         description='Mounts the library as a read-only filesystem. Does nothing if it is '

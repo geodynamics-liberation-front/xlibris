@@ -4,6 +4,7 @@ from . import client
 from . import registry
 from . import openalex
 from . import doi
+from . import search as xsearch
 from . import edit as xedit
 from . import pii as xpii
 from . import lookup
@@ -435,6 +436,7 @@ def import_article(article,f):
     LOG.debug("Destination: %s",dest)
     article.filename=filename
     store_with_pdf(store,article,f,dest,settings.settings.move_file)
+    xsearch.store_text(article)
     for name in import_tags:
         store.tag_article(article,xlstore.Tag(name))
     imported.append(filename)
@@ -614,6 +616,7 @@ def remove(filenames):
             # remove the article from the database
             with settings.settings.store.db.transaction():
                 settings.settings.store.remove_article(article)
+            xsearch.remove_text(article.id)
             # remove the article from the filesystem
             os.remove(filename)
         else:

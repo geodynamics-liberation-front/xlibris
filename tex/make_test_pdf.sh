@@ -18,6 +18,9 @@ for t in  \
 	article_retitled_preprint  \
 	chapter_doi_footer  \
 	doi_on_page_two  \
+	fulltext_paper  \
+	fulltext_other  \
+	fulltext_scan  \
 	book ; do
 		echo $t
 		pdflatex $t.tex

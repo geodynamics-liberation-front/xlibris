@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='agent-guidance alias bibtex edit remove check import mount unmount umount service setup tag untag'
+    COMMANDS='agent-guidance alias bibtex edit extract page remove scans search check import mount unmount umount service setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\
@@ -38,6 +38,15 @@ _xlibris()
 		else
 			_filedir '@(pdf)'
 		fi
+        ;;
+      search)
+        COMPREPLY=( $( compgen -W "--tag --author --journal --year --limit --per-paper --method --json" -- $cur ))
+        ;;
+      extract)
+        COMPREPLY=( $( compgen -W "--force --rebuild-index" -- $cur ))
+        ;;
+      page)
+        _filedir '@(pdf)'
         ;;
       bibtex)
         completions="$COMMON_OPTIONS $CERT_OPTIONS"

@@ -85,6 +85,35 @@ imported later is Geod. `xlibris edit FILE
 abbreviation=G3` changes it for the whole journal, and a settings file can
 define `abbreviate_journal(title)` to use its own rule.
 
+### Searching the papers' text
+
+The text of each PDF is extracted, with `pdftotext`, when it is imported,
+and kept page by page for search:
+
+    xlibris search '"compaction pressure"' --tag imp
+
+lists the passages that have every word, with the words in double quotes
+as a phrase, best first, each with its paper's stored name, DOI and page.
+Case, accents, ligatures, word endings (weaken, weakening) and words
+hyphenated across lines don't matter. `--tag` (more than once, for papers
+with all the tags), `--author SURNAME`, `--journal NAME` and `--year
+2005-2011` narrow it; `-n` limits the passages, 20 by default, and
+`--per-paper` those from one paper, 3. `--json` prints them for programs,
+in a format described in [docs/search.md](docs/search.md). `xlibris page
+FILE PAGE` prints the kept text of a page.
+
+For papers imported before search existed, `xlibris extract` extracts
+what isn't kept yet, and can be stopped and run again; it also notices a
+PDF that changed. `xlibris scans` lists PDFs with no text, such as scans
+without OCR, which search can't find; once OCR'd and imported again they
+are searched like any other. A placeholder has no text and is never found.
+
+Extracted text is imperfect: equations, tables and two-column layouts come
+out garbled, and OCR'd text has errors. A passage is a pointer to a page,
+not a substitute for reading it. Search runs on this machine, without the
+mount or the network; the text is kept in `text.sql3` beside the library's
+database. How it is built is in [docs/search.md](docs/search.md).
+
 ### Preprints and manuscripts
 
 A preprint, such as one on arXiv or EGUsphere, is imported under its own

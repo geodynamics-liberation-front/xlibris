@@ -123,6 +123,38 @@ When you have finished, tell the operator how many papers you imported
 with each tag, which were preprints or manuscripts, and list every file
 you did not import with the reason.
 
+## Searching the papers' text
+
+    xlibris search --json --tag PROJECT 'WORDS "A PHRASE"'
+
+finds passages in the library's papers.  Every word must be in a passage,
+and words in double quotes match as a phrase; case, word endings, ligatures
+and words hyphenated across lines do not matter.  `--tag` (more than once
+for papers with all the tags), `--author SURNAME`, `--journal NAME` and
+`--year 2005-2011` narrow the search; `-n` and `--per-paper` limit the
+results.  Exit status 1 means nothing was found.  Each JSON result gives
+the paper's `filename`, `doi`, `title`, `authors`, `year` and `type`
+(a preprint or manuscript is its own entry), the `page`, the passage's
+`text`, and `marks`, the [start, end) of each matched stretch in it.
+`unsearched_papers` counts papers in the search with no stored text,
+such as scans; `xlibris scans` lists them.
+
+`xlibris page FILE PAGE` prints the stored text of a page, to read a
+passage in its place.
+
+- Cite every passage you use by its DOI and page number, such as
+  doi:10.1038/nature09828, p. 2.  For a manuscript, which has no DOI,
+  give its stored name.
+- The text is extracted from the PDFs, and extraction garbles equations,
+  tables and two-column layouts; a scan's text, if it has any, has OCR
+  errors.  A passage is a pointer to a page, not a substitute for reading
+  it: quote it as found, and never claim to have read a paper, or to know
+  what it concludes, on the strength of search results.  Say when what
+  you report comes only from search results.
+- Search finds words, not ideas: a paper may discuss the subject in other
+  words.  When it matters that nothing was found, try other words before
+  saying so, and say what you searched for.
+
 ## Finding papers in the library
 
 - `xlibris bibtex FILE` prints a BibTeX entry for a stored paper; FILE is
