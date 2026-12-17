@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doi_records>
+  <doi_record owner="10.5194" timestamp="2026-09-21 11:54:53">
+    <crossref>
+      <posted_content type="preprint">
+        <group_title>Numerical methods</group_title>
+        <contributors>
+          <person_name sequence="first" contributor_role="author">
+            <given_name>Timothy Stephen</given_name>
+            <surname>Gray</surname>
+            <role vocab="crossref" type="author" />
+            <role vocab="crossref" type="corresponding-author" />
+            <affiliations>
+              <institution>
+                <institution_name>ETH Zurich (Zurich, Switzerland)</institution_name>
+                <institution_id type="ror">https://ror.org/05a28rw58</institution_id>
+              </institution>
+            </affiliations>
+          </person_name>
+          <person_name sequence="additional" contributor_role="author">
+            <given_name>Paul James</given_name>
+            <surname>Tackley</surname>
+            <role vocab="crossref" type="author" />
+            <ORCID>https://orcid.org/0000-0003-4878-621X</ORCID>
+          </person_name>
+          <person_name sequence="additional" contributor_role="author">
+            <given_name>Taras</given_name>
+            <surname>Gerya</surname>
+            <role vocab="crossref" type="author" />
+          </person_name>
+        </contributors>
+        <titles>
+          <title>Lagrangian tracking methods applied to free surface boundaries in numerical geodynamic models</title>
+        </titles>
+        <posted_date>
+          <month>1</month>
+          <day>23</day>
+          <year>2026</year>
+        </posted_date>
+        <institution>
+          <institution_name>EGUsphere</institution_name>
+        </institution>
+        <abstract>
+          <p>Abstract. A desirable characteristic of mantle convection models is the ability to determine surface topography evolution over time on a global scale. This capability is increasingly important due to growing interest in coupling planetary geodynamics with climate, landscape, habitats, and biological evolution systems. A common way of achieving this in numerical geodynamic models with a fixed Eulerian grid is through the implementation of a free-surface boundary condition using the sticky air method in conjunction with an appropriate method of tracking the free surface. Although existing methods for tracking the interface between the air and rock layers are available, they often struggle to provide high-resolution results on a global scale without incurring significant computational costs. We propose a method for representing surfaces directly using Lagrangian markers that can track the location of a free surface in 2D and 3D models and test it using the finite-volume mantle convection code StagYY. This approach offers a direct, high-resolution representation of the surface without the need for a large number of high-cost tracers throughout the model domain. Benchmarks demonstrate the effectiveness of this method compared to the commonly-used marker-in-cell method. The direct representation of the surface enables additional features such as the direct tracking of sea levels over time, potential for coupling with surface process models on the global scale, and enables the implementation of alternative discretisations of the Stokes equations to improve Stokes solver accuracy near the free surface boundary.</p>
+        </abstract>
+        <program name="fundref">
+          <assertion name="fundgroup">
+            <assertion name="funder_name">
+              Schweizerischer Nationalfonds zur Förderung der Wissenschaftlichen Forschung
+              <assertion name="funder_identifier">http://dx.doi.org/10.13039/501100001711</assertion>
+            </assertion>
+            <assertion name="award_number">192296</assertion>
+          </assertion>
+        </program>
+        <program name="AccessIndicators">
+          <free_to_read start_date="2026-01-23" />
+          <license_ref applies_to="vor" start_date="2026-01-23">https://creativecommons.org/licenses/by/4.0/</license_ref>
+        </program>
+        <program name="relations">
+          <related_item>
+            <description>Comment on egusphere-2025-6546</description>
+            <inter_work_relation identifier-type="doi" relationship-type="hasReview">10.5194/egusphere-2025-6546-RC1</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Reply on RC1</description>
+            <inter_work_relation identifier-type="doi" relationship-type="hasComment">10.5194/egusphere-2025-6546-AC1</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Comment on egusphere-2025-6546</description>
+            <inter_work_relation identifier-type="doi" relationship-type="hasReview">10.5194/egusphere-2025-6546-RC2</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Reply on RC2</description>
+            <inter_work_relation identifier-type="doi" relationship-type="hasComment">10.5194/egusphere-2025-6546-AC2</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Data sets</description>
+            <inter_work_relation identifier-type="doi" relationship-type="isPartOf">10.5281/zenodo.18096249</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Data sets</description>
+            <inter_work_relation identifier-type="doi" relationship-type="isPartOf">10.5281/zenodo.18096249</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Model code and software</description>
+            <inter_work_relation identifier-type="doi" relationship-type="isPartOf">10.5281/zenodo.18096249</inter_work_relation>
+          </related_item>
+          <related_item>
+            <description>Model code and software</description>
+            <inter_work_relation identifier-type="doi" relationship-type="isPartOf">10.5281/zenodo.18096249</inter_work_relation>
+          </related_item>
+          <related_item>
+            <intra_work_relation identifier-type="doi" relationship-type="isPreprintOf">10.5194/gmd-19-8877-2026</intra_work_relation>
+          </related_item>
+        </program>
+        <doi_data>
+          <doi>10.5194/egusphere-2025-6546</doi>
+          <resource>https://egusphere.copernicus.org/preprints/2026/egusphere-2025-6546/</resource>
+        </doi_data>
+      </posted_content>
+    </crossref>
+  </doi_record>
+</doi_records>

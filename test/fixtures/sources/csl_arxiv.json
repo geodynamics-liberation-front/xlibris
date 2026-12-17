@@ -1,0 +1,43 @@
+{
+  "type": "article-journal",
+  "id": "https://doi.org/10.48550/arxiv.2001.03852",
+  "categories": [
+    "Geophysics (physics.geo-ph)",
+    "Computational Physics (physics.comp-ph)",
+    "FOS: Physical sciences",
+    "FOS: Physical sciences"
+  ],
+  "author": [
+    {
+      "family": "Zhu",
+      "given": "Weiqiang"
+    },
+    {
+      "family": "Allison",
+      "given": "Kali L."
+    },
+    {
+      "family": "Dunham",
+      "given": "Eric M."
+    },
+    {
+      "family": "Yang",
+      "given": "Yuyun"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        2020
+      ]
+    ]
+  },
+  "abstract": "Fault-zone fluids control effective normal stress and fault strength. While most earthquake models assume a fixed pore fluid pressure distribution, geologists have documented fault valving behavior, that is, cyclic changes in pressure and unsteady fluid migration along faults. Here we quantify fault valving through 2-D antiplane shear simulations of earthquake sequences on a strike-slip fault with rate-and-state friction, upward Darcy flow along a permeable fault zone, and permeability evolution. Fluid overpressure develops during the interseismic period, when healing/sealing reduces fault permeability, and is released after earthquakes enhance permeability. Coupling between fluid flow, permeability and pressure evolution, and slip produces fluid-driven aseismic slip near the base of the seismogenic zone and earthquake swarms within the seismogenic zone, as ascending fluids pressurize and weaken the fault. This model might help explain observations of late interseismic fault unlocking, slow slip and creep transients, swarm seismicity, and rapid pressure/stress transmission in induced seismicity sequences.",
+  "container-title": "arXiv",
+  "DOI": "10.48550/ARXIV.2001.03852",
+  "publisher": "arXiv",
+  "title": "Fault Valving and Pore Pressure Evolution in Simulations of Earthquake Sequences and Aseismic Slip",
+  "URL": "https://arxiv.org/abs/2001.03852",
+  "copyright": "arXiv.org perpetual, non-exclusive license",
+  "version": "2"
+}
