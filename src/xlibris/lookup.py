@@ -105,6 +105,27 @@ def title_in_text(title, text):
     return bool(wanted) and sum(w in found for w in wanted) / len(wanted) >= TITLE_SIMILARITY
 
 
+def _words(text):
+    return set(re.findall(r'[a-z0-9]+', unidecode(text or '').lower()))
+
+
+def title_printed(title, text):
+    """
+    Whether a title someone read off a PDF is printed in its text, exactly,
+    ignoring only case, accents, spacing, punctuation and line breaks.  It
+    must be at least three words long.
+    """
+    if len([w for w in _words(title) if len(w) >= 3]) < 3:
+        return False
+    return _letters(title) in _letters(text)
+
+
+def authors_in_text(authors, text):
+    """Whether every author's surname is a word, or words, in text"""
+    words = _words(text)
+    return bool(authors) and all(_words(a.surname) and _words(a.surname) <= words for a in authors)
+
+
 def title_similarity(a, b):
     """How alike two titles are, 0 to 1, ignoring case, spacing and punctuation"""
     return difflib.SequenceMatcher(None, _letters(a), _letters(b)).ratio()

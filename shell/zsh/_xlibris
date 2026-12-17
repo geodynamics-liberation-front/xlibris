@@ -46,6 +46,7 @@ _xlibris() {
 					_arguments -s \
 					"*--tag[tag each article imported]:tag:" \
 					"--doi[the DOI of a PDF file]:DOI:" \
+					"--pdf-title[with --doi, the title a retitled preprint prints]:title:" \
 					"--manuscript-of[the PDF is the author manuscript of this DOI]:DOI:" \
 					"*:file to import:_files -g '*.pdf'" \
 					&& return 0

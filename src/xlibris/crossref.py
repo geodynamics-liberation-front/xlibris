@@ -133,6 +133,19 @@ def parse_doi_xml(doi_xml):
 # Kinds of posted content that are versions of a paper
 PREPRINT_KINDS=('preprint','working_paper')
 
+# Preprint servers whose records may not name them, by DOI prefix.  A
+# record's group_title is a subject area, such as 'Earth Sciences'.
+PREPRINT_SERVERS={
+    '10.31223':'EarthArXiv',
+    '10.1002':'ESS Open Archive',
+    '10.31219':'OSF Preprints',
+    '10.1101':'bioRxiv',
+    '10.21203':'Research Square',
+    '10.20944':'Preprints.org',
+    '10.26434':'ChemRxiv',
+    '10.2139':'SSRN',
+}
+
 def parse_posted_content(posted_xml):
     """
     A preprint, such as one on EGUsphere or ESS Open Archive.  The server
@@ -155,11 +168,7 @@ def parse_posted_content(posted_xml):
     if kind not in PREPRINT_KINDS:
         LOG.debug('Unsupported CrossRef posted content: %s',kind)
         return None
-    # The record's own institution, not an author's affiliation
-    institution_xml=posted_xml.find('institution',recursive=False)
-    server=tostr(institution_xml.find('institution_name')) if institution_xml!=None else ''
-    server=server or tostr(posted_xml.find('group_title',recursive=False))
-    journal=Journal(server or 'Preprint','')
+    journal=Journal(preprint_server(posted_xml),'')
     issue=Issue('','')
     issue.journal=journal
     article=parse_document(posted_xml,issue)
@@ -170,12 +179,34 @@ def parse_posted_content(posted_xml):
     article.version_of=published_version(posted_xml)
     return article
 
+def preprint_server(posted_xml):
+    """
+    The server a preprint is on: the record's own institution (not an
+    author's affiliation), else known from the DOI's prefix, else the host
+    its DOI leads to, else the record's group title
+    """
+    institution_xml=posted_xml.find('institution',recursive=False)
+    if institution_xml!=None and tostr(institution_xml.find('institution_name')):
+        return tostr(institution_xml.find('institution_name'))
+    doi_data_xml=posted_xml.find('doi_data',recursive=False)
+    if doi_data_xml!=None:
+        doi_number=tostr(doi_data_xml.find('doi',recursive=False),False)
+        if doi_number.split('/')[0] in PREPRINT_SERVERS:
+            return PREPRINT_SERVERS[doi_number.split('/')[0]]
+        host=urllib.parse.urlsplit(tostr(doi_data_xml.find('resource',recursive=False),False)).netloc
+        if host:
+            return host[4:] if host.startswith('www.') else host
+    return tostr(posted_xml.find('group_title',recursive=False)) or 'Preprint'
+
 def published_version(xml):
     """The DOI of the paper a preprint record says it became, or None"""
+    from . import doi
     for relation in xml.find_all(['intra_work_relation','inter_work_relation']):
         if (relation.attrs.get('relationship-type')=='isPreprintOf' and
                 relation.attrs.get('identifier-type')=='doi'):
-            return tostr(relation,False) or None
+            # Some records give it as a doi.org link
+            found=doi.doi_from_string(tostr(relation,False))
+            return found[0] if found else None
     return None
 
 def parse_journal_issue(journal_xml):

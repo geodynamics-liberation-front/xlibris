@@ -87,10 +87,15 @@ def bibtex_fields(article):
     fields+=[('url',article.url)]
     if article.doi:
         fields.append(('doi',article.doi))
+    notes=[]
     if article.type==xlstore.MANUSCRIPT:
-        fields.append(('note','Author manuscript of doi:%s'%article.version_of))
+        notes.append('Author manuscript of doi:%s'%article.version_of)
     elif article.type==xlstore.PREPRINT and article.version_of:
-        fields.append(('note','Preprint; published as doi:%s'%article.version_of))
+        notes.append('Preprint; published as doi:%s'%article.version_of)
+    if article.pdf_title:
+        notes.append('Titled {%s} on this copy'%article.pdf_title)
+    if notes:
+        fields.append(('note','; '.join(notes)))
     # Journal entries always carry journal and doi, as they did before
     keep=('journal','doi')
     return [(k,v) for k,v in fields if k in keep or v not in (None,'')]

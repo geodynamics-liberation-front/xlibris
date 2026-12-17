@@ -15,6 +15,7 @@ for t in  \
 	article_metadata_xmp  \
 	article_preprint  \
 	article_arxiv  \
+	article_retitled_preprint  \
 	book ; do
 		echo $t
 		pdflatex $t.tex

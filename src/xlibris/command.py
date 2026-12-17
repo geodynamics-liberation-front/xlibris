@@ -291,16 +291,60 @@ def import_with_pdf_from_web(article,url=None):
         if os.path.exists(p):
             os.unlink(p)
 
-def _checked_article(f,doi_number):
-    """The article for a DOI given for a PDF, if the PDF shows its title"""
+# A retitled preprint is accepted only with at least this many authors, all
+# on its first pages: one surname could be on any paper
+RETITLED_MIN_AUTHORS=2
+
+def retitled_preprint(article,text):
+    """
+    Whether a PDF that doesn't show its record's title may still be the
+    record's preprint: a preprint server keeps one DOI for every version,
+    and its record takes the newest title.  It may when the DOI is a
+    preprint's and all of its authors, at least two, are on the PDF's
+    first pages.
+    """
+    return (article.type==xlstore.PREPRINT and len(article.authors)>=RETITLED_MIN_AUTHORS and
+            lookup.authors_in_text(article.authors,text))
+
+def _checked_article(f,doi_number,pdf_title=None):
+    """
+    The article for a DOI given for a PDF, if the PDF shows its title.  A
+    preprint retitled after this PDF was posted is accepted with pdf_title,
+    the title the PDF prints, when retitled_preprint allows it; that title
+    is kept as the article's pdf_title.
+    """
     article=article_for_doi(doi_number)
-    if article!=None and not lookup.title_in_text(article.title,xpdf.first_pages_text(f)):
-        _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
-                           "    '%s'\n"
-                           "on its first pages, so it was not imported.  Check the DOI.\n"
-                           %(f,article.doi,article.title))
+    if article==None:
         return None
-    return article
+    text=xpdf.first_pages_text(f)
+    if lookup.title_in_text(article.title,text):
+        return article
+    retitled=retitled_preprint(article,text)
+    if retitled and pdf_title and lookup.title_printed(pdf_title,text):
+        article.pdf_title=pdf_title
+        _interaction.write("Accepted a title that differs from the record's.  doi:%s has the title\n"
+                           "    '%s'\n"
+                           "but %s prints\n"
+                           "    '%s'\n"
+                           "It is imported as that preprint, retitled after this PDF was posted: the DOI is\n"
+                           "a preprint's, and all its authors (%s) are on the PDF's first pages.\n"
+                           %(article.doi,article.title,f,pdf_title,', '.join(a.surname for a in article.authors)))
+        return article
+    _interaction.error("%s does not show the title CrossRef has for doi:%s,\n"
+                       "    '%s'\n"
+                       "on its first pages, so it was not imported.  Check the DOI.\n"
+                       %(f,article.doi,article.title))
+    if retitled and pdf_title:
+        _interaction.error("The title given with --pdf-title, '%s', is not on its first pages either.\n"
+                           "Give it exactly as printed, of at least three words.\n"%pdf_title)
+    elif retitled:
+        _interaction.error("The DOI is a preprint's and all its authors are on the PDF's first pages, so the\n"
+                           "preprint may have been retitled after this PDF was posted.  If the PDF prints a\n"
+                           "different title for this same preprint, give that title with --pdf-title.\n")
+    elif pdf_title:
+        _interaction.error("--pdf-title is only for a preprint whose authors, at least %d, are all on the\n"
+                           "PDF's first pages; this one is not.\n"%RETITLED_MIN_AUTHORS)
+    return None
 
 def import_manuscript(f,published_doi):
     """
@@ -320,14 +364,15 @@ def import_manuscript(f,published_doi):
     article.type=xlstore.MANUSCRIPT
     import_article(article,f)
 
-def import_file(f,doi_number=None):
+def import_file(f,doi_number=None,pdf_title=None):
     """
     Imports a PDF, finding its DOI in the PDF or, given doi_number, using
-    that instead
+    that instead.  pdf_title is the title the PDF prints, for a preprint
+    retitled since: see _checked_article.
     """
     LOG.debug("Importing file '%s'",f)
     if doi_number!=None:
-        article=_checked_article(f,doi_number)
+        article=_checked_article(f,doi_number,pdf_title)
         if article==None:
             return
     else:

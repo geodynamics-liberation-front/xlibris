@@ -153,11 +153,12 @@ class Issue(object):
 
 class Article(object):
     def __init__(self,doi,title,url,filename,first_page,last_page,id=None,store=None,type=JOURNAL_ARTICLE,
-                 version_of=None):
+                 version_of=None,pdf_title=None):
         self.id=id
         self._store=store
         self.type=type
         self.version_of=version_of
+        self.pdf_title=pdf_title
         self.doi=doi
         self.title=title
         self.url=url
@@ -485,7 +486,8 @@ class XLibrisStore(object):
     def article_from_row(self,row):
         if row==None: return None
         return Article( row['doi'], row['title'], row['url'], row['filename'], row['first_page'], row['last_page'], id=row['id'], store=self,
-                        type=row['type'] or JOURNAL_ARTICLE, version_of=row['version_of'])
+                        type=row['type'] or JOURNAL_ARTICLE, version_of=row['version_of'],
+                        pdf_title=row['pdf_title'])
     def get_article_from_year(self,year):
         return [self.article_from_row(r) for r in self.db.get_article_from_year(year)]
     def remove_article(self,article):
@@ -517,9 +519,9 @@ class XLibrisStore(object):
                 article.id=article_row['id']
                 article._store=self
         if article.id != None:
-            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type,article.issue.id,article.version_of)
+            self.db.update_article(article.id,article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.type,article.issue.id,article.version_of,article.pdf_title)
         else:
-            article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id,article.type,article.version_of)
+            article.id=self.db.add_article(article.doi,article.title,article.url,article.filename,article.first_page,article.last_page,article.issue.id,article.type,article.version_of,article.pdf_title)
             article._store=self
         # Update the publications
         if article._publications:

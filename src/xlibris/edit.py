@@ -46,6 +46,7 @@ FIELDS = [
     ('conference_date', "as conference; ISO 8601 such as '2006-08-28/2006-08-30' for biblatex"),
     ('type', ', '.join(TYPES)),
     ('url', ''),
+    ('pdf_title', 'the title printed on the stored PDF, when it differs from the title above'),
 ]
 NAMES = [name for name, _ in FIELDS]
 JOURNAL_FIELDS = ('journal', 'abbreviation')
@@ -118,6 +119,7 @@ def article_fields(article):
         'conference_date': issue.conference_date or '',
         'type': article.type,
         'url': article.url or '',
+        'pdf_title': article.pdf_title or '',
     }
 
 
@@ -205,6 +207,8 @@ def apply(store, settings, article, changed):
         article.title = changed['title']
     if 'url' in changed:
         article.url = changed['url']
+    if 'pdf_title' in changed:
+        article.pdf_title = changed['pdf_title'] or None
     if 'type' in changed:
         article.type = changed['type']
     if 'pages' in changed:

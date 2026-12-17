@@ -93,6 +93,18 @@ names the paper, or else OpenAlex, which merges the two, may know it. The
 published paper is imported as well, with the same tags, looking for its
 PDF as below but without asking; failing that, a placeholder stands in.
 
+A preprint server keeps one DOI for all of a preprint's versions, so its
+record takes the newest title while an older PDF still prints the old one,
+and the title check refuses it. When the DOI is a preprint's and all its
+authors (at least two) are on the PDF's first pages, xlibris says so, and
+the title as printed can be given:
+
+    xlibris import --doi 10.31223/X51K5G --pdf-title "Hydrated peridotites control the scarcity of water subduction to mid-upper mantle depths" preprint.pdf
+
+It must be on the PDF's first pages as given. xlibris prints both titles,
+and keeps the printed one with the entry (`pdf_title` in `xlibris edit`,
+and a note in BibTeX). For anything else, `--pdf-title` changes nothing.
+
 An author's manuscript, the accepted text without the journal's layout,
 has no DOI of its own:
 

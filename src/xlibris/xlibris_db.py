@@ -36,8 +36,8 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # user_version).  Raise it whenever a table changes, so that an older
 # xlibris refuses the database instead of rebuilding its tables to the old
 # layout and dropping what it doesn't know.
-# 1: as in xlibris 0.1.0.  2: article.version_of
-SCHEMA_VERSION=2
+# 1: as in xlibris 0.1.0.  2: article.version_of.  3: article.pdf_title
+SCHEMA_VERSION=3
 
 
 class NewerDatabaseError(Exception):
@@ -111,7 +111,10 @@ class XLibrisDB(Database):
                     ('type',"TEXT NOT NULL DEFAULT 'journal-article'"),
                     # For a preprint or an author's manuscript, the DOI of
                     # the published paper it is a version of
-                    ('version_of','TEXT')],
+                    ('version_of','TEXT'),
+                    # The title printed on the stored PDF, when it differs
+                    # from the record's, as for a preprint retitled later
+                    ('pdf_title','TEXT')],
         'article_publication': [('id','INTEGER PRIMARY KEY'),
                                 ('article_id','INTEGER'),
                                 ('year','INTEGER'),
@@ -420,8 +423,9 @@ class XLibrisDB(Database):
 #
 # Article Methods
 #
-    def add_article(self,doi,title,url,filename,first_page,last_page,issue_id,type='journal-article',version_of=None):
-        return self._insert('article',[doi,title,url,filename,first_page,last_page,issue_id,type,version_of])
+    def add_article(self,doi,title,url,filename,first_page,last_page,issue_id,type='journal-article',version_of=None,
+                    pdf_title=None):
+        return self._insert('article',[doi,title,url,filename,first_page,last_page,issue_id,type,version_of,pdf_title])
     def del_article(self,id):
         # Delete the article
         return self._delete_row('article',id)
@@ -457,9 +461,10 @@ class XLibrisDB(Database):
     def get_article_from_issue(self,issue_id):
         return self._get_rows("article",{},{"issue_id":issue_id})
     def update_article(self,id,doi,title,url,filename,first_page,last_page,type='journal-article',issue_id=None,
-                       version_of=None):
+                       version_of=None,pdf_title=None):
         values={'doi':doi,
                 'version_of':version_of,
+                'pdf_title':pdf_title,
                 'title':title,
                 'url':url,
                 'filename':filename,

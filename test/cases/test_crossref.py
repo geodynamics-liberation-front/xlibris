@@ -227,6 +227,13 @@ ARTICLES.update({
               'geodynamic models',
         authors=[('Timothy Stephen', 'Gray'), ('Paul James', 'Tackley'), ('Taras', 'Gerya')],
         journal='EGUsphere', issn={}, volume='', issue='', pages=(None, None), year='2026'),
+    # Retitled after it was posted; its record names no server
+    '10.31223/X51K5G': dict(
+        type='preprint',
+        title='Sea-level stability over geologic time owing to limited deep subduction of '
+              'hydrated mantle',
+        authors=[('Nestor', 'Cerpa'), ('Diane', 'Arcay'), ('José Alberto', 'Padrón-Navarta')],
+        journal='EarthArXiv', issn={}, volume='', issue='', pages=(None, None), year='2022'),
 })
 
 
