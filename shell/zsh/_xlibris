@@ -33,6 +33,7 @@ _xlibris() {
 					find-doi\:Look\ for\ the\ DOI\ of\ a\ title \
 					overrides\:List\ entries\ imported\ with\ other\ check\ settings \
 					duplicates\:List\ what\ the\ library\ holds\ twice \
+					lint\:Check\ the\ library\'s\ files\ against\ its\ entries \
 					merge\:Merge\ two\ entries\ for\ one\ paper \
 					placeholder\:Replace\ a\ published\ paper\'s\ PDF\ with\ a\ placeholder \
 					downgrade\:Take\ the\ database\ back\ for\ an\ older\ xlibris \

@@ -538,22 +538,27 @@ class XLibrisStore(object):
         self.db.del_article(article.id)
         # delete the orphaned issues
         self.db.del_orphan_issue()
+    def existing_row(self,article):
+        """The row of the entry storing article would update, or None for a new entry"""
+        if article.id is not None:
+            return self.db.get_article(article.id)
+        if article.doi:
+            return self.db.get_article_by_doi(article.doi)
+        if getattr(article,'nodoi_key',None):
+            # A document without a DOI is always a new entry
+            return None
+        if article.version_of:
+            # An author's manuscript is known by the paper it is of
+            rows=self.db.get_article_versions(article.version_of,article.type)
+            return rows[0] if rows else None
+        raise ValueError('%s has neither a DOI nor a published version'%article)
+
     def store_article(self,article):
         # Update the issue
         self.store_issue(article.issue)
         # Update the article
         if article.id == None:
-            if article.doi:
-                article_row=self.db.get_article_by_doi(article.doi)
-            elif getattr(article,'nodoi_key',None):
-                # A document without a DOI is always a new entry
-                article_row=None
-            elif article.version_of:
-                # An author's manuscript is known by the paper it is of
-                rows=self.db.get_article_versions(article.version_of,article.type)
-                article_row=rows[0] if rows else None
-            else:
-                raise ValueError('%s has neither a DOI nor a published version'%article)
+            article_row=self.existing_row(article)
             if article_row:
                 article.id=article_row['id']
                 article._store=self

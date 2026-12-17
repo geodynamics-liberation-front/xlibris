@@ -585,6 +585,15 @@ def published_pdfs(article):
     finally:
         progress.end()
 
+def remove_unused_file(store,filename):
+    """Removes a file from the library's documents when no entry names it"""
+    if store.db.get_article_by_filename(filename) is not None:
+        return
+    path=os.path.join(settings.settings.doc_dir,filename)
+    if os.path.isfile(path):
+        os.remove(path)
+        _interaction.write("Removed %s, the entry's file before it was renamed\n"%filename)
+
 def store_with_pdf(store,article,f,dest,move_file=False):
     """
     Saves the article and puts its PDF in the library, both or neither:
@@ -592,6 +601,9 @@ def store_with_pdf(store,article,f,dest,move_file=False):
     original is only removed, for move_file, once both are done.
     """
     existed=os.path.exists(dest)
+    # An entry imported again may be renamed: its old file goes once the new is in
+    row=store.existing_row(article)
+    old=row['filename'] if row is not None else None
     # Copied beside its final name first, so that a failed copy, or a
     # failure to save, never touches a PDF already there
     tmp=tempfile.NamedTemporaryFile(dir=os.path.dirname(dest),prefix='.importing-',
@@ -613,6 +625,8 @@ def store_with_pdf(store,article,f,dest,move_file=False):
         if placed and not existed and os.path.exists(dest):
             os.remove(dest)
         raise
+    if old and old!=article.filename:
+        remove_unused_file(store,old)
     if move_file and os.path.abspath(f)!=dest:
         LOG.debug("Removing the original %s",f)
         os.remove(f)

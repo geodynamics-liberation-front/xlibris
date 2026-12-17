@@ -100,6 +100,9 @@ preprint's or manuscript's PDF.
   (exit status 1).  Report both to the operator; don't try another DOI to
   get it in.  `xlibris duplicates` lists what the library holds twice;
   repairing it is the operator's decision.
+- `xlibris lint` lists files no entry names and entries whose file is
+  missing.  Report what it finds; `xlibris lint --fix` deletes files, so
+  it is the operator's.
 
 ### A retitled preprint
 
