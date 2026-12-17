@@ -29,6 +29,21 @@ class Database(object):
         self._transaction = None
         self._create_tables()
     
+    @contextlib.contextmanager
+    def _released_on_error(self, conn):
+        """
+        Rolls back and closes conn if the block raises, so that a failed
+        write, such as a duplicate the caller expects and ignores, leaves
+        no write lock behind.  A transaction's connection is left to it.
+        """
+        try:
+            yield
+        except BaseException:
+            if conn is not self._transaction:
+                conn.rollback()
+                conn.close()
+            raise
+
     def _get_db(self):
         """Returns a database connection"""
         if self._transaction is not None:
@@ -216,7 +231,8 @@ ORDER BY TableC.date ASC
             sql = 'INSERT INTO %s ( %s ) VALUES ( %s)' % ( table , ','.join(columns), ','.join(['?']*len(values)) )
         LOG.debug(sql)
         LOG.debug(values)
-        cur.execute(sql, values)
+        with self._released_on_error(conn):
+            cur.execute(sql, values)
         id = cur.lastrowid
         conn.commit()
         conn.close()
@@ -236,7 +252,8 @@ ORDER BY TableC.date ASC
         cur = conn.cursor()
         LOG.debug(sql)
         LOG.debug(values)
-        cur.execute(sql, tuple(values))
+        with self._released_on_error(conn):
+            cur.execute(sql, tuple(values))
         rowcount = cur.rowcount
         conn.commit()
         conn.close()
@@ -260,7 +277,8 @@ ORDER BY TableC.date ASC
         sql = 'DELETE FROM %s %s' % (table, where)
         LOG.debug(sql)
         LOG.debug(id)
-        cur.execute(sql, values)
+        with self._released_on_error(conn):
+            cur.execute(sql, values)
         conn.commit()
         rowcount = cur.rowcount
         cur.close()

@@ -88,3 +88,23 @@ class MigrationTests(unittest.TestCase):
         xldb.XLibrisDB(self.db_file)
         xldb.XLibrisDB(self.db_file)
         self.assertEqual(self.backups(), [])
+
+
+class FailedWriteTests(unittest.TestCase):
+    """A write that fails must not leave the database locked"""
+    def setUp(self):
+        import tempfile
+        import xlibris.xlibris_db as xldb
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(__import__('shutil').rmtree, self.dir)
+        self.db = xldb.XLibrisDB(os.path.join(self.dir, 'x.sql3'))
+
+    def test_writes_work_after_a_duplicate_is_refused(self):
+        import sqlite3
+        tag = self.db.add_tag('imp')
+        self.db.add_article_tag(1, tag)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.add_article_tag(1, tag)
+        # Once locked, this waited five seconds and failed
+        self.assertTrue(self.db.add_tag('damage'))
+        self.db.add_article_tag(1, tag + 1)
