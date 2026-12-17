@@ -9,14 +9,18 @@ documents folder that no entry names is one of:
   scan from before it was OCR'd.  Which to keep is the operator's call.
 - a PDF not in the library: neither of these.  It should be imported.
 
-Entries whose file is missing are listed too.
+Entries whose file is missing are listed too, and placeholders that don't
+show the preprint or manuscript the library now holds of their paper (see
+the placeholder module).
 
-find() changes nothing; fix() removes the copies only.
+find() changes nothing; fix() removes the copies and makes out-of-date
+placeholders again.
 """
 import hashlib
 import os
 import shlex
 
+from . import placeholder as xplaceholder
 from . import settings
 
 
@@ -47,7 +51,10 @@ def find():
     present = sorted(n for n in os.listdir(doc_dir) if os.path.isfile(os.path.join(doc_dir, n)))
     unnamed = [n for n in present if n not in named]
     found = {'copies': [], 'versions': [], 'not_imported': [],
-             'missing': [named[n] for n in sorted(named) if not os.path.isfile(os.path.join(doc_dir, n))]}
+             'missing': [named[n] for n in sorted(named) if not os.path.isfile(os.path.join(doc_dir, n))],
+             'placeholders': [a for n, a in sorted(named.items())
+                              if a.doi and os.path.isfile(os.path.join(doc_dir, n))
+                              and xplaceholder.is_placeholder(a) and xplaceholder.out_of_date(a)]}
     if not unnamed:
         return found
     by_hash = {}
@@ -94,9 +101,28 @@ def report(found, out):
         out.write('Entries whose file is missing (import the PDF again, or xlibris remove the entry):\n')
         for article in found['missing']:
             out.write('  %s\n' % article.filename)
-    n = sum(len(found[k]) for k in ('copies', 'versions', 'not_imported', 'missing'))
+    if found['placeholders']:
+        out.write("Placeholders that don't show what the library holds of their paper "
+                  "(xlibris lint --fix makes them again):\n")
+        for article in found['placeholders']:
+            shown, _ = xplaceholder.version_to_show(article)
+            out.write('  %s\n    %s\n' % (article.filename, 'should show its %s %s'
+                      % (xplaceholder.KIND.get(shown.type, shown.type), shown.filename) if shown
+                      else 'shows a version the library no longer holds'))
+    n = sum(len(found[k]) for k in ('copies', 'versions', 'not_imported', 'missing', 'placeholders'))
     if not n:
         out.write('Nothing found.\n')
+    return n
+
+
+def fix_placeholders(found, out):
+    """Makes the out-of-date placeholders again, if each still is one; returns how many"""
+    n = 0
+    for article in found['placeholders']:
+        if xplaceholder.is_placeholder(article) and xplaceholder.out_of_date(article):
+            xplaceholder.write(article)
+            out.write('Made %s again\n' % article.filename)
+            n += 1
     return n
 
 

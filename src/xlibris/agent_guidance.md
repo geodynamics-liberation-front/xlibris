@@ -104,6 +104,10 @@ preprint's or manuscript's PDF.
   versions of an entry's PDF, PDFs in the library's folder that aren't
   imported, and entries whose file is missing.  Report what it finds;
   `xlibris lint --fix` deletes the copies, so it is the operator's.
+- A placeholder stands in for a paper whose PDF the library doesn't
+  have.  When the library holds its preprint or manuscript, the
+  placeholder's later pages are that version, not the published paper:
+  say so when you quote from one.
 
 ### A retitled preprint
 

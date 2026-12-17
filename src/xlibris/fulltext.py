@@ -40,7 +40,7 @@ MIN_LETTERS = 200
 PASSAGE_MIN_WORDS = 80
 PASSAGE_MAX_WORDS = 220
 
-# The first line of xlibris's placeholder PDF (pdf.get_proxy)
+# The first line of xlibris's placeholder PDF (placeholder.make)
 PLACEHOLDER_TEXT = 'Proxy for an article whose PDF was not available'
 
 # Marks around matched words in the passages search returns

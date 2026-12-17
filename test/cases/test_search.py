@@ -12,7 +12,7 @@ from .test_agent_import import AgentTest, load_script, PROXY_DOI, OTHER_DOI
 from .test_pdf_metadata import pdf
 import xlibris.command as cmd
 import xlibris.fulltext as ft
-import xlibris.pdf as xpdf
+import xlibris.placeholder as xplaceholder
 import xlibris.search as xsearch
 import xlibris.xlibris_store as xlstore
 
@@ -124,7 +124,7 @@ class TextStoreTests(unittest.TestCase):
         self.assertEqual(ft.extract(pdf(SCAN_PDF))[0], ft.NO_TEXT)
         self.assertEqual(ft.extract(os.path.join(self.dir, 'nothing.pdf'))[0], ft.FAILED)
         article = xlstore.Article('10.1/x', 'A paper we could not get', 'https://example.org', None, None, None)
-        proxy = xpdf.get_proxy(article)
+        proxy = xplaceholder.make(article)
         self.addCleanup(os.remove, proxy)
         self.assertEqual(ft.extract(proxy)[0], ft.PLACEHOLDER)
 

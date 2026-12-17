@@ -276,6 +276,10 @@ def lint(args):
         n=xlint.fix(found,sys.stdout)
         sys.stdout.write('%d file%s removed.\n'%(n,'' if n==1 else 's'))
         problems-=n
+    if args.fix and found['placeholders']:
+        n=xlint.fix_placeholders(found,sys.stdout)
+        sys.stdout.write('%d placeholder%s made again.\n'%(n,'' if n==1 else 's'))
+        problems-=n
     if problems:
         sys.exit(1)
 
@@ -599,7 +603,8 @@ if __name__ == "__main__":
                     "entry's PDF, and PDFs not in the library; and entries whose file is missing.  The "
                     "exit status is 1 when it finds any.")
     parser_lint.add_argument('--fix',action='store_true',
-        help='Remove the extra copies.  The rest is only reported, with the command to import it.')
+        help='Remove the extra copies, and make out-of-date placeholders again.  The rest is only '
+             'reported, with the command to import it.')
     parser_lint.set_defaults(cmd='lint',func=lint)
 
     parser_overrides = subparsers.add_parser('overrides', help='List entries imported with other check settings',

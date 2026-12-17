@@ -168,6 +168,14 @@ that is the same file as the preprint, or that looks like a preprint (an
 arXiv stamp, a preprint server's cover sheet, "submitted to",
 "manuscript"), is refused, and the placeholder stands in for it too.
 
+A placeholder names the paper and links to it. When the library holds the
+paper's preprint, or else its author's manuscript, the placeholder names
+that version on its first page, with links to it online and to its file in
+the library, and the version's pages follow, so opening the paper shows
+what there is to read. Its text is still not searched as the paper's, and
+importing the paper's PDF replaces it. A placeholder is made again when a
+version of its paper is imported or removed.
+
 A preprint server keeps one DOI for all of a preprint's versions, so its
 record takes the newest title while an older PDF still prints the old one,
 and the title check refuses it. When the DOI is a preprint's and all its
@@ -242,8 +250,10 @@ finds any.  The unnamed files are sorted:
   of the entry's file, or delete it;
 - PDFs not in the library, to import.
 
-`xlibris lint --fix` removes the extra copies only, and the rest is
-reported with the command to import it.  An import that renames an entry
+It also lists placeholders that don't show the preprint or manuscript the
+library now holds of their paper, as those made before placeholders
+showed one. `xlibris lint --fix` removes the extra copies and makes those
+placeholders again; the rest is reported with the command to import it.  An import that renames an entry
 now removes its old file itself.
 
 ### What the library holds twice
@@ -291,7 +301,7 @@ For a DOI, xlibris looks for the PDF in three places:
    imports it as soon as it appears in your downloads folder
    (`browser_download_dir` in the settings, by default XDG's or
    `~/Downloads`). Enter stops waiting. Otherwise give a path to a PDF, or
-   press Enter to store a one-page placeholder with a link to the article.
+   press Enter to store a placeholder with a link to the article.
 
 Editing
 -------

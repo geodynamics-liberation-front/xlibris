@@ -5,7 +5,6 @@ import os
 import re
 import subprocess
 import tempfile
-import textwrap
 from unidecode import unidecode
 
 # Function that converts a PDF to text using pdfttext
@@ -35,32 +34,31 @@ def pdf_to_text_ps2ascii(pdf):
 def pdf_to_text_pdfminer(pdf):
     pass
 
-def get_proxy(article):
-    """
-    Creates a single page PDF that stands in for an article whose actual PDF
-    is not available.  Returns the name of a temporary file, the caller is 
-    responsible for removing it.
-    """
-    lines=['Proxy for an article whose PDF was not available','']
-    for s in (article.title,'doi:%s'%article.doi,article.url):
-        lines.extend(textwrap.wrap(unidecode('%s'%(s or '')),80))
-    return simple_pdf(lines)
+def _pdf_string(s):
+    return '(%s)'%s.replace('\\','\\\\').replace('(','\\(').replace(')','\\)')
 
-def simple_pdf(lines):
+def simple_pdf(lines,links=None):
     """
-    A single page PDF of lines of text, in Helvetica.  Returns the name of a
-    temporary file, the caller is responsible for removing it.
+    A single page PDF of lines of text, in Helvetica.  links: {line index:
+    URI}, making those lines links.  Returns the name of a temporary file,
+    the caller is responsible for removing it.
     """
     lines=[unidecode(l) for l in lines]
-    text=''.join(['(%s) Tj T*\n'%l.replace('\\','\\\\').replace('(','\\(').replace(')','\\)')
-        for l in lines])
+    text=''.join(['%s Tj T*\n'%_pdf_string(l) for l in lines])
     stream='BT /F1 11 Tf 14 TL 72 720 Td\n%sET'%text
+    annots=[]
+    for i,uri in sorted((links or {}).items()):
+        # Line i's baseline is 14 points below the one before
+        y=720-14*i
+        annots.append('<< /Type /Annot /Subtype /Link /Rect [72 %d 540 %d] /Border [0 0 0] '
+                      '/A << /S /URI /URI %s >> >>'%(y-3,y+11,_pdf_string(unidecode(uri))))
+    annot_refs=' /Annots [%s]'%' '.join('%d 0 R'%(6+n) for n in range(len(annots))) if annots else ''
     objects=['<< /Type /Catalog /Pages 2 0 R >>',
         '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
         '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R '
-            '/Resources << /Font << /F1 5 0 R >> >> >>',
+            '/Resources << /Font << /F1 5 0 R >> >>%s >>'%annot_refs,
         '<< /Length %d >>\nstream\n%s\nendstream'%(len(stream),stream),
-        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']+annots
     out='%PDF-1.4\n'
     offsets=[]
     for n,o in enumerate(objects):

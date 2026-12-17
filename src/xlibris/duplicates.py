@@ -11,7 +11,6 @@ Entries the library holds twice, and their repairs:
 """
 import os
 import re
-import shutil
 
 from . import LOG
 from . import settings
@@ -156,11 +155,8 @@ def find(articles=None):
 
 
 def _is_placeholder(article):
-    try:
-        return xpdf.first_pages_text(_path(article), 1).strip().startswith(
-            'Proxy for an article whose PDF was not available')
-    except Exception:
-        return False
+    from . import placeholder as xplaceholder
+    return xplaceholder.is_placeholder(article)
 
 
 def report(found, out):
@@ -209,17 +205,14 @@ def as_json(found):
 def to_placeholder(article, out):
     """
     Stands xlibris's placeholder PDF in for an entry's stored PDF, keeping
-    its name, details and tags, and its text with it.
+    its name, details and tags, and its text with it.  The placeholder shows
+    the paper's preprint or manuscript, if the library holds one.
     """
-    from . import search as xsearch
-    path = _path(article)
-    proxy = xpdf.get_proxy(article)
-    try:
-        shutil.copyfile(proxy, path)
-    finally:
-        os.unlink(proxy)
-    xsearch.store_text(article)
-    out.write('%s is now a placeholder.\n' % article.filename)
+    from . import placeholder as xplaceholder
+    xplaceholder.write(article)
+    shown, _ = xplaceholder.version_to_show(article)
+    out.write('%s is now a placeholder%s.\n' % (article.filename, ', showing its %s %s'
+              % (xplaceholder.KIND.get(shown.type, shown.type), shown.filename) if shown else ''))
 
 
 def repair(found, out):

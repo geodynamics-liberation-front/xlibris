@@ -7,6 +7,7 @@ from . import doi
 from . import search as xsearch
 from . import nodoi as xnodoi
 from . import duplicates as xduplicates
+from . import placeholder as xplaceholder
 from . import edit as xedit
 from . import pii as xpii
 from . import lookup
@@ -286,7 +287,7 @@ def import_with_pdf_from_web(article,url=None):
         pdf=_interaction.select_pdf(pdfs,url or doi_url)
 
     if pdf == PROXY:
-        pdf=xpdf.get_proxy(article)
+        pdf=xplaceholder.make(article)
         pdfs.append(pdf)
 
     if pdf!=None:
@@ -497,6 +498,8 @@ def import_article(article,f,check_duplicate=True,import_published=True):
     store_with_pdf(store,article,f,dest,settings.settings.move_file)
     xsearch.store_text(article)
     record_check(article)
+    # The paper's placeholder, if it has one, now shows this version
+    xplaceholder.refresh_for(article,_interaction)
     for name in import_tags:
         store.tag_article(article,xlstore.Tag(name))
     imported.append(filename)
@@ -542,7 +545,7 @@ def import_published_version(version):
     pdf=pdfs[0] if pdfs else None
     why=not_the_published_pdf(pdf,version) if pdf else None
     if pdf==None or why:
-        pdf=xpdf.get_proxy(published)
+        pdf=xplaceholder.make(published)
         pdfs.append(pdf)
         if why:
             # Open-access sources often point at the repository's copy
@@ -716,6 +719,8 @@ def remove(filenames):
             xsearch.remove_text(article.id)
             # remove the article from the filesystem
             os.remove(filename)
+            # The paper's placeholder, if it showed this version, no longer can
+            xplaceholder.refresh_for(article,_interaction)
         else:
             _interaction.error('Unable to find article for file %s' 
                 % os.path.basename(filename))
