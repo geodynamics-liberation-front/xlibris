@@ -66,42 +66,68 @@ def get_titled_articles(title):
     LOG.debug("Works titled like '%s': %s",title,[a.doi for a in close])
     return close
 
+# The most candidates looked up in CrossRef from each source in a PDF
+MAX_CANDIDATES=3
+
 def get_article(pdf):
+    """
+    The article a PDF holds, found from the most trusted source that gives
+    one, in this order: a DOI in its metadata, a DOI on its first pages, a
+    PII, and the title in its metadata.  A candidate whose title is on the
+    PDF's first pages is taken over any whose title isn't; those are only
+    offered, with a warning, when nothing better is found.
+    """
     article=None
     try:
-        LOG.debug("Extracting DOI from %s",pdf)
-        #TODO: make this get_metadata_from_pdf as was done for import_url
-        # The metadata names this document; the text may also cite others
         metadata=xpdf.get_metadata_from_pdf(pdf)
         LOG.debug("PDF metadata: %s",metadata)
-        dois=list(metadata['doi'])
-        dois.extend(d for d in xpdf.get_doi_from_pdf(pdf) if d not in dois)
-        if len(dois)==0:
-            # Older Elsevier PDFs print a PII instead of a DOI
-            piis=list(metadata['pii'])
-            piis.extend(p for p in xpdf.get_pii_from_pdf(pdf) if p not in piis)
-            for pii in piis:
-                dois.extend(d for d in dois_for_pii(pii) if d not in dois)
-        LOG.debug("DOIs: %s"%dois)
-        articles=get_all_articles(dois,defaultdict(lambda: []))
-        if len(articles)==0 and metadata['title']:
-            articles=get_titled_articles(metadata['title'])
+        first_pages=xpdf.first_pages_text(pdf)
+        sources=[
+            ('metadata DOI',lambda: list(metadata['doi'])),
+            ('first-page DOI',lambda: xpdf.get_doi_from_pdf(pdf)),
+            ('PII',lambda: _pii_dois(list(metadata['pii'])+xpdf.get_pii_from_pdf(pdf))),
+        ]
+        verified=[]
+        unverified=[]
+        seen=set()
+        for name,candidates in sources:
+            dois=[d for d in candidates() if d not in seen][:MAX_CANDIDATES]
+            seen.update(dois)
+            LOG.debug("%s candidates: %s",name,dois)
+            for a in get_all_articles(dois,defaultdict(lambda: [])):
+                (verified if lookup.title_in_text(a.title,first_pages) else unverified).append(a)
+            if verified:
+                break
+        if not verified and not unverified and metadata['title']:
+            # The search already keeps only titles close to the metadata's
+            verified=get_titled_articles(metadata['title'])
+        articles=verified or unverified
         LOG.debug("Articles: %s"%articles)
 
+        if not verified and unverified:
+            _interaction.write("The title of %s was not found on the first pages of %s; check it.\n"
+                               %(' or '.join('doi:%s'%a.doi for a in unverified),pdf))
         if len(articles)==0:
             article=_interaction.no_doi(pdf)
         elif len(articles)==1:
             article=_interaction.verify_doi(articles[0])
-        else:   
+        else:
             article=_interaction.select_doi(articles,pdf)
         if article==None:
-            return None              
+            return None
         LOG.debug("Using DOI: %s"%article.doi)
         _interaction.write("Importing %s as '%s' (doi:%s)\n" %
             (pdf,article.title,article.doi) )
     except:
         LOG.exception("Exception processing %s",pdf)
     return article
+
+def _pii_dois(piis):
+    """The DOIs of the first few PIIs, without repeats"""
+    dois=[]
+    for p in list(dict.fromkeys(piis))[:MAX_CANDIDATES]:
+        dois.extend(d for d in dois_for_pii(p) if d not in dois)
+    return dois
 
 def article_for_doi(doi_number):
     """The article for a DOI given by the user, such as doi:10.1000/x, or None"""

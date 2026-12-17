@@ -125,13 +125,19 @@ def get_metadata_from_pdf(pdf):
     return {'doi':dois,'pii':piis,'title':title if plausible_title(title) else None}
 
 def get_pii_from_pdf(pdf):
-    """PIIs labelled 'PII' in a PDF, as older Elsevier articles print them"""
-    return pii.pii_from_string(pdf_to_text(pdf))
+    """
+    PIIs labelled 'PII' on a PDF's first pages, as older Elsevier articles
+    print them
+    """
+    return pii.pii_from_string(first_pages_text(pdf))
 
 def get_doi_from_pdf(pdf):
+    """
+    The DOIs on a PDF's first pages, in order.  A paper prints its own DOI
+    there; the reference list further on holds the DOIs of papers it cites.
+    """
     doi_numbers=[]
-    #
-    for line in pdf_to_text(pdf).splitlines():
+    for line in first_pages_text(pdf).splitlines():
         doi_numbers.extend(doi.doi_from_string(line))
     unique_doi=[]
     [unique_doi.append(d) for d in  doi_numbers if d not in unique_doi]

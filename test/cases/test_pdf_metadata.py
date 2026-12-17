@@ -124,9 +124,13 @@ class ImportTests(LibraryTest):
         self.assertIn('Could not find DOI', cmd._interaction.out.getvalue())
 
     def test_metadata_doi_comes_before_cited_dois(self):
-        # The text names nature09828; the metadata names this document
+        # The first page cites nature09828; the metadata names this document,
+        # whose title is on the page too
+        page = ('Extended megadroughts in the southwestern United States during Pleistocene '
+                'interglacials\nAs shown by doi:10.1038/nature09828')
         with mock.patch.object(xpdf, 'get_metadata_from_pdf',
-                               return_value={'doi': ['10.1038/nature09839'], 'pii': [], 'title': None}):
+                               return_value={'doi': ['10.1038/nature09839'], 'pii': [], 'title': None}), \
+                mock.patch.object(xpdf, 'first_pages_text', return_value=page):
             cmd.import_file(pdf('article_doi_prefix.pdf'))
         self.assertEqual(self.imported(), ['10.1038/nature09839'])
 
@@ -136,3 +140,90 @@ class ImportTests(LibraryTest):
                 mock.patch.object(xpdf, 'get_pii_from_pdf', return_value=[]):
             cmd.import_file(pdf('article_metadata_title.pdf'))
         self.assertEqual(self.imported(), ['10.1016/j.tecto.2009.10.008'])
+
+
+MEGADROUGHTS = ('10.1038/nature09839', 'Extended megadroughts in the southwestern United States '
+                'during Pleistocene interglacials')
+TREMORS = ('10.1038/nature09828', 'Seismic tremors and magma wagging during explosive volcanism')
+
+
+@needs_poppler
+class CandidateTests(LibraryTest):
+    """Which DOIs in a PDF are looked up, and which is offered"""
+
+    def setUp(self):
+        super().setUp()
+        import xlibris.crossref as crossref
+        self.lookups = mock.patch.object(cmd.crossref, 'get_article_from_doi',
+                                         wraps=crossref.get_article_from_doi)
+        self.looked_up = self.lookups.start()
+        self.addCleanup(self.lookups.stop)
+        self.settings.prompt_doi = True
+
+    def imported(self):
+        return [d for (d,) in self.query('SELECT doi FROM article')]
+
+    def run_on(self, first_pages, metadata_doi=(), answer=''):
+        cmd._interaction.answers['DOI'] = answer
+        with mock.patch.object(xpdf, 'get_metadata_from_pdf',
+                               return_value={'doi': list(metadata_doi), 'pii': [], 'title': None}), \
+                mock.patch.object(xpdf, 'first_pages_text', return_value=first_pages), \
+                mock.patch.object(xpdf, 'pdf_to_text',
+                                  return_value=first_pages + '\nReferences\ndoi:10.1029/JB095iB09p14105'):
+            cmd.import_file(pdf('article_doi_prefix.pdf'))
+        return cmd._interaction.out.getvalue()
+
+    def dois_looked_up(self):
+        return [c.args[0] for c in self.looked_up.call_args_list]
+
+    def test_dois_in_the_references_are_not_looked_up(self):
+        self.run_on('A title page with no identifier')
+        self.assertEqual(self.dois_looked_up(), [])
+        self.assertEqual(self.imported(), [])
+
+    def test_at_most_a_few_dois_are_looked_up(self):
+        page = TREMORS[1] + '\n' + '\n'.join('doi:10.1000/cited.%d' % n for n in range(20))
+        self.run_on(page)
+        self.assertLessEqual(len(self.dois_looked_up()), cmd.MAX_CANDIDATES)
+
+    def test_the_doi_whose_title_is_on_the_page_is_offered_alone(self):
+        # The cited paper's DOI comes first on the page
+        page = 'Following doi:%s\n%s\ndoi:%s' % (TREMORS[0], MEGADROUGHTS[1], MEGADROUGHTS[0])
+        out = self.run_on(page)
+        self.assertEqual(self.imported(), [MEGADROUGHTS[0]])
+        self.assertNotIn('Multiple DOI found', out)
+        self.assertNotIn('check it', out)
+
+    def test_a_verified_metadata_doi_stops_the_search(self):
+        page = '%s\nAs shown by doi:%s' % (MEGADROUGHTS[1], TREMORS[0])
+        self.run_on(page, metadata_doi=[MEGADROUGHTS[0]])
+        self.assertEqual(self.dois_looked_up(), [MEGADROUGHTS[0]])
+
+    def test_an_unconfirmed_doi_is_offered_with_a_warning(self):
+        out = self.run_on('A scanned page\ndoi:%s' % TREMORS[0])
+        self.assertIn('was not found on the first pages', out)
+        self.assertIn(TREMORS[0], out)
+        self.assertEqual(self.imported(), [TREMORS[0]])
+
+    def test_a_wrong_metadata_doi_loses_to_the_page(self):
+        page = '%s\ndoi:%s' % (TREMORS[1], TREMORS[0])
+        self.run_on(page, metadata_doi=[MEGADROUGHTS[0]])
+        self.assertEqual(self.imported(), [TREMORS[0]])
+
+
+class FirstPagesOnlyTests(unittest.TestCase):
+    """Identifiers are only taken from a PDF's first pages, not its references"""
+
+    def texts(self, later):
+        return (mock.patch.object(xpdf, 'first_pages_text', return_value='Title page'),
+                mock.patch.object(xpdf, 'pdf_to_text', return_value='Title page\nReferences\n' + later))
+
+    def test_dois_in_the_references_are_ignored(self):
+        first, whole = self.texts('doi:10.1038/nature09828')
+        with first, whole:
+            self.assertEqual(xpdf.get_doi_from_pdf('x.pdf'), [])
+
+    def test_piis_in_the_references_are_ignored(self):
+        first, whole = self.texts('PII: S0031-9201(01)00218-7')
+        with first, whole:
+            self.assertEqual(xpdf.get_pii_from_pdf('x.pdf'), [])
