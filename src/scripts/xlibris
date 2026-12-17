@@ -347,5 +347,8 @@ if __name__ == "__main__":
         if not client.set_user_email(getattr(settings,'user_email',None)):
             sys.stderr.write("user_email in the settings isn't an email address, so none is sent\n")
         args.func(args)
+    except xldb.NewerDatabaseError as e:
+        sys.stderr.write("%s\n"%e)
+        sys.exit(1)
     except KeyboardInterrupt:
         sys.stderr.write("\nCancled")

@@ -1,6 +1,8 @@
 # vim: set fileencoding=utf-8 :
+import os
 import re
 import shutil
+import sqlite3
 import time
 from .database import Database
 from . import LOG
@@ -30,8 +32,38 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 
 """
 
+# The version of the tables below, kept in the database file (SQLite's
+# user_version).  Raise it whenever a table changes, so that an older
+# xlibris refuses the database instead of rebuilding its tables to the old
+# layout and dropping what it doesn't know.
+SCHEMA_VERSION=1
+
+
+class NewerDatabaseError(Exception):
+    pass
+
+
+def schema_version(db):
+    """The schema version recorded in the database file; 0 if none"""
+    if not os.path.exists(db):
+        return 0
+    conn=sqlite3.connect(db)
+    try:
+        return conn.execute('PRAGMA user_version').fetchone()[0]
+    finally:
+        conn.close()
+
+
 class XLibrisDB(Database):
     def __init__(self,db):
+        found=schema_version(db)
+        if found>SCHEMA_VERSION:
+            from . import __version__
+            raise NewerDatabaseError(
+                'The library database %s was written by a newer xlibris (schema version %d); '
+                'this is xlibris %s, which knows schema version %d.  Install a newer xlibris; '
+                'this one would lose what it does not know about.'
+                %(db,found,__version__,SCHEMA_VERSION))
         tables={
         'journal': [('id','INTEGER PRIMARY KEY'),
                     ('title','TEXT UNIQUE'), 
@@ -91,6 +123,13 @@ class XLibrisDB(Database):
         }
         super(XLibrisDB,self).__init__(db,tables)
         self._migrate()
+        if found!=SCHEMA_VERSION:
+            conn=sqlite3.connect(db)
+            try:
+                conn.execute('PRAGMA user_version=%d'%SCHEMA_VERSION)
+                conn.commit()
+            finally:
+                conn.close()
 
     def _migrate(self):
         """

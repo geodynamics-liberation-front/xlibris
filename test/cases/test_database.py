@@ -90,6 +90,78 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(self.backups(), [])
 
 
+class SchemaVersionTests(unittest.TestCase):
+    """The schema version keeps an older xlibris away from a newer database"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix='xlibris-test-')
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.db_file = os.path.join(self.dir, 'xlibris.sql3')
+
+    def set_version(self, version):
+        with sqlite3.connect(self.db_file) as conn:
+            conn.execute('PRAGMA user_version=%d' % version)
+        conn.close()
+
+    def test_a_new_database_records_the_version(self):
+        xldb.XLibrisDB(self.db_file)
+        self.assertEqual(xldb.schema_version(self.db_file), xldb.SCHEMA_VERSION)
+
+    def test_an_older_database_is_upgraded_and_records_the_version(self):
+        with sqlite3.connect(self.db_file) as conn:
+            for table in OLD_TABLES:
+                conn.execute(table)
+        conn.close()
+        self.assertEqual(xldb.schema_version(self.db_file), 0)
+        xldb.XLibrisDB(self.db_file)
+        self.assertEqual(xldb.schema_version(self.db_file), xldb.SCHEMA_VERSION)
+
+    def test_a_newer_database_is_refused_and_left_alone(self):
+        xldb.XLibrisDB(self.db_file)
+        # A newer xlibris added a column this one doesn't know
+        with sqlite3.connect(self.db_file) as conn:
+            conn.execute("ALTER TABLE article ADD COLUMN later TEXT")
+        conn.close()
+        self.set_version(xldb.SCHEMA_VERSION + 1)
+        with open(self.db_file, 'rb') as f:
+            before = f.read()
+        with self.assertRaises(xldb.NewerDatabaseError) as caught:
+            xldb.XLibrisDB(self.db_file)
+        self.assertIn('newer xlibris', str(caught.exception))
+        with open(self.db_file, 'rb') as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(glob.glob(self.db_file + '.*.bak'), [])
+
+    def test_the_command_line_says_so_without_a_traceback(self):
+        import subprocess
+        import sys
+        lib = os.path.join(self.dir, 'lib')
+        for sub in ('db', '.docs', 'downloads', 'log'):
+            os.makedirs(os.path.join(lib, sub))
+        self.db_file = os.path.join(lib, 'db', 'xlibris.sql3')
+        xldb.XLibrisDB(self.db_file)
+        self.set_version(xldb.SCHEMA_VERSION + 1)
+        rc = os.path.join(self.dir, 'rc.py')
+        with open(rc, 'w') as f:
+            f.write('import os\nxlibris_dir=%r\n' % lib)
+            for key, sub in (('download_dir', 'downloads'), ('doc_dir', '.docs'), ('db_dir', 'db'),
+                             ('db_file', 'db/xlibris.sql3'), ('mountpoint_dir', 'docs'), ('log_dir', 'log')):
+                f.write('%s=%r\n' % (key, os.path.join(lib, sub)))
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        result = subprocess.run([sys.executable, os.path.join(root, 'src', 'scripts', 'xlibris'),
+                                 '--rc', rc, 'bibtex', 'x.pdf'],
+                                capture_output=True, text=True, timeout=60,
+                                env=dict(os.environ, PYTHONPATH=os.path.join(root, 'src')))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('written by a newer xlibris', result.stderr)
+        self.assertNotIn('Traceback', result.stderr)
+
+    def test_the_same_version_opens(self):
+        xldb.XLibrisDB(self.db_file)
+        xldb.XLibrisDB(self.db_file)
+        self.assertEqual(xldb.schema_version(self.db_file), xldb.SCHEMA_VERSION)
+
+
 class FailedWriteTests(unittest.TestCase):
     """A write that fails must not leave the database locked"""
     def setUp(self):
