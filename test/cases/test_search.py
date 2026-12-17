@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from .test_agent_import import AgentTest, load_script, PROXY_DOI, OTHER_DOI
 from .test_pdf_metadata import pdf
@@ -273,7 +274,7 @@ class SearchTests(AgentTest):
         text = out.getvalue()
         filename = self.article(PROXY_DOI).filename
         self.assertIn('1. %s, page 2\n' % filename, text)
-        self.assertIn('doi:%s  Jellinek et al. (2011) Seismic tremors' % PROXY_DOI, text)
+        self.assertIn('doi:%s  Jellinek & Bercovici (2011) Seismic tremors' % PROXY_DOI, text)
         self.assertIn('the **compaction pressure** of the matrix', text)
         self.assertIn('1 passage from 1 paper.', text)
         self.assertIn('read the page before relying on one', text)
@@ -324,3 +325,51 @@ class SearchTests(AgentTest):
         for words in ('xlibris search', '--json', 'cite', 'page', 'xlibris page',
                       'not a substitute for reading'):
             self.assertIn(words, guidance)
+
+
+class WeighingTests(unittest.TestCase):
+    def test_cited_authors(self):
+        self.assertEqual(xsearch.cited_authors(['Hansen']), 'Hansen')
+        self.assertEqual(xsearch.cited_authors(['Hansen', 'Yuen']), 'Hansen & Yuen')
+        self.assertEqual(xsearch.cited_authors(['Lee', 'Kim', 'Park']), 'Lee et al.')
+        self.assertEqual(xsearch.cited_authors([]), '')
+
+    def test_a_reference_list(self):
+        self.assertTrue(xsearch.looks_like_references(
+            'Wilson, J. T. (1966). Did the Atlantic close and then re-open? Nature, 211, 676-681. '
+            'Fuchs, L., & Becker, T. W. (2019). Role of strain-dependent weakening memory. GJI, 218, 601. '
+            'Bercovici, D. (2003). The generation of plate tectonics. EPSL, 205, 107-121. '
+            'Tackley, P. J. (2000). Self-consistent generation of tectonic plates. G3, 1.'))
+        self.assertFalse(xsearch.looks_like_references(
+            'The Atlantic Ocean closed in the Paleozoic and opened again in the Mesozoic, as the '
+            'distribution of fossils on either side shows; see Wilson (1966) for the argument, which '
+            'rests on faunal provinces, structural trends and the ages of orogenic belts.'))
+        # Citations in passing, without page ranges
+        self.assertFalse(xsearch.looks_like_references(
+            'Plates weaken where they bend (Bercovici, 2003; Foley and Bercovici, 2014; Fuchs and '
+            'Becker, 2019), and the weakening is remembered (Tackley, 2000; Landuyt et al., 2008).'))
+
+    def test_in_title(self):
+        words = xsearch._query_words('"Atlantic close"')
+        self.assertTrue(xsearch._in_title(words, 'Did the Atlantic close and then re-open?'))
+        self.assertTrue(xsearch._in_title(xsearch._query_words('fault valving'),
+                                          'Fault valving and pore pressure evolution'))
+        self.assertFalse(xsearch._in_title(words, 'Role of strain-dependent weakening memory'))
+        self.assertFalse(xsearch._in_title([], 'Anything'))
+
+    def test_rerank(self):
+        def result(article_id, page, text, score):
+            return ft.Result(article_id, page, 0, article_id, text, [], score, 'keyword')
+        refs = ('Wilson, J. T. (1966). Did the Atlantic close? Nature, 211, 676-681. Hansen, U. (1993). '
+                'GRL, 20, 1-4. Lee, C. (2023). G3, 24, 2. Keller, T. (2016). JoP, 57, 1.')
+        ranked = [result(1, 18, refs, 10.0), result(2, 1, 'Did the Atlantic close and then re-open?', 4.0)]
+        with mock.patch.object(xsearch, '_papers', lambda ids: {
+                1: {'title': 'Role of strain-dependent weakening memory'},
+                2: {'title': 'Did the Atlantic close and then re-open?'}}):
+            self.assertEqual([r.article_id for r in xsearch.rerank('"Atlantic close"', ranked)], [2, 1])
+            # Each weight on its own: the title, and a reference list
+            ranked = [result(1, 5, 'The Atlantic did close in the Paleozoic.', 1.5),
+                      result(2, 5, 'Whether the Atlantic did close.', 1.0)]
+            self.assertEqual([r.article_id for r in xsearch.rerank('"Atlantic close"', ranked)], [2, 1])
+            ranked = [result(1, 5, refs, 2.0), result(1, 6, 'Whether the Atlantic did close.', 1.0)]
+            self.assertEqual([r.page for r in xsearch.rerank('"Atlantic close"', ranked)], [6, 5])

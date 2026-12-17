@@ -72,6 +72,66 @@ def _error(message):
 
 
 # Keeping the text
+# How much where a match is counts: in a paper whose title has the query's
+# words, on a paper's first page, or in a reference list, where a paper is
+# only mentioned
+TITLE_WEIGHT = 2.0
+FIRST_PAGE_WEIGHT = 1.5
+REFERENCES_WEIGHT = 0.4
+_YEAR = re.compile(r'\b(1[89]|20)\d\d[a-z]?\b')
+_QUERY_WORD = re.compile(r'\w+')
+_OPERATORS = {'and', 'or', 'not', 'near'}
+
+
+_CITED = re.compile(r'\d+\s*(\(\d+\))?\s*[,:]\s*\d+\s*[-\u2013]\s*\d+|\bdoi\b', re.I)
+
+
+def looks_like_references(text):
+    """
+    Whether a passage reads like a reference list: a year every 30 words
+    or so, and page ranges ('211, 676-681') or DOIs, which text citing
+    papers in passing doesn't have
+    """
+    words = len(text.split())
+    years = len(_YEAR.findall(text))
+    return years >= 4 and years * 30 >= words and len(_CITED.findall(text)) >= 2
+
+
+def _query_words(query):
+    return [w for w in (_fold(w) for w in _QUERY_WORD.findall(query))
+            if len(w) >= 3 and w not in _OPERATORS]
+
+
+def _in_title(words, title):
+    """Whether every word, or a form of it, is in the title"""
+    if not words:
+        return False
+    title_words = _QUERY_WORD.findall(_fold(title or ''))
+    return all(any(t.startswith(w[:max(3, len(w) - 2)]) for t in title_words) for w in words)
+
+
+def rerank(query, results):
+    """
+    Results, best first, after weighing where each match is: see
+    TITLE_WEIGHT, FIRST_PAGE_WEIGHT and REFERENCES_WEIGHT
+    """
+    results = list(results)
+    if not results:
+        return results
+    words = _query_words(query)
+    titles = {i: p['title'] for i, p in _papers({r.article_id for r in results}).items()}
+    for r in results:
+        weight = 1.0
+        if _in_title(words, titles.get(r.article_id)):
+            weight *= TITLE_WEIGHT
+        if r.page == 1:
+            weight *= FIRST_PAGE_WEIGHT
+        if looks_like_references(r.text):
+            weight *= REFERENCES_WEIGHT
+        r.score *= weight
+    return sorted(results, key=lambda r: -r.score)
+
+
 def text_store():
     return ft.text_store(settings.settings)
 
@@ -259,13 +319,14 @@ def _papers(ids):
                         '(SELECT min(year) FROM article_publication WHERE article_id=a.id) '
                         'FROM article a WHERE a.id IN (%s)' % marks,
                         ['id', 'doi', 'filename', 'title', 'type', 'version_of', 'year'], tuple(ids)):
-        papers[r['id']] = dict(r, authors=[])
+        papers[r['id']] = dict(r, authors=[], surnames=[])
     for r in db._select('SELECT aa.article_id, au.given_name, au.surname FROM author_article aa '
                         'JOIN author au ON au.id=aa.author_id WHERE aa.article_id IN (%s) '
                         'ORDER BY aa.author_position' % marks,
                         ['article_id', 'given_name', 'surname'], tuple(ids)):
         papers[r['article_id']]['authors'].append(
             ' '.join(p for p in (r['given_name'], r['surname']) if p))
+        papers[r['article_id']]['surnames'].append(r['surname'] or '')
     return papers
 
 
@@ -290,6 +351,7 @@ def search(query, tags=(), authors=(), journals=(), year=None, limit=LIMIT,
     except ft.QueryError as e:
         raise SearchError(str(e))
     ranked = lists[0] if len(lists) == 1 else fuse([list(results) for results in lists])
+    ranked = rerank(query, ranked)
     results = []
     count = {}
     for r in ranked:
@@ -344,6 +406,14 @@ def result_dict(rank, result, paper):
     }
 
 
+def cited_authors(surnames):
+    """Authors as a citation gives them: Hansen, Hansen & Yuen, Hansen et al."""
+    surnames = [s for s in surnames if s]
+    if len(surnames) > 2:
+        return '%s et al.' % surnames[0]
+    return ' & '.join(surnames)
+
+
 def print_results(query, results, papers, unsearched, as_json=False, out=None, methods=('keyword',)):
     out = out or sys.stdout
     if as_json:
@@ -357,9 +427,7 @@ def print_results(query, results, papers, unsearched, as_json=False, out=None, m
     start, end = ('\x1b[1m', '\x1b[0m') if bold else ('**', '**')
     for n, r in enumerate(results, 1):
         p = papers[r.article_id]
-        who = p['authors'][0].split()[-1] if p['authors'] else ''
-        if len(p['authors']) > 1:
-            who += ' et al.'
+        who = cited_authors(p['surnames'])
         if p['doi']:
             ident = 'doi:%s' % p['doi']
         elif p['version_of']:
