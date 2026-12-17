@@ -46,6 +46,11 @@ def unit_dir():
     return os.path.join(config, 'systemd', 'user')
 
 
+def installed():
+    """Whether the mount service has been installed for this user"""
+    return os.path.exists(os.path.join(unit_dir(), MOUNT_UNIT))
+
+
 def xlibris_command(argv0=None):
     """
     The xlibris command to run, as it was run now.  A symlink such as

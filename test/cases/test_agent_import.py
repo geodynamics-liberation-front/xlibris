@@ -200,6 +200,22 @@ class GuidanceTests(AgentTest):
         with mock.patch.object(cmd, 'mounted_at', return_value=self.settings.xlibris_dir):
             self.assertIn('Not mounted', self.guidance())
 
+    def test_not_mounted_with_the_service(self):
+        import xlibris.service as xlservice
+        with mock.patch.object(cmd, 'mounted_at', return_value=None), \
+                mock.patch.object(xlservice, 'installed', return_value=True):
+            text = self.guidance()
+        self.assertIn('The xlibris service mounts it, so tell the operator', text)
+        self.assertNotIn('xlibris mount', text)
+
+    def test_not_mounted_without_the_service(self):
+        import xlibris.service as xlservice
+        with mock.patch.object(cmd, 'mounted_at', return_value=None), \
+                mock.patch.object(xlservice, 'installed', return_value=False):
+            text = self.guidance()
+        self.assertIn('Not mounted.  Ask the operator to mount it.', text)
+        self.assertNotIn('xlibris mount', text)
+
     def test_asks_for_approval_before_importing(self):
         text = self.guidance()
         self.assertIn('wait for their approval', text)

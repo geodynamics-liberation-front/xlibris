@@ -68,3 +68,5 @@ with each tag, and list every file you did not import with the reason.
   its stored name.
 - When the library is mounted, its folder has `tag/TAG/`, `author/`,
   `journal/` and `publication_year/` views of the papers, read only.
+  Importing doesn't need the mount; only finding papers this way does.
+  The end of this guidance says whether it is mounted.

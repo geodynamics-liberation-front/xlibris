@@ -184,6 +184,13 @@ class InstallTests(unittest.TestCase):
                 xlservice.install(COMMAND)
         self.assertIn('no bus', str(e.exception))
 
+    def test_installed_once_the_units_are_written(self):
+        self.assertFalse(xlservice.installed())
+        xlservice.install(COMMAND)
+        self.assertTrue(xlservice.installed())
+        xlservice.remove()
+        self.assertFalse(xlservice.installed())
+
     def test_remove_stops_and_deletes_the_units(self):
         xlservice.install(COMMAND)
         self.calls.clear()

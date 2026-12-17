@@ -513,8 +513,12 @@ def agent_guidance():
     if where and os.path.ismount(where):
         lines.append('- Mounted at %s'%where)
     else:
-        lines.append('- Not mounted; `xlibris mount` mounts it at %s'
-                     %getattr(s,'mountpoint_dir',os.path.join(s.xlibris_dir,'docs')))
+        from . import service as xlservice
+        if xlservice.installed():
+            lines.append('- Not mounted.  The xlibris service mounts it, so tell the operator '
+                         'rather than mounting it yourself.')
+        else:
+            lines.append('- Not mounted.  Ask the operator to mount it.')
     db=s.store.db
     tags=sorted((t['name'],len(db.get_article_from_tag(t['id']))) for t in db.get_all_tag())
     lines+=['','Existing tags (papers):','']
