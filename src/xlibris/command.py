@@ -489,6 +489,9 @@ def import_article(article,f,check_duplicate=True,import_published=True):
         _interaction.write('Abbreviated "%s" as %s (xlibris edit FILE abbreviation=... changes it)\n'
                            %(journal.title,journal.abbreviation))
     
+    if article.doi and getattr(settings.settings,'orcids_from_openalex',True) \
+            and any(not getattr(a,'orcid',None) for a in article.authors):
+        openalex.orcids_for(article)
     ext=os.path.splitext(f)[1]
     filename=settings.settings.format_filename(xlstore.FilenameView(article))+ext
     LOG.debug("Formated filename: %s",filename)
@@ -634,23 +637,6 @@ def store_with_pdf(store,article,f,dest,move_file=False):
         LOG.debug("Removing the original %s",f)
         os.remove(f)
 
-def alias(source,dest):
-    store=settings.settings.store
-    dest_surname,dest_given_name=dest
-    dest_author=store.get_author_by_name(dest_given_name, dest_surname)
-    if dest_author != None:
-        for src_surname,src_given_name in source:
-            LOG.debug('Aliasing "%s, %s" to "%s, %s"',src_surname,src_given_name,dest_surname,dest_given_name)
-            src_author=store.get_author_by_name(src_given_name, src_surname)
-            if src_author != None:
-                store.alias_author(src_author, dest_author)
-            else:
-                _interaction.error('Unable to find author %s (surname: "%s", given_name: "%s")'
-                    % (source, src_given_name, src_surname))
-    else:
-        _interaction.error('Unable to find author (surname: "%s", given_name: "%s")'
-            % (dest_surname, dest_given_name))
-        
 def bibtex(filenames,bibtex_key):
     LOG.debug("Generate BIBTex")
     b=StringIO()

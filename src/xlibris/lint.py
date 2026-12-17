@@ -9,9 +9,10 @@ documents folder that no entry names is one of:
   scan from before it was OCR'd.  Which to keep is the operator's call.
 - a PDF not in the library: neither of these.  It should be imported.
 
-Entries whose file is missing are listed too, and placeholders that don't
+Entries whose file is missing are listed too, placeholders that don't
 show the preprint or manuscript the library now holds of their paper (see
-the placeholder module).
+the placeholder module), people who may be one person, and papers placed
+with one of several people of a name by a guess (see the authors module).
 
 find() changes nothing; fix() removes the copies and makes out-of-date
 placeholders again.
@@ -20,6 +21,7 @@ import hashlib
 import os
 import shlex
 
+from . import authors as xauthors
 from . import placeholder as xplaceholder
 from . import settings
 
@@ -37,8 +39,9 @@ def _doi_in_name(doi):
     return doi.replace('/', '\\')
 
 
-def find():
+def find(ignore_affirmed=False):
     """
+    ignore_affirmed: list people affirmed different too, if they may be one.
     {'copies': [(name, entry)], 'versions': [(name, entry)],
      'not_imported': [name], 'missing': [entry]}
     """
@@ -54,7 +57,9 @@ def find():
              'missing': [named[n] for n in sorted(named) if not os.path.isfile(os.path.join(doc_dir, n))],
              'placeholders': [a for n, a in sorted(named.items())
                               if a.doi and os.path.isfile(os.path.join(doc_dir, n))
-                              and xplaceholder.is_placeholder(a) and xplaceholder.out_of_date(a)]}
+                              and xplaceholder.is_placeholder(a) and xplaceholder.out_of_date(a)],
+             'similar_authors': xauthors.similar(store, ignore_affirmed),
+             'guessed_authors': xauthors.guesses(store)}
     if not unnamed:
         return found
     by_hash = {}
@@ -109,7 +114,24 @@ def report(found, out):
             out.write('  %s\n    %s\n' % (article.filename, 'should show its %s %s'
                       % (xplaceholder.KIND.get(shown.type, shown.type), shown.filename) if shown
                       else 'shows a version the library no longer holds'))
-    n = sum(len(found[k]) for k in ('copies', 'versions', 'not_imported', 'missing', 'placeholders'))
+    store = settings.settings.store
+    if found['similar_authors']:
+        out.write('People who may be one person, with their papers (xlibris alias SPELLING... PERSON '
+                  'joins them; xlibris different A B affirms they are not):\n')
+        for group in xauthors.groups(found['similar_authors']):
+            out.write('  %s\n' % ';  '.join('%s (%d)' % (xauthors.handle(store, p), store.paper_count(p))
+                                             for p in group))
+            for a, b, affirmed in found['similar_authors']:
+                if affirmed and a in group:
+                    out.write('    [affirmed different: #%d and #%d]\n' % (a, b))
+    if found['guessed_authors']:
+        out.write('Papers placed with one of several people of a name by a guess '
+                  '(xlibris assign FILE NAME #id places one):\n')
+        for article, person in found['guessed_authors']:
+            out.write('  %s: %s\n' % (article.filename, xauthors.handle(store, person)))
+    n = sum(len(found[k]) for k in ('copies', 'versions', 'not_imported', 'missing', 'placeholders',
+                                    'guessed_authors'))
+    n += len([p for p in found['similar_authors'] if not p[2]])
     if not n:
         out.write('Nothing found.\n')
     return n

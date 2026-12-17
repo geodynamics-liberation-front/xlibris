@@ -167,12 +167,77 @@ def remove(args):
     LOG.debug("Remove documents")
     cmd.remove([os.path.basename(pdf) for pdf in args.source])
 
+def _author_command(do):
+    import xlibris.authors as xauthors
+    import xlibris.settings as xsettings
+    store=xsettings.settings.store
+    try:
+        with store.db.transaction():
+            lines=do(xauthors,store)
+    except xauthors.AuthorError as e:
+        sys.stderr.write('Not changed: %s.\n'%e)
+        sys.exit(1)
+    for line in lines:
+        sys.stdout.write(line+'\n')
+
 def alias(args):
-    dest_name=tuple(n.strip() for n in args.dest.split(','))
-    source_names=[]
-    for source in args.source:
-        source_names.append(tuple(n.strip() for n in source.split(',')))
-    cmd.alias(source_names,dest_name)
+    if args.undo:
+        _author_command(lambda xa,store: xa.alias_undo(store,args.names))
+        return
+    if len(args.names)<2:
+        sys.stderr.write('Give one or more spellings, then the person to join them to.\n')
+        sys.exit(2)
+    _author_command(lambda xa,store: xa.alias(store,args.names[:-1],args.names[-1]))
+
+def different(args):
+    if len(args.names)<2:
+        sys.stderr.write('Give two or more people.\n')
+        sys.exit(2)
+    import datetime
+    when=datetime.datetime.now().isoformat(timespec='seconds')
+    if args.undo:
+        _author_command(lambda xa,store: xa.different_undo(store,args.names))
+    else:
+        _author_command(lambda xa,store: xa.different(store,args.names,when))
+
+def assign(args):
+    def do(xa,store):
+        article=store.get_article_by_filename(os.path.basename(args.file))
+        if article is None:
+            raise xa.AuthorError('no entry %s'%args.file)
+        return xa.assign(store,article,args.name,args.person)
+    _author_command(do)
+
+def orcid(args):
+    import xlibris.authors as xauthors
+    import xlibris.openalex as openalex
+    import xlibris.registry as registry
+    import xlibris.settings as xsettings
+    store=xsettings.settings.store
+    if not args.backfill:
+        sys.stderr.write('Give --backfill to ask CrossRef, DataCite and OpenAlex for the ORCIDs '
+                         "of the library's authors.\n")
+        sys.exit(2)
+    given,conflicts=xauthors.backfill(store,registry.get_article_from_doi,openalex.works_for,sys.stdout)
+    sys.stdout.write('Gave %d %s an ORCID.\n'%(given,'person' if given==1 else 'people'))
+    if conflicts:
+        sys.stdout.write('Not changed, as the records disagree with the library:\n')
+        for line in conflicts:
+            sys.stdout.write('  %s\n'%line)
+
+def authors(args):
+    import xlibris.authors as xauthors
+    import xlibris.settings as xsettings
+    store=xsettings.settings.store
+    if not args.query:
+        people=sorted({store.person_id(r['id']) for r in store.db.get_all_author()})
+    else:
+        people=xauthors.people_named(store,args.query) or xauthors.people_with_surname(store,args.query)
+    if not people:
+        sys.stderr.write('No author %s.\n'%args.query)
+        sys.exit(1)
+    for pid in people:
+        xauthors.describe(store,pid,sys.stdout)
 
 def agent_guidance(args):
     sys.stdout.write(cmd.agent_guidance())
@@ -270,7 +335,7 @@ def duplicates(args):
 
 def lint(args):
     import xlibris.lint as xlint
-    found=xlint.find()
+    found=xlint.find(ignore_affirmed=getattr(args,'ignore_affirmed',False))
     problems=xlint.report(found,sys.stdout)
     if args.fix and found['copies']:
         n=xlint.fix(found,sys.stdout)
@@ -485,10 +550,47 @@ if __name__ == "__main__":
     parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII, -t title', nargs='+')
     parser_import.set_defaults(cmd='import',func=import_document)
 
-    parser_alias = subparsers.add_parser('alias', help='Alisa duplicate author entries, lookups for SOURCE becomes DEST')
-    parser_alias.add_argument('source',help='List of author names to alias ("surname, given_name")', nargs='+')
-    parser_alias.add_argument('dest',help='Author name to alias to ("surname, given_name")')
+    names_help=('An author is given as "Surname, Given", as #id (shown by xlibris authors and lint), '
+                'or an ORCID.  A name two people share is refused: give one by its #id.')
+    parser_alias = subparsers.add_parser('alias', help='Join spellings of one person',
+        description='Makes each SPELLING a spelling of PERSON: one person in the mount, search and lint.  '
+                    'Their papers stay filed under the spelling, so --undo separates it again.  '+names_help)
+    parser_alias.add_argument('names',nargs='+',metavar='NAME',help='SPELLING... PERSON, or with --undo, SPELLING...')
+    parser_alias.add_argument('--undo',action='store_true',help='Make each spelling its own person again')
     parser_alias.set_defaults(cmd='alias',func=alias)
+
+    parser_different = subparsers.add_parser('different', help='Affirm that people are different',
+        description='Records that the people named are different, so lint no longer lists them as '
+                    'possibly one (lint --ignore-affirmed still does).  '+names_help)
+    parser_different.add_argument('names',nargs='+',metavar='NAME')
+    parser_different.add_argument('--undo',action='store_true',help='Withdraw the affirmation')
+    parser_different.set_defaults(cmd='different',func=different)
+
+    parser_assign = subparsers.add_parser('assign', help="Move a paper's author to another person",
+        description="Moves one of FILE's authors, NAME as xlibris authors or lint shows it, to PERSON, "
+                    "#id, or 'new' for a new person of the same name: how two people who share a name "
+                    "are told apart.  Recorded as yours: nothing xlibris does later undoes it.  "
+                    "Assign back to undo.  "+names_help)
+    parser_assign.add_argument('file',metavar='FILE')
+    parser_assign.add_argument('name',metavar='NAME')
+    parser_assign.add_argument('person',metavar='PERSON')
+    parser_assign.set_defaults(cmd='assign',func=assign)
+
+    parser_orcid = subparsers.add_parser('orcid', help="Find ORCIDs for the library's authors",
+        description="With --backfill, asks for each paper's record (CrossRef, DataCite or doi.org: one "
+                    "request a paper) and then OpenAlex (one request per 50 papers) for its authors' "
+                    "ORCIDs, and gives them to the people who have none.  Matched by position and "
+                    "surname on each paper.  Where a record disagrees with the library, it is reported "
+                    "and nothing is changed.  Imports do this for each new paper.")
+    parser_orcid.add_argument('--backfill',action='store_true',help='Look up every paper in the library')
+    parser_orcid.set_defaults(cmd='orcid',func=orcid)
+
+    parser_authors = subparsers.add_parser('authors', help='Show authors: spellings, ORCIDs, papers',
+        description='Shows each person, by #id: their spellings, ORCID and where it came from, how many '
+                    'papers, whom they were affirmed different from.  QUERY is a name, #id, ORCID or '
+                    'surname; all authors without one.')
+    parser_authors.add_argument('query',nargs='?',metavar='QUERY')
+    parser_authors.set_defaults(cmd='authors',func=authors)
 
     parser_bibtex = subparsers.add_parser('bibtex', help='Generate bibTeX')
     parser_bibtex.add_argument('-k',dest='bibtexkey',required=False,default=None,help='Format string used to generate bibTex key')
@@ -605,6 +707,8 @@ if __name__ == "__main__":
     parser_lint.add_argument('--fix',action='store_true',
         help='Remove the extra copies, and make out-of-date placeholders again.  The rest is only '
              'reported, with the command to import it.')
+    parser_lint.add_argument('--ignore-affirmed',dest='ignore_affirmed',action='store_true',
+        help='List people affirmed different too, when they may be one, to check what was affirmed')
     parser_lint.set_defaults(cmd='lint',func=lint)
 
     parser_overrides = subparsers.add_parser('overrides', help='List entries imported with other check settings',
@@ -628,10 +732,11 @@ if __name__ == "__main__":
     parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
-        description="Takes the library's database back to schema version 4, for an xlibris from before "
-                    "recorded check settings, or 3, from before entries without a DOI.  Refused while there "
-                    "are any; a backup is made first.")
-    parser_downgrade.add_argument('version',type=int,choices=[3,4])
+        description="Takes the library's database back to schema version 5, for an xlibris from before "
+                    "ORCIDs and people who share a name; 4, from before recorded check settings; or 3, from "
+                    "before entries without a DOI.  Refused while the library has what the older version "
+                    "can't hold; a backup is made first.")
+    parser_downgrade.add_argument('version',type=int,choices=[3,4,5])
     parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',

@@ -4,6 +4,7 @@ import urllib.parse
 from . import LOG
 from .client import get, ServiceError
 from bs4 import BeautifulSoup
+from . import authors as xauthors
 from . import xlibris_store as xlstore
 from .xlibris_store import Journal,Issue,Article,Author,Publication
 
@@ -416,6 +417,9 @@ def contributors_of(xml):
                        key=lambda p: p.attrs.get('sequence')!='first')
         for person_xml in persons:
             person=Author(tostr(person_xml.given_name),tostr(person_xml.surname))
+            orcid=xauthors.normalize_orcid(tostr(person_xml.find(['ORCID','orcid']),html=False))
+            if orcid:
+                person.orcid,person.orcid_source=orcid,'crossref'
             role=person_xml.attrs.get('contributor_role','author')
             if role=='author':
                 authors.append(person)

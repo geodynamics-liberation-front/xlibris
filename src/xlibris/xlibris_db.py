@@ -39,7 +39,9 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # 1: as in xlibris 0.1.0.  2: article.version_of.  3: article.pdf_title.
 # 4: the identifier table, and entries without a DOI (see downgrade)
 # 5: the check_setting table
-SCHEMA_VERSION=5
+# 6: author.orcid, author_article.placed_by, the author_distinct table, and
+#    authors who share a name (see downgrade)
+SCHEMA_VERSION=6
 # The kinds of entry that only schema 4 has: documents without a DOI
 SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement')
 
@@ -63,49 +65,90 @@ class DowngradeError(Exception):
     pass
 
 
+# The author tables as schema 5 had them
+_AUTHOR_5=('CREATE TABLE author ( id INTEGER PRIMARY KEY, given_name TEXT, surname TEXT, '
+           'alias_to INTEGER, UNIQUE (given_name,surname) )')
+_AUTHOR_ARTICLE_5=("CREATE TABLE author_article ( article_id INTEGER, author_id INTEGER, "
+                   "author_position INTEGER, role TEXT NOT NULL DEFAULT 'author' )")
+
+
+def _check_5(conn):
+    """Refuses a downgrade to 5 while two rows share a name, which schema 5 can't hold"""
+    shared=conn.execute('SELECT surname, given_name, count(*) FROM author GROUP BY given_name, surname '
+                        'HAVING count(*)>1').fetchall()
+    if shared:
+        raise DowngradeError('%d names are shared by more than one person, which schema 5 cannot hold: %s.  '
+                             'Assign the papers of one to the other first (xlibris assign).'
+                             %(len(shared),', '.join('%s, %s'%(r[0],r[1]) for r in shared)))
+
+
+def _to_5(conn):
+    """
+    Takes the author tables from schema 6 to 5: drops ORCIDs, how each paper
+    was placed with its author, and the affirmations that two people are
+    different
+    """
+    _check_5(conn)
+    conn.executescript('BEGIN;'
+                       'ALTER TABLE author RENAME TO author_old;'+_AUTHOR_5+';'
+                       'INSERT INTO author (id,given_name,surname,alias_to) '
+                       'SELECT id,given_name,surname,alias_to FROM author_old;'
+                       'DROP TABLE author_old;'
+                       'ALTER TABLE author_article RENAME TO author_article_old;'+_AUTHOR_ARTICLE_5+';'
+                       'INSERT INTO author_article (article_id,author_id,author_position,role) '
+                       'SELECT article_id,author_id,author_position,role FROM author_article_old;'
+                       'DROP TABLE author_article_old;'
+                       'DROP TABLE IF EXISTS author_distinct;'
+                       'PRAGMA user_version=5; COMMIT;')
+
+
 def downgrade(db,to_version=3):
     """
-    Takes a database back to schema version 4, for an xlibris from before
-    check settings were recorded: drops the check_setting table; or to 3,
-    for one from before entries without a DOI: drops the identifier table
-    too.  Refused while the library has what only the newer schema knows;
-    remove it first.  The database is copied first, to <db>.<time>.bak.
-    Returns the backup, or None when it is at that version already.
+    Takes a database back to an older schema version, for an older xlibris:
+    to 5, from before ORCIDs and people who share a name (see _to_5); to 4,
+    from before check settings were recorded: drops the check_setting table
+    too; or to 3, from before entries without a DOI: drops the identifier
+    table too.  Refused while the library has what only the newer schema
+    knows; remove it first.  The database is copied first, to
+    <db>.<time>.bak.  Returns the backup, or None when it is at that
+    version already.
     """
-    if to_version not in (3,4):
-        raise DowngradeError('Only a downgrade to schema version 3 or 4 is possible')
+    if to_version not in (3,4,5):
+        raise DowngradeError('Only a downgrade to schema version 3, 4 or 5 is possible')
     found=schema_version(db)
     if found<=to_version:
         return None
-    if found not in (4,5):
-        raise DowngradeError('%s is at schema version %d, not 4 or 5'%(db,found))
+    if found not in (4,5,6):
+        raise DowngradeError('%s is at schema version %d, not 4, 5 or 6'%(db,found))
     conn=sqlite3.connect(db)
     try:
-        if found==5:
+        if found==6:
+            _check_5(conn)
+        if found>=5 and to_version<5:
             recorded=conn.execute('SELECT a.filename FROM check_setting c LEFT JOIN article a '
                                   'ON a.id=c.article_id').fetchall()
             if recorded:
                 raise DowngradeError('%d entries were imported with check settings other than the '
                                      'defaults, which schema 4 cannot record: %s.  Remove them first.'
                                      %(len(recorded),', '.join(str(r[0]) for r in recorded)))
-        if to_version==4:
-            backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
-            shutil.copy2(db,backup)
-            conn.executescript('BEGIN; DROP TABLE IF EXISTS check_setting; PRAGMA user_version=4; COMMIT;')
-            return backup
-        marks=','.join('?'*len(SCHEMA_4_TYPES))
-        rows=conn.execute('SELECT filename FROM article WHERE type IN (%s) '
-                          'OR (doi IS NULL AND version_of IS NULL) '
-                          'OR id IN (SELECT article_id FROM identifier)'%marks,SCHEMA_4_TYPES).fetchall()
-        if not rows and conn.execute('SELECT count(*) FROM identifier').fetchone()[0]:
-            rows=[('identifiers',)]
-        if rows:
-            raise DowngradeError('%d entries need schema 4: %s.  Remove them first.'
-                                 %(len(rows),', '.join(r[0] for r in rows)))
+        if to_version==3:
+            marks=','.join('?'*len(SCHEMA_4_TYPES))
+            rows=conn.execute('SELECT filename FROM article WHERE type IN (%s) '
+                              'OR (doi IS NULL AND version_of IS NULL) '
+                              'OR id IN (SELECT article_id FROM identifier)'%marks,SCHEMA_4_TYPES).fetchall()
+            if not rows and conn.execute('SELECT count(*) FROM identifier').fetchone()[0]:
+                rows=[('identifiers',)]
+            if rows:
+                raise DowngradeError('%d entries need schema 4: %s.  Remove them first.'
+                                     %(len(rows),', '.join(r[0] for r in rows)))
         backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
         shutil.copy2(db,backup)
-        conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; DROP TABLE IF EXISTS check_setting; '
-                           'PRAGMA user_version=3; COMMIT;')
+        if found==6:
+            _to_5(conn)
+        if to_version<=4:
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS check_setting; PRAGMA user_version=4; COMMIT;')
+        if to_version==3:
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS identifier; PRAGMA user_version=3; COMMIT;')
         return backup
     finally:
         conn.close()
@@ -147,15 +190,29 @@ class XLibrisDB(Database):
                                 ('day','INTEGER'),
                                 ('media_type','TEXT'),
                                 ('UNIQUE','(issue_id,media_type)')],
+        # A row is a person, or a spelling of one: alias_to names the
+        # person it is a spelling of.  Two people may share a name.  An
+        # ORCID is the person's, kept on the person's row only; its source
+        # is the record it came from (see authors.ORCID_SOURCES).
         'author': [('id','INTEGER PRIMARY KEY'),
                    ('given_name','TEXT'),
                    ('surname','TEXT'),
                    ('alias_to','INTEGER'),
-                   ('UNIQUE','(given_name,surname)')],
+                   ('orcid','TEXT UNIQUE'),
+                   ('orcid_source','TEXT')],
+        # placed_by: how the paper's author was found to be this person
+        # (see authors.PLACED_BY); NULL from before it was recorded
         'author_article': [('article_id','INTEGER'),
                            ('author_id','INTEGER'),
                            ('author_position','INTEGER'),
-                           ('role',"TEXT NOT NULL DEFAULT 'author'")],
+                           ('role',"TEXT NOT NULL DEFAULT 'author'"),
+                           ('placed_by','TEXT')],
+        # Two people the operator affirmed are different: never listed as
+        # possibly one.  first_id < second_id.
+        'author_distinct': [('first_id','INTEGER NOT NULL'),
+                            ('second_id','INTEGER NOT NULL'),
+                            ('affirmed_at','TEXT NOT NULL'),
+                            ('UNIQUE','(first_id,second_id)')],
         'article': [('id','INTEGER PRIMARY KEY'),
                     ('doi','TEXT UNIQUE'),
                     ('title','TEXT'),
@@ -412,8 +469,8 @@ class XLibrisDB(Database):
 #
 # Author Methods
 #
-    def add_author(self,given_name,surname,alias_to=None):
-        return self._insert('author',[given_name,surname,alias_to])
+    def add_author(self,given_name,surname,alias_to=None,orcid=None,orcid_source=None):
+        return self._insert('author',[given_name,surname,alias_to,orcid,orcid_source])
     def get_author(self,id):
         return self._get_row('author',equal={'id':id})
     def get_all_author(self):
@@ -430,9 +487,51 @@ class XLibrisDB(Database):
         if given_name!=None: equal['given_name']=given_name
         if surname!=None: equal['surname']=surname
         return self._get_row('author',equal=equal)
+    def get_authors_by_name(self,given_name,surname):
+        """Every row of that exact name: people who share it, or spellings"""
+        return self._get_rows('author',{},{'given_name':given_name,'surname':surname})
+    def get_author_by_orcid(self,orcid):
+        return self._get_row('author',equal={'orcid':orcid})
+    def set_author_orcid(self,id,orcid,source):
+        self._update('author',{'orcid':orcid,'orcid_source':source},{'id':id})
     def alias_author(self, src_author_id, dest_author_id):
+        """Makes a row a spelling of another person.  Its papers stay linked to it, so it can be undone."""
         self._update('author',{'alias_to':dest_author_id},{'id':src_author_id})
-        self._update('author_article',{'author_id':dest_author_id},{'author_id':src_author_id})
+        # Spellings of the row are spellings of the person now
+        self._update('author',{'alias_to':dest_author_id},{'alias_to':src_author_id})
+    def unalias_author(self,id):
+        self._update('author',{'alias_to':None},{'id':id})
+    def get_spellings(self,id):
+        return self._get_rows('author',{},{'alias_to':id})
+    def count_author_articles(self,author_id):
+        return self._select('SELECT count(*) AS n FROM author_article WHERE author_id=?',['n'],(author_id,))[0]['n']
+    def get_author_links(self,author_id=None,placed_by=None):
+        """author_article rows, of one author row, or placed one way"""
+        equal={}
+        if author_id is not None: equal['author_id']=author_id
+        if placed_by is not None: equal['placed_by']=placed_by
+        return self._get_rows('author_article',{},equal)
+    def get_article_links(self,article_id):
+        return self._select('SELECT article_id,author_id,author_position,role,placed_by FROM author_article '
+                            'WHERE article_id=? ORDER BY role,author_position',
+                            ['article_id','author_id','author_position','role','placed_by'],(article_id,))
+    def set_link_author(self,article_id,role,position,author_id,placed_by):
+        self._update('author_article',{'author_id':author_id,'placed_by':placed_by},
+                     {'article_id':article_id,'role':role,'author_position':position})
+    def add_distinct(self,a,b,affirmed_at):
+        first,second=sorted((a,b))
+        if not self.is_distinct(first,second):
+            self._insert('author_distinct',[first,second,affirmed_at])
+    def del_distinct(self,a,b):
+        first,second=sorted((a,b))
+        self._delete('author_distinct',{'first_id':first,'second_id':second})
+    def is_distinct(self,a,b):
+        first,second=sorted((a,b))
+        return self._get_row('author_distinct',{'first_id':first,'second_id':second}) is not None
+    def get_distinct(self):
+        return self._get_rows('author_distinct',{},{})
+    def del_author(self,id):
+        self._delete('author',{'id':id})
     def search_author(self,given_name=None,surname=None):
         like={}
         if given_name!=None: like['given_name']=given_name
@@ -441,24 +540,34 @@ class XLibrisDB(Database):
     def update_author(self,id,given_name,surname):
         return self._update('author',{'given_name':given_name,'surname':surname},{'id':id})
     def del_orphan_author(self):
-        sql="""DELETE FROM author WHERE id IN (
-                SELECT author.id FROM author LEFT OUTER JOIN author_article
-                    ON author.id=author_article.author_id 
-                    WHERE article_id is null);"""
+        """Removes rows with no papers and no spellings, and what was affirmed of them"""
         conn = self._get_db()
         cur = conn.cursor()
-        cur.execute(sql)
-        conn.commit()
+        cur.execute("""DELETE FROM author WHERE id NOT IN (SELECT author_id FROM author_article
+                                                            WHERE author_id IS NOT NULL)
+                           AND id NOT IN (SELECT alias_to FROM author WHERE alias_to IS NOT NULL)""")
         rowcount = cur.rowcount
+        cur.execute("""DELETE FROM author_distinct WHERE first_id NOT IN (SELECT id FROM author)
+                           OR second_id NOT IN (SELECT id FROM author)""")
+        conn.commit()
         cur.close()
         conn.close()
         return rowcount
+    def get_coauthor_surnames(self,row_ids):
+        """The surnames of everyone who shares a paper with any of these rows"""
+        marks=','.join('?'*len(row_ids))
+        return [r['surname'] for r in self._select(
+            'SELECT DISTINCT a.surname AS surname FROM author_article l1 '
+            'JOIN author_article l2 ON l1.article_id=l2.article_id '
+            'JOIN author a ON a.id=l2.author_id '
+            'WHERE l1.author_id IN (%s) AND l2.author_id NOT IN (%s)'%(marks,marks),
+            ['surname'],tuple(row_ids)+tuple(row_ids))]
 
 #
 # Author Article Methods
 #
-    def add_author_article(self,article_id,author_id,position,role='author'):
-        return self._insert('author_article',[article_id,author_id,position,role])
+    def add_author_article(self,article_id,author_id,position,role='author',placed_by=None):
+        return self._insert('author_article',[article_id,author_id,position,role,placed_by])
     def get_author_article(self,id):
         return self._get_row('author_article',equal={'id':id})
     def get_article_from_year(self,year):

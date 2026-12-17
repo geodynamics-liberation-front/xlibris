@@ -1,0 +1,433 @@
+"""
+Authors as people: ORCIDs from the records, people who share a name, and
+the operator's decisions (alias, different, assign), each of which can be
+undone.  The names here are made up.
+"""
+import argparse
+import io
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from . import fixtures
+from .test_agent_import import AgentTest, load_script
+import xlibris.authors as xauthors
+import xlibris.command as cmd
+import xlibris.lint as xlint
+import xlibris.datacite as datacite
+import xlibris.openalex as openalex
+import xlibris.xlibris_db as xldb
+import xlibris.xlibris_fs as xlfs
+import xlibris.xlibris_store as xlstore
+
+ORCID_A = '0000-0002-1825-0097'
+ORCID_B = '0000-0001-5109-3700'
+
+
+def person(given, surname, orcid=None, source='crossref'):
+    p = xlstore.Author(given, surname)
+    if orcid:
+        p.orcid, p.orcid_source = orcid, source
+    return p
+
+
+class NameTests(unittest.TestCase):
+    def test_orcids_are_normalized_and_checked(self):
+        self.assertEqual(xauthors.normalize_orcid('https://orcid.org/' + ORCID_A), ORCID_A)
+        self.assertEqual(xauthors.normalize_orcid('0000000218250097'), ORCID_A)
+        self.assertEqual(xauthors.normalize_orcid('0000-0002-1694-233x'), '0000-0002-1694-233X')
+        # A wrong check digit
+        self.assertIsNone(xauthors.normalize_orcid('0000-0002-1825-0098'))
+        self.assertIsNone(xauthors.normalize_orcid(None))
+
+    def test_given_names_agree(self):
+        agree = [('Dana Q.', 'D. Q.'), ('Dana Q.', 'D.'), ('DQ', 'Dana Q.'), ('Dana Q', 'Dana Q.'),
+                 ('Léa', 'Lea')]
+        differ = [('Dana', 'Dora'), ('D. Q.', 'D. R.'), ('', 'D.')]
+        for a, b in agree:
+            self.assertTrue(xauthors.given_names_agree(a, b), (a, b))
+        for a, b in differ:
+            self.assertFalse(xauthors.given_names_agree(a, b), (a, b))
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.store = xlstore.XLibrisStore(xldb.XLibrisDB(os.path.join(self.dir, 'xlibris.sql3')))
+        self.n = 0
+
+    def paper(self, *people):
+        """Stores a paper by people, Authors; returns it"""
+        self.n += 1
+        article = xlstore.Article('10.9999/paper.%d' % self.n, 'Paper %d' % self.n, None,
+                                  'paper-%d.pdf' % self.n, 1, 2)
+        article.issue = xlstore.Issue('1', '2')
+        article.issue.journal = xlstore.Journal('A Journal', 'AJ')
+        for p in people:
+            article.authors.append(p)
+        self.store.store_article(article)
+        return article
+
+    def links(self, article):
+        """[(person id, placed_by)] of the paper's authors, in order"""
+        return [(self.store.person_id(l['author_id']), l['placed_by'])
+                for l in sorted(self.store.db.get_article_links(article.id), key=lambda l: l['author_position'])]
+
+    def people(self, given, surname):
+        return xauthors.people_named(self.store, '%s, %s' % (surname, given))
+
+
+class PlacementTests(StoreTest):
+    def test_one_name_is_one_person(self):
+        first = self.paper(person('Dana Q.', 'Quill'), person('Ezra', 'Ashdown'))
+        second = self.paper(person('Dana Q.', 'Quill'))
+        [dana] = self.people('Dana Q.', 'Quill')
+        self.assertEqual(self.links(first)[0], (dana, 'new'))
+        self.assertEqual(self.links(second), [(dana, 'name')])
+
+    def test_two_orcids_are_two_people(self):
+        self.paper(person('Dana', 'Quill', ORCID_A))
+        later = self.paper(person('Dana', 'Quill', ORCID_B))
+        self.assertEqual(len(self.people('Dana', 'Quill')), 2)
+        self.assertEqual(self.links(later)[0][1], 'orcid')
+        self.assertEqual(self.store.db.get_author_by_orcid(ORCID_B)['id'], self.links(later)[0][0])
+
+    def test_an_orcid_joins_another_spelling(self):
+        first = self.paper(person('Dana Q.', 'Quill', ORCID_A))
+        later = self.paper(person('D. Q.', 'Quill', ORCID_A))
+        self.assertEqual(self.links(later), [(self.links(first)[0][0], 'orcid')])
+        [spelling] = self.store.db.get_spellings(self.links(first)[0][0])
+        self.assertEqual((spelling['given_name'], spelling['orcid']), ('D. Q.', None))
+
+    def test_an_orcid_comes_later(self):
+        first = self.paper(person('Dana', 'Quill'))
+        self.paper(person('Dana', 'Quill', ORCID_A))
+        dana = self.links(first)[0][0]
+        self.assertEqual(self.store.db.get_author(dana)['orcid'], ORCID_A)
+
+    def test_openalex_never_replaces_a_publishers_orcid(self):
+        first = self.paper(person('Dana', 'Quill', ORCID_A, 'crossref'))
+        dana = self.links(first)[0][0]
+        self.assertFalse(self.store.give_orcid(dana, ORCID_B, 'openalex'))
+        self.assertEqual(self.store.db.get_author(dana)['orcid'], ORCID_A)
+        # And a publisher's replaces OpenAlex's
+        other = self.paper(person('Ezra', 'Ashdown', ORCID_B, 'openalex'))
+        ezra = self.links(other)[0][0]
+        self.assertTrue(self.store.give_orcid(ezra, '0000-0002-9079-593X', 'crossref'))
+        self.assertEqual(self.store.db.get_author(ezra)['orcid_source'], 'crossref')
+
+    def test_the_same_orcid_from_a_more_trusted_source_is_recorded_as_its(self):
+        first = self.paper(person('Dana', 'Quill', ORCID_A, 'openalex'))
+        dana = self.links(first)[0][0]
+        self.paper(person('Dana', 'Quill', ORCID_A, 'crossref'))
+        self.assertEqual(self.store.db.get_author(dana)['orcid_source'], 'crossref')
+        # And not the other way
+        self.paper(person('Dana', 'Quill', ORCID_A, 'openalex'))
+        self.assertEqual(self.store.db.get_author(dana)['orcid_source'], 'crossref')
+
+    def test_two_authors_of_one_paper_are_different_people(self):
+        paper = self.paper(person('Dana', 'Quill'), person('Dana', 'Quill'))
+        ids = [i for i, _ in self.links(paper)]
+        self.assertEqual(len(set(ids)), 2)
+        self.assertEqual(len(self.people('Dana', 'Quill')), 2)
+
+    def two_danas(self):
+        """Two people named Dana Quill: one with Ashdown, one with Birch, and more papers"""
+        self.paper(person('Dana', 'Quill', ORCID_A), person('Ezra', 'Ashdown'))
+        self.paper(person('Dana', 'Quill', ORCID_B), person('Fern', 'Birch'))
+        self.paper(person('Dana', 'Quill', ORCID_B), person('Gil', 'Cole'))
+        a = self.store.db.get_author_by_orcid(ORCID_A)['id']
+        b = self.store.db.get_author_by_orcid(ORCID_B)['id']
+        return a, b
+
+    def test_coauthors_decide(self):
+        a, b = self.two_danas()
+        paper = self.paper(person('Dana', 'Quill'), person('Ezra', 'Ashdown'))
+        self.assertEqual(self.links(paper)[0], (a, 'coauthors'))
+
+    def test_otherwise_a_guess_the_one_with_most_papers(self):
+        a, b = self.two_danas()
+        paper = self.paper(person('Dana', 'Quill'), person('Hal', 'Dunmore'))
+        self.assertEqual(self.links(paper)[0], (b, 'guess'))
+        self.assertEqual([(p.filename, who) for p, who in xauthors.guesses(self.store)],
+                         [(paper.filename, b)])
+
+    def test_the_operators_assignment_is_kept_when_saved_again(self):
+        a, b = self.two_danas()
+        paper = self.paper(person('Dana', 'Quill'), person('Hal', 'Dunmore'))
+        xauthors.assign(self.store, paper, '#%d' % b, '#%d' % a)
+        self.assertEqual(self.links(paper)[0], (a, 'operator'))
+        again = self.store.get_article(paper.id)
+        again.authors   # read the authors, as an edit does
+        self.store.store_article(again)
+        self.assertEqual(self.links(paper)[0], (a, 'operator'))
+        # Imported again from its record, the name unchanged
+        fresh = xlstore.Article(paper.doi, paper.title, None, paper.filename, 1, 2)
+        fresh.id = paper.id
+        fresh.issue = paper.issue
+        fresh.authors.extend([person('Dana', 'Quill'), person('Hal', 'Dunmore')])
+        self.store.store_article(fresh)
+        self.assertEqual(self.links(paper)[0], (a, 'operator'))
+
+
+class DecisionTests(StoreTest):
+    def test_alias_and_undo_exactly(self):
+        one = self.paper(person('Dana Q.', 'Quill'))
+        two = self.paper(person('D.', 'Quill'))
+        dana, d = self.links(one)[0][0], self.links(two)[0][0]
+        xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana Q.')
+        self.assertEqual(self.links(two)[0][0], dana)
+        self.assertEqual(self.store.paper_count(dana), 2)
+        lines = xauthors.alias_undo(self.store, ['Quill, D.'])
+        self.assertIn('with 1 paper', lines[0])
+        self.assertEqual(self.links(two)[0][0], d)
+        self.assertEqual(self.store.paper_count(dana), 1)
+
+    def test_an_alias_made_by_an_older_xlibris_says_its_papers_moved(self):
+        self.paper(person('Dana Q.', 'Quill'))
+        dana = self.people('Dana Q.', 'Quill')[0]
+        old = self.store.db.add_author('D.', 'Quill', alias_to=dana)
+        [line] = xauthors.alias_undo(self.store, ['#%d' % old])
+        self.assertIn('an older xlibris moved its papers', line)
+
+    def test_alias_is_refused_for_different_orcids(self):
+        self.paper(person('Dana', 'Quill', ORCID_A))
+        self.paper(person('D.', 'Quill', ORCID_B))
+        with self.assertRaisesRegex(xauthors.AuthorError, 'different ORCIDs'):
+            xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana')
+
+    def test_alias_moves_the_orcid_to_the_person(self):
+        self.paper(person('Dana', 'Quill'))
+        self.paper(person('D.', 'Quill', ORCID_A))
+        xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana')
+        self.assertEqual(self.store.db.get_author_by_orcid(ORCID_A)['given_name'], 'Dana')
+
+    def test_different_hides_a_pair_from_lint_until_undone(self):
+        self.paper(person('Dana Q.', 'Quill'))
+        self.paper(person('D.', 'Quill'))
+        dana, d = self.people('Dana Q.', 'Quill')[0], self.people('D.', 'Quill')[0]
+        self.assertEqual(xauthors.similar(self.store), [(dana, d, False)])
+        xauthors.different(self.store, ['Quill, Dana Q.', 'Quill, D.'], '2026-12-17T10:00:00')
+        self.assertEqual(xauthors.similar(self.store), [])
+        self.assertEqual(xauthors.similar(self.store, ignore_affirmed=True), [(dana, d, True)])
+        with self.assertRaisesRegex(xauthors.AuthorError, 'affirmed'):
+            xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana Q.')
+        xauthors.different_undo(self.store, ['#%d' % dana, '#%d' % d])
+        self.assertEqual(xauthors.similar(self.store), [(dana, d, False)])
+
+    def test_pairs_join_into_groups(self):
+        self.assertEqual(xauthors.groups([(1, 5, False), (5, 9, False), (2, 3, False), (7, 9, True)]),
+                         [[1, 5, 7, 9], [2, 3]])
+        self.assertEqual(xauthors.groups([]), [])
+
+    def test_an_affirmation_goes_with_a_person_who_leaves(self):
+        self.paper(person('Dana Q.', 'Quill'))
+        two = self.paper(person('D.', 'Quill'))
+        xauthors.different(self.store, ['Quill, Dana Q.', 'Quill, D.'], '2026-12-17T10:00:00')
+        self.store.remove_article(self.store.get_article(two.id))
+        self.assertEqual(self.store.db.get_distinct(), [])
+
+    def test_similar_leaves_out_who_cant_be_one(self):
+        # Co-authors
+        self.paper(person('Dana', 'Quill'), person('D.', 'Quill'))
+        # Different ORCIDs
+        self.paper(person('Ezra', 'Ashdown', ORCID_A))
+        self.paper(person('E.', 'Ashdown', ORCID_B))
+        # Given names that disagree
+        self.paper(person('Fern', 'Birch'))
+        self.paper(person('Fay', 'Birch'))
+        self.assertEqual(xauthors.similar(self.store), [])
+
+    def test_a_shared_name_is_refused_with_the_candidates(self):
+        self.paper(person('Dana', 'Quill'), person('Dana', 'Quill'))
+        with self.assertRaisesRegex(xauthors.AuthorError, r'is 2 people: #\d+ Quill, Dana .*#\d+ Quill, Dana'):
+            xauthors.one_person(self.store, 'Quill, Dana')
+        # As the mount names their folders
+        first = self.people('Dana', 'Quill')[0]
+        self.assertEqual(xauthors.one_person(self.store, 'Quill, Dana #%d' % first), first)
+
+    def test_assign_to_a_new_person_and_back(self):
+        a = self.paper(person('Dana', 'Quill'), person('Ezra', 'Ashdown'))
+        b = self.paper(person('Dana', 'Quill'), person('Fern', 'Birch'))
+        dana = self.links(a)[0][0]
+        xauthors.assign(self.store, b, 'Quill, Dana', 'new')
+        other = self.links(b)[0][0]
+        self.assertNotEqual(other, dana)
+        self.assertEqual(self.links(b)[0][1], 'operator')
+        self.assertEqual(len(self.people('Dana', 'Quill')), 2)
+        # Back again: the new person, now without papers, goes
+        xauthors.assign(self.store, b, '#%d' % other, '#%d' % dana)
+        self.assertEqual(self.people('Dana', 'Quill'), [dana])
+
+    def test_a_spelling_keeps_its_person_when_the_last_paper_goes(self):
+        self.paper(person('Dana Q.', 'Quill'))
+        two = self.paper(person('D.', 'Quill'))
+        xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana Q.')
+        self.store.remove_article(self.store.get_article(two.id))
+        self.assertEqual(len(self.store.db.get_all_author()), 1)
+
+    def test_the_person_stays_while_a_spelling_has_papers(self):
+        one = self.paper(person('Dana Q.', 'Quill'))
+        self.paper(person('D.', 'Quill'))
+        xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana Q.')
+        self.store.remove_article(self.store.get_article(one.id))
+        self.assertEqual(len(self.store.db.get_all_author()), 2)
+        self.assertEqual(xauthors.people_named(self.store, 'Quill, D.'),
+                         xauthors.people_named(self.store, 'Quill, Dana Q.'))
+
+
+class BackfillTests(StoreTest):
+    def test_records_then_openalex_fill_in_and_disagreements_are_reported(self):
+        one = self.paper(person('Dana', 'Quill'), person('Ezra', 'Ashdown'))
+        two = self.paper(person('Fern', 'Birch'), person('Gil', 'Cole'))
+        three = self.paper(person('Hal', 'Dunmore', ORCID_A))
+        dana, ezra = [i for i, _ in self.links(one)]
+        fern, gil = [i for i, _ in self.links(two)]
+        hal = self.links(three)[0][0]
+        records = {one.doi: [person('Dana', 'Quill', ORCID_B), person('Ezra', 'Someone else', ORCID_A)],
+                   # Hal's ORCID given to Gil: reported, not changed
+                   two.doi: [person('Fern', 'Birch'), person('Gil', 'Cole', ORCID_A)]}
+        asked = []
+
+        def record_for(doi):
+            if doi not in records:
+                return None
+            article = xlstore.Article(doi, 'x', None, 'x.pdf', None, None)
+            article.authors.extend(records[doi])
+            return article
+
+        def works_for(dois):
+            asked.append(sorted(dois))
+            return {two.doi.lower(): {'authorships': [
+                {'author': {'orcid': 'https://orcid.org/0000-0002-9079-593X', 'display_name': 'Fern Birch'}}]}}
+
+        out = io.StringIO()
+        given, conflicts = xauthors.backfill(self.store, record_for, works_for, out)
+        orcid = lambda pid: self.store.db.get_author(pid)['orcid']
+        self.assertEqual((orcid(dana), orcid(ezra), orcid(fern), orcid(gil), orcid(hal)),
+                         (ORCID_B, None, '0000-0002-9079-593X', None, ORCID_A))
+        self.assertEqual(self.store.db.get_author(fern)['orcid_source'], 'openalex')
+        self.assertEqual(given, 2)
+        # OpenAlex is asked only about papers with someone still without one
+        self.assertEqual(asked, [sorted([one.doi.lower(), two.doi.lower()])])
+        self.assertEqual(len(conflicts), 1)
+        self.assertRegex(conflicts[0], r'gives #%d Cole, Gil the ORCID %s, which is #%d Dunmore, Hal' % (gil, ORCID_A, hal))
+
+    def test_openalex_batches(self):
+        sent = []
+        with mock.patch.object(openalex, 'fetch_works', lambda dois: sent.append(len(dois)) or json.dumps(
+                {'results': [{'doi': 'https://doi.org/' + d.upper()} for d in dois]})):
+            found = openalex.works_for(['10.9999/%d' % n for n in range(120)])
+        self.assertEqual(sent, [50, 50, 20])
+        self.assertEqual(len(found), 120)
+        self.assertIn('10.9999/7', found)
+        with mock.patch.object(openalex, 'fetch_works', lambda dois: None):
+            self.assertEqual(openalex.works_for(['10.9999/1']), {})
+
+
+class MountTests(StoreTest):
+    def test_people_who_share_a_name_have_their_own_folders(self):
+        self.paper(person('Dana', 'Quill'), person('Dana', 'Quill'))
+        self.paper(person('Ezra', 'Ashdown'))
+        index = xlfs.Index(self.store, self.dir)
+        names = sorted(index.dirs[xlfs.AUTHOR])
+        self.assertEqual(len([n for n in names if n.startswith('Quill, Dana #')]), 2)
+        self.assertIn('Ashdown, Ezra', names)
+
+
+class RecordTests(unittest.TestCase):
+    def test_crossref_gives_orcids(self):
+        article = fixtures.parse_fixture('10.31223/X51K5G')
+        found = [(a.surname, a.orcid, a.orcid_source) for a in article.authors if a.orcid]
+        self.assertEqual(found, [('Padrón-Navarta', '0000-0003-1005-0012', 'crossref')])
+
+    def test_datacite_gives_orcids(self):
+        creator = {'name': 'Quill, Dana', 'givenName': 'Dana', 'familyName': 'Quill',
+                   'nameIdentifiers': [{'nameIdentifier': 'https://orcid.org/' + ORCID_A,
+                                        'nameIdentifierScheme': 'ORCID'}]}
+        p = datacite.person(creator)
+        self.assertEqual((p.surname, p.orcid, p.orcid_source), ('Quill', ORCID_A, 'datacite'))
+
+    def test_openalex_fills_in_by_order_and_surname(self):
+        path = os.path.join(fixtures.OPENALEX_WORKS_DIR, '10.48550%2FarXiv.2001.03852.json')
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+        record = json.loads(text)
+        names = [a['author']['display_name'].rsplit(' ', 1) for a in record['authorships']]
+        article = xlstore.Article('10.48550/arXiv.2001.03852', 'x', None, 'x.pdf', None, None)
+        article.authors.extend(xlstore.Author(g, s) for g, s in names)
+        # One whose surname OpenAlex doesn't show is left out
+        article.authors[1].surname = 'Someone'
+        article.authors[2].orcid, article.authors[2].orcid_source = ORCID_A, 'crossref'
+        self.assertEqual(openalex.orcids_for(article, text), 2)
+        self.assertEqual([a.orcid_source for a in article.authors], ['openalex', None, 'crossref', 'openalex'])
+        self.assertEqual(article.authors[0].orcid, '0000-0003-2889-1493')
+        self.assertEqual(article.authors[2].orcid, ORCID_A)
+
+
+class ScriptTests(AgentTest):
+    def run_script(self, name, **kw):
+        out, err = io.StringIO(), io.StringIO()
+        code = 0
+        try:
+            with mock.patch('sys.stdout', out), mock.patch('sys.stderr', err):
+                getattr(load_script(), name)(argparse.Namespace(**kw))
+        except SystemExit as e:
+            code = e.code
+        return code, out.getvalue() + err.getvalue()
+
+    def test_lint_counts_people_who_may_be_one_but_not_those_affirmed(self):
+        found = {k: [] for k in ('copies', 'versions', 'not_imported', 'missing', 'placeholders',
+                                 'guessed_authors')}
+        found['similar_authors'] = []
+        self.assertEqual(xlint.report(found, io.StringIO()), 0)
+        store = self.settings.store
+        a, b = store.db.add_author('Dana', 'Quill'), store.db.add_author('D.', 'Quill')
+        found['similar_authors'] = [(a, b, True)]
+        self.assertEqual(xlint.report(found, io.StringIO()), 0)
+        found['similar_authors'] = [(a, b, False)]
+        self.assertEqual(xlint.report(found, io.StringIO()), 1)
+
+    def test_an_import_asks_openalex_for_missing_orcids(self):
+        from .test_agent_import import PROXY_DOI
+        from .test_duplicates import DuplicateTest
+        asked = []
+        with mock.patch.object(openalex, 'orcids_for', lambda article: asked.append(article.doi)):
+            cmd.import_file(DuplicateTest.copy(self), PROXY_DOI)
+        self.assertEqual(asked, [PROXY_DOI])
+        self.settings.orcids_from_openalex = False
+        asked.clear()
+        with mock.patch.object(openalex, 'orcids_for', lambda article: asked.append(article.doi)):
+            cmd.import_file(DuplicateTest.copy(self, mark='again'), PROXY_DOI)
+        self.assertEqual(asked, [])
+
+    def test_alias_different_and_lint(self):
+        store = self.settings.store
+        for n, given in enumerate(('Dana Q.', 'D.')):
+            article = xlstore.Article('10.9999/p.%d' % n, 'P', None, 'p-%d.pdf' % n, 1, 2)
+            article.issue = xlstore.Issue('1', '2')
+            article.issue.journal = xlstore.Journal('A Journal', 'AJ')
+            article.authors.append(person(given, 'Quill'))
+            store.store_article(article)
+        code, out = self.run_script('lint', fix=False)
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r'may be one person.*\n  #\d+ Quill, Dana Q\. \(1\);  #\d+ Quill, D\. \(1\)\n')
+        code, out = self.run_script('different', names=['Quill, Dana Q.', 'Quill, D.'], undo=False)
+        self.assertEqual(code, 0, out)
+        code, out = self.run_script('lint', fix=False)
+        self.assertNotIn('Quill', out)
+        code, out = self.run_script('lint', fix=False, ignore_affirmed=True)
+        self.assertRegex(out, r'\[affirmed different: #\d+ and #\d+\]')
+        code, out = self.run_script('alias', names=['Quill, D.', 'Quill, Dana Q.'], undo=False)
+        self.assertEqual(code, 1)
+        self.assertIn('Not changed', out)
+        code, out = self.run_script('authors', query='Quill')
+        self.assertRegex(out, r'different from #\d+ Quill, D\. \(affirmed 20')
+
+
+if __name__ == '__main__':
+    unittest.main()

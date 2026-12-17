@@ -7,6 +7,7 @@ import re
 import urllib.parse
 
 from . import LOG
+from . import authors as xauthors
 from . import client
 from . import xlibris_store as xlstore
 from .xlibris_store import Journal, Issue, Article, Author, Publication
@@ -119,6 +120,17 @@ def parse(text, doi_number=None):
 
 def person(creator):
     """An Author from a DataCite creator, who may give only a full name"""
+    person = _person(creator)
+    for identifier in creator.get('nameIdentifiers') or []:
+        if (identifier.get('nameIdentifierScheme') or '').upper() == 'ORCID':
+            orcid = xauthors.normalize_orcid(identifier.get('nameIdentifier'))
+            if orcid:
+                person.orcid, person.orcid_source = orcid, 'datacite'
+                break
+    return person
+
+
+def _person(creator):
     family = creator.get('familyName')
     if family:
         return Author(creator.get('givenName') or '', family)

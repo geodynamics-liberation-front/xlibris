@@ -3,6 +3,7 @@ import sqlite3
 import time
 from .lazy_collections import LazyMap,LazyList
 from . import LOG
+from . import authors as xauthors
 
 """
 Class Diagram : http://yuml.me/edit/173cefd2
@@ -304,11 +305,18 @@ def filename_doi(article):
     raise ValueError('%s has neither a DOI nor a published version'%article)
 
 class Author(object):
-    def __init__(self,given_name,surname,id=None,store=None):
+    """
+    A paper's author as a record gives them, or a person in the library:
+    id is the person's row, and orcid theirs, with its source.  Two people
+    may share a name, so people compare by id when both have one.
+    """
+    def __init__(self,given_name,surname,id=None,store=None,orcid=None,orcid_source=None):
         self.id=id
         self._store=store
         self.given_name=given_name
         self.surname=surname
+        self.orcid=orcid
+        self.orcid_source=orcid_source
         self._articles=None
 
     def __getattr__(self,name):
@@ -319,13 +327,18 @@ class Author(object):
         raise AttributeError(name)
 
     def __hash__(self):
-        return self.surname.__hash__() + self.given_name.__hash__()
-    
+        return hash(self.surname or '') + hash(self.given_name or '')
+
     def __eq__(self,other):
-        return self.__hash__()==other.__hash__()
+        if not isinstance(other,Author):
+            return NotImplemented
+        if self.id is not None and other.id is not None:
+            return self.id==other.id
+        return (self.surname,self.given_name)==(other.surname,other.given_name)
 
     def __ne__(self,other):
-        return self.__hash__()!=other.__hash__()
+        eq=self.__eq__(other)
+        return eq if eq is NotImplemented else not eq
 
     def __lt__(self,other):
         return self.__hash__()<other.__hash__()
@@ -583,11 +596,7 @@ class XLibrisStore(object):
         # Update the authors
         if article._authors is not None or article._editors is not None:
             people={AUTHOR:list(article.authors),EDITOR:list(article.editors)}
-            self.db.del_author_article_from_article(article.id)
-            for role,persons in people.items():
-                for position,person in enumerate(persons):
-                    self.store_author(person)
-                    self.db.add_author_article(article.id,person.id,position,role)
+            self.store_people(article,people)
         # Update the tags
         if article._tags:
             for tag in article._tags:
@@ -629,24 +638,144 @@ class XLibrisStore(object):
     def alias_author(self,source,dest):
         self.db.alias_author(source.id, dest.id)
     def author_from_row(self,row):
+        """The person a row is, or is a spelling of"""
         if row==None: return None
-        # Resolve alaias
         if row['alias_to']!=None and row['alias_to']!='':
             row=self.db.get_author(row['alias_to'])
-        return Author(row['given_name'],row['surname'],id=row['id'],store=self)
-    def store_author(self,author):
-        # Update the journal
-        if author.id == None:
-            author_row=self.db.get_author_by_name(author.given_name,author.surname)
-            if author_row != None:
-                author.id=author_row['id']
-                author._store=self
-        if author.id != None:
-            self.db.update_author(author.id,author.given_name,author.surname)
+        return Author(row['given_name'],row['surname'],id=row['id'],store=self,
+                      orcid=row['orcid'],orcid_source=row['orcid_source'])
+
+    # People: see the authors module
+    def person_id(self,row_id):
+        """The person a row is, or is a spelling of"""
+        row=self.db.get_author(row_id)
+        if row is None:
+            return None
+        return row['alias_to'] if row['alias_to'] not in (None,'') else row['id']
+
+    def person_rows(self,person_id):
+        """A person's row and the rows of their spellings"""
+        return [person_id]+[r['id'] for r in self.db.get_spellings(person_id)]
+
+    def paper_count(self,person_id):
+        return sum(self.db.count_author_articles(r) for r in self.person_rows(person_id))
+
+    def row_for_spelling(self,person_id,given_name,surname):
+        """The person's row with exactly this name, made as a spelling of them if there is none"""
+        for r in self.db.get_authors_by_name(given_name,surname):
+            if r['id']==person_id or r['alias_to']==person_id:
+                return r['id']
+        return self.db.add_author(given_name,surname,alias_to=person_id)
+
+    def give_orcid(self,person_id,orcid,source):
+        """
+        Gives a person an ORCID, unless another person has it, or the person
+        has another from a source as trusted or more.  Returns whether they
+        have it now.
+        """
+        row=self.db.get_author(person_id)
+        if row['orcid']==orcid:
+            if xauthors.source_rank(source)<xauthors.source_rank(row['orcid_source']):
+                self.db.set_author_orcid(person_id,orcid,source)
+            return True
+        if row['orcid'] and xauthors.source_rank(source)>=xauthors.source_rank(row['orcid_source']):
+            return False
+        if self.db.get_author_by_orcid(orcid) is not None:
+            return False
+        self.db.set_author_orcid(person_id,orcid,source)
+        return True
+
+    def store_people(self,article,people):
+        """
+        Links an article to its authors and editors, {role: [Author]}, each
+        placed with a person (place_author).  A paper's author keeps the
+        person they were placed with before when the name is unchanged, so
+        an import again or an edit never undoes the operator's assignment.
+        """
+        old={(r['role'],r['author_position']):r for r in self.db.get_article_links(article.id)}
+        self.db.del_author_article_from_article(article.id)
+        others=[p.surname for persons in people.values() for p in persons]
+        for role,persons in people.items():
+            # Two authors of a paper are different people; an author may edit it too
+            used=set()
+            for position,person in enumerate(persons):
+                row_id,placed=self.place_author(person,old.get((role,position)),used,others)
+                used.add(self.person_id(row_id))
+                person.id=row_id
+                person._store=self
+                self.db.add_author_article(article.id,row_id,position,role,placed)
+        self.db.del_orphan_author()
+
+    def place_author(self,person,before,used,surnames_on_paper):
+        """
+        The row a paper's author is linked to, and how they were placed
+        (authors.PLACED_BY): as before, when the name is unchanged; by their
+        ORCID; as the only person of the name; as the one of several who has
+        published with the paper's other authors; or by a guess.  used: the
+        people already on the paper, who are different people.
+        """
+        given,surname=person.given_name or '',person.surname or ''
+        orcid=xauthors.normalize_orcid(getattr(person,'orcid',None))
+        source=getattr(person,'orcid_source',None)
+        # A person from the library, as when an entry is saved again
+        known=self.person_id(person.id) if getattr(person,'_store',None) is self and person.id is not None else None
+        if before is not None and known is not None and self.person_id(before['author_id'])==known \
+                and known not in used:
+            return before['author_id'],before['placed_by']
+        if known is not None and known not in used:
+            return self.row_for_spelling(known,given,surname),'name'
+        if before is not None:
+            row=self.db.get_author(before['author_id'])
+            if row is not None and (row['given_name'],row['surname'])==(given,surname) \
+                    and self.person_id(row['id']) not in used:
+                if orcid:
+                    self.give_orcid(self.person_id(row['id']),orcid,source)
+                return row['id'],before['placed_by']
+        if orcid:
+            row=self.db.get_author_by_orcid(orcid)
+            if row is not None and row['id'] not in used:
+                # Recorded as from the more trusted source, if this is
+                self.give_orcid(row['id'],orcid,source)
+                return self.row_for_spelling(row['id'],given,surname),'orcid'
+        candidates=[]
+        for r in self.db.get_authors_by_name(given,surname):
+            pid=self.person_id(r['id'])
+            if pid in used or pid in candidates:
+                continue
+            if orcid:
+                prow=self.db.get_author(pid)
+                # Another ORCID, as trusted or more: another person
+                if prow['orcid'] and xauthors.source_rank(source)>=xauthors.source_rank(prow['orcid_source']):
+                    continue
+            candidates.append(pid)
+        if not candidates:
+            return self.db.add_author(given,surname,orcid=orcid,orcid_source=source if orcid else None), \
+                'orcid' if orcid else 'new'
+        if len(candidates)==1:
+            pid,placed=candidates[0],'name'
         else:
-            author.id=self.db.add_author(author.given_name,author.surname)
-            author._store=self
-        return author.id
+            pid,placed=self._by_coauthors(candidates,surname,surnames_on_paper),'coauthors'
+            if pid is None:
+                if orcid:
+                    # Better a new person, whom lint lists beside the others, than an ORCID on a guess
+                    return self.db.add_author(given,surname,orcid=orcid,orcid_source=source),'orcid'
+                pid=max(candidates,key=lambda c:(self.paper_count(c),-c))
+                placed='guess'
+        if orcid and self.give_orcid(pid,orcid,source):
+            placed='orcid' if placed=='name' else placed
+        return self.row_for_spelling(pid,given,surname),placed
+
+    def _by_coauthors(self,candidates,surname,surnames_on_paper):
+        """Of several people of a name, the one alone in sharing most co-authors with the paper, or None"""
+        others={xauthors.fold(s).strip() for s in surnames_on_paper}-{xauthors.fold(surname).strip()}
+        scores=[]
+        for pid in candidates:
+            theirs={xauthors.fold(s).strip() for s in self.db.get_coauthor_surnames(self.person_rows(pid))}
+            scores.append((len(others&theirs),pid))
+        scores.sort(reverse=True)
+        if scores[0][0]>0 and (len(scores)==1 or scores[0][0]>scores[1][0]):
+            return scores[0][1]
+        return None
 
 #
 # Tag methods

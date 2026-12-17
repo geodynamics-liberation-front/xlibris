@@ -104,6 +104,12 @@ preprint's or manuscript's PDF.
   versions of an entry's PDF, PDFs in the library's folder that aren't
   imported, and entries whose file is missing.  Report what it finds;
   `xlibris lint --fix` deletes the copies, so it is the operator's.
+  It also lists people who may be one person, and papers placed with one
+  of several people of a name by a guess: report those too.  Never run
+  `xlibris alias`, `different` or `assign`: who is who is the operator's
+  decision.  `xlibris authors NAME` shows what the library knows of a
+  person, and `xlibris orcid --backfill` makes hundreds of requests, so
+  run it only when the operator asks.
 - A placeholder stands in for a paper whose PDF the library doesn't
   have.  When the library holds its preprint or manuscript, the
   placeholder's later pages are that version, not the published paper:

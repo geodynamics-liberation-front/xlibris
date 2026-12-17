@@ -78,6 +78,13 @@ class Index(object):
             self.dirs[category].setdefault(name, set()).add(filename)
 
     def _build(self):
+        # Names more than one person has: their folders add the person's #id
+        names = {}
+        for row in self.store.db.get_all_author():
+            if row['alias_to'] in (None, ''):
+                name = author_name(self.store.author_from_row(row))
+                names[name] = names.get(name, 0) + 1
+        self._shared = {n for n, count in names.items() if count > 1}
         for tag in self.store.get_all_tag():
             self.dirs[TAG].setdefault(to_name(tag.name), set())
         for article in self.store.get_all_article():
@@ -94,7 +101,10 @@ class Index(object):
     def _add_article(self, article, filename):
         self.files[filename] = self._time(article)
         for person in list(article.authors) + list(article.editors):
-            self._add(AUTHOR, author_name(person), filename)
+            name = author_name(person)
+            if name in self._shared and person.id is not None:
+                name = '%s #%d' % (name, person.id)
+            self._add(AUTHOR, name, filename)
         issue = article.issue
         if issue is not None and issue.journal is not None and issue.journal.title:
             self._add(JOURNAL, to_name(issue.journal.title), filename)

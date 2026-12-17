@@ -25,6 +25,12 @@ prompt_doi=True
 # Delete the original file when importing?
 move_file=False
 
+# Ask OpenAlex, on import, for the ORCIDs of authors the paper's record
+# gives none for.  One request per paper; OpenAlex's links between papers
+# and people are its own inference, so its ORCID never replaces a
+# publisher's or DataCite's.
+orcids_from_openalex=True
+
 # A place to dump logs and other stuff
 log_dir=os.path.join(xlibris_dir,'log')
 

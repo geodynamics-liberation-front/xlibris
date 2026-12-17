@@ -419,17 +419,22 @@ class SchemaTests(unittest.TestCase):
         article = xlstore.Article(PROXY_DOI, 'A paper', None, 'paper.pdf', 1, 2)
         article.issue = xlstore.Issue('1', '2')
         article.issue.journal = xlstore.Journal('Nature', 'Nat')
+        article.authors.append(xlstore.Author('Mark', 'Jellinek'))
         store.store_article(article)
-        self.assertEqual(xldb.schema_version(self.db), 5)
+        self.assertEqual(xldb.schema_version(self.db), 6)
         self.assertTrue(xldb.downgrade(self.db, 3))
         self.assertEqual(xldb.schema_version(self.db), 3)
         version_3 = self.dump()
         self.assertFalse(any('identifier' in line or 'check_setting' in line for line in version_3))
+        self.assertFalse(any('orcid' in line or 'author_distinct' in line for line in version_3))
         # Opened by this xlibris again, it is upgraded, the rows unchanged
         xldb.XLibrisDB(self.db)
-        self.assertEqual(xldb.schema_version(self.db), 5)
-        self.assertEqual([l for l in self.dump() if 'identifier' not in l and 'check_setting' not in l],
-                         version_3)
+        self.assertEqual(xldb.schema_version(self.db), 6)
+        new = ('identifier', 'check_setting', 'author')
+        self.assertEqual([l for l in self.dump() if not any(n in l for n in new)],
+                         [l for l in version_3 if 'author' not in l])
+        self.assertEqual([(r['given_name'], r['surname']) for r in xldb.XLibrisDB(self.db).get_all_author()],
+                         [('Mark', 'Jellinek')])
         # And to 4, keeping the identifier table
         self.assertTrue(xldb.downgrade(self.db, 4))
         self.assertEqual(xldb.schema_version(self.db), 4)
@@ -444,7 +449,7 @@ class SchemaTests(unittest.TestCase):
         db.add_identifier(1, 'report', 'X-1', 'X1')
         with self.assertRaises(xldb.DowngradeError):
             xldb.downgrade(self.db, 3)
-        self.assertEqual(xldb.schema_version(self.db), 5)
+        self.assertEqual(xldb.schema_version(self.db), 6)
 
     def test_refused_with_check_settings(self):
         db = xldb.XLibrisDB(self.db)
@@ -452,7 +457,29 @@ class SchemaTests(unittest.TestCase):
         for version in (3, 4):
             with self.assertRaises(xldb.DowngradeError):
                 xldb.downgrade(self.db, version)
+        self.assertEqual(xldb.schema_version(self.db), 6)
+
+    def test_to_5_drops_orcids(self):
+        db = xldb.XLibrisDB(self.db)
+        a = db.add_author('Mark', 'Jellinek', orcid='0000-0002-1825-0097', orcid_source='crossref')
+        b = db.add_author('David', 'Bercovici')
+        db.add_distinct(a, b, '2026-12-17T10:00:00')
+        self.assertTrue(xldb.downgrade(self.db, 5))
         self.assertEqual(xldb.schema_version(self.db), 5)
+        dump = self.dump()
+        self.assertFalse(any('orcid' in line or 'author_distinct' in line or 'placed_by' in line
+                             for line in dump))
+        self.assertTrue(any('UNIQUE (given_name,surname)' in line for line in dump))
+        self.assertTrue(any("'Jellinek'" in line for line in dump))
+
+    def test_to_5_refused_while_two_people_share_a_name(self):
+        db = xldb.XLibrisDB(self.db)
+        db.add_author('Bob', 'Smith')
+        db.add_author('Bob', 'Smith')
+        with self.assertRaisesRegex(xldb.DowngradeError, 'Smith, Bob'):
+            xldb.downgrade(self.db, 5)
+        self.assertEqual(xldb.schema_version(self.db), 6)
+        self.assertFalse([f for f in os.listdir(self.dir) if f.endswith('.bak')])
 
 
 class FindDoiTests(NoDoiTest):

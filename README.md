@@ -256,6 +256,53 @@ showed one. `xlibris lint --fix` removes the extra copies and makes those
 placeholders again; the rest is reported with the command to import it.  An import that renames an entry
 now removes its old file itself.
 
+Lint lists authors too (`--fix` never changes them): people who may be
+one person, and papers placed with one of several people of a name by a
+guess.  See below.
+
+### Authors, people and ORCIDs
+
+Each author in xlibris is a person, with an id shown as `#12`.  Two
+people may share a name; the mount gives each their own folder,
+`author/Quill, Dana #12`.  Commands take an author as `"Surname, Given"`,
+as `#12` (or the folder's name), or as an ORCID; a name two people share is
+refused, listing them, so give one by its `#id`.
+
+    xlibris authors [QUERY]
+
+shows each person: their spellings, ORCID and where it came from, their
+papers, and whom they were affirmed different from.
+
+ORCIDs come from the records of a person's own papers, never from a
+search by name: CrossRef's and DataCite's on import, and then OpenAlex's
+for authors the record gives none for (`orcids_from_openalex` in the
+settings).  OpenAlex links papers to people by its own inference, so its
+ORCID never replaces a publisher's.  `xlibris orcid --backfill` looks up
+the papers already in the library: one request a paper, and one to
+OpenAlex per 50 papers.  Where a record disagrees with the library it is
+reported, and nothing is changed.
+
+Each paper's author is placed with a person by, in order: their ORCID;
+being the only person of the name; of several, the one who has published
+with the paper's other authors; otherwise a guess, the one with most
+papers, which lint lists.  Two authors of one paper are always different
+people.
+
+What you decide, each undone the same way:
+
+- `xlibris alias SPELLING... PERSON` makes spellings one person.  Their
+  papers stay filed under the spelling, so `xlibris alias --undo SPELLING`
+  separates it again exactly.  (An xlibris before ORCIDs moved a
+  spelling's papers to the person when it was joined, so undoing one of
+  those aliases gives back only the papers imported since.)
+  Refused for people with different ORCIDs, or affirmed different.
+- `xlibris different A B` affirms two people are not one, so lint stops
+  listing them; `xlibris different --undo A B` withdraws it, and
+  `xlibris lint --ignore-affirmed` lists them anyway, marked, to check.
+- `xlibris assign FILE NAME PERSON` moves one of a paper's authors to
+  another person, `#id`, or `new` for a new person of the same name.
+  Nothing xlibris does later undoes it; assign back to undo.
+
 ### What the library holds twice
 
 A file is never stored twice. Importing a file already in the library as

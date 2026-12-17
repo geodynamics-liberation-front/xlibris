@@ -10,6 +10,7 @@ import re
 import urllib.parse
 
 from . import LOG
+from . import authors as xauthors
 from . import client
 from . import crossref
 from . import datacite
@@ -123,9 +124,15 @@ def parse_csl(text, doi_number=None):
     article.type = kind
     for person in record.get('author') or []:
         if person.get('family'):
-            article.authors.append(Author(person.get('given') or '', person['family']))
+            author = Author(person.get('given') or '', person['family'])
         elif person.get('literal'):
-            article.authors.append(Author('', person['literal']))
+            author = Author('', person['literal'])
+        else:
+            continue
+        orcid = xauthors.normalize_orcid(person.get('ORCID'))
+        if orcid:
+            author.orcid, author.orcid_source = orcid, 'doi.org'
+        article.authors.append(author)
     parts = ((record.get('issued') or {}).get('date-parts') or [[None]])[0]
     parts = [str(p) if p is not None else None for p in parts] + [None] * 3
     article.add_publication(Publication('online', parts[0], parts[1], parts[2]))

@@ -25,7 +25,11 @@ _xlibris() {
 			_arguments -s \
 			"*:cmd:((\
 					agent-guidance\:Instructions\ for\ an\ AI\ agent \
-					alias\:Alias\ author\ names\
+					alias\:Join\ spellings\ of\ one\ person \
+					assign\:Move\ a\ paper\'s\ author\ to\ another\ person \
+					authors\:Show\ authors,\ their\ spellings\ and\ ORCIDs \
+					different\:Affirm\ that\ people\ are\ different \
+					orcid\:Find\ ORCIDs\ for\ the\ library\'s\ authors \
 					bibtex\:Create\ BibTeX\ reference\ file \
 					edit\:Edit\ a\ document\'s\ fields \
 					nodoi\:List\ the\ entries\ without\ a\ DOI \
@@ -145,9 +149,8 @@ _xlibris() {
 						compadd ${t:$((1 + ${#tag_dir}))}
 					done
 				;;
-				(alias)
+				(alias|different|authors)
 					_arguments -s \
-					":opt:_files -g '*.pdf'" \
 					"*:alias:->alias" \
 					&& return 0
 					author_dir=${mountpoint}/author
