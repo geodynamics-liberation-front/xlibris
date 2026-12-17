@@ -25,17 +25,21 @@ FILE` uses another). Add your email to it:
 
     user_email = 'you@example.org'
 
-It is sent with each request to CrossRef, where articles' details come
-from, and to Unpaywall, which finds legal open-access PDFs and requires an
-email. Without it, nothing is sent and Unpaywall isn't used.
+It is sent with each request to the services articles' details come from
+(CrossRef, DataCite, doi.org, OpenAlex), and to Unpaywall, which finds
+legal open-access PDFs and requires an email. Without it, nothing is sent
+and Unpaywall isn't used.
 
 Each request names xlibris, its version and this project's page, plus that
 email if it is set, as CrossRef's API etiquette asks:
 `xlibris/0.1.0 (https://github.com/geodynamics-liberation-front/xlibris;
 mailto:you@example.org)`. With an email, CrossRef can contact you rather
 than block xlibris, and serves it from their more reliable pool. Requests
-go one at a time, a quarter of a second apart, and when a service is busy
-xlibris waits as long as it is asked to before trying again.
+go one at a time, a quarter of a second apart for each service (three
+seconds for arXiv, as it asks), and when a service is busy xlibris waits
+as long as it is asked to before trying again. Only if a service refuses
+xlibris's own header is it asked once more as a browser, as publishers
+are (see below).
 
 `xlibris --version` gives the version, which follows semantic versioning
 (https://semver.org/).
@@ -51,18 +55,23 @@ Importing
     xlibris import "Mantle convection with a brittle lithosphere"   # a title
 
 For a PDF, a DOI or PII in its metadata (title, keywords, subject and
-XMP) is used first, then one printed in its text. If there is none, the
-title in its metadata is searched for, and only works with a closely
+XMP) is used first, then an arXiv identifier printed on its first pages
+(`arXiv:2001.03852v2`), then a DOI or PII printed there. If there is none,
+the title in its metadata is searched for, and only works with a closely
 matching title are offered. `pdfinfo`, from poppler-utils like
 `pdftotext`, reads the metadata.
 
 A title, of at least three words, is searched for in CrossRef and the best
-matches are offered to choose from; `-t` searches for a shorter one. When a
+matches are offered to choose from; `-t` searches for a shorter one. If
+CrossRef finds no close title, OpenAlex is asked, then DataCite. When a
 PDF names no DOI, xlibris asks for one, and a PII or title can be typed
 there instead.
 
 DOIs can be of journal articles, book chapters, whole books, conference
-papers or whole proceedings volumes. Metadata comes from CrossRef. For
+papers, whole proceedings volumes or preprints. Metadata comes from
+CrossRef; a DOI it doesn't know is looked up through doi.org, which says
+which agency registered it: DataCite's, such as arXiv's and Zenodo's, are
+read from DataCite, and others' through doi.org itself. For
 conference papers and volumes the conference's name, place and dates are
 kept too, and exported to BibTeX as `address`, with biblatex's
 `eventtitle` and `eventdate`.
@@ -75,6 +84,27 @@ has that abbreviation, a longer one is used: Geology is Geo, and Geoderma
 imported later is Geod. `xlibris edit FILE
 abbreviation=G3` changes it for the whole journal, and a settings file can
 define `abbreviate_journal(title)` to use its own rule.
+
+### Preprints and manuscripts
+
+A preprint, such as one on arXiv or EGUsphere, is imported under its own
+DOI and kept as its own entry, linked to the paper it became: its record
+names the paper, or else OpenAlex, which merges the two, may know it. The
+published paper is imported as well, with the same tags, looking for its
+PDF as below but without asking; failing that, a placeholder stands in.
+
+An author's manuscript, the accepted text without the journal's layout,
+has no DOI of its own:
+
+    xlibris import --manuscript-of 10.1038/nature09828 manuscript.pdf
+
+It is kept as its own entry, of type `manuscript`, linked to the paper,
+whose title must be on its first pages, and the paper is imported as
+well. Its file is named as the paper's would be, with `manuscript-of-`
+before the DOI. In BibTeX a preprint is a `@misc` and a manuscript an
+`@unpublished`, each with a note naming the published paper.
+
+### Links, and where PDFs come from
 
 For a link, the DOI is taken from the link itself when it holds one, so
 the page is not needed. ScienceDirect links hold a PII, Elsevier's own
@@ -164,7 +194,8 @@ Tests
 -----
 
 The tests run offline: CrossRef is answered from XML captured in
-`test/fixtures/unixref`.
+`test/fixtures/unixref`, and doi.org, DataCite and OpenAlex from JSON
+captured beside it. A test that tries to reach the network fails.
 
     python3 test/test.py
 

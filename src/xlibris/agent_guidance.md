@@ -1,8 +1,9 @@
 # Using xlibris as an agent
 
 xlibris is the operator's library of papers: each PDF is filed under its
-DOI with details from CrossRef, and papers are grouped by tags.  Follow
-these instructions when adding papers to it or finding papers in it.
+DOI with details from CrossRef, DataCite or doi.org, and papers are
+grouped by tags.  Follow these instructions when adding papers to it or
+finding papers in it.
 
 ## Rules
 
@@ -11,7 +12,7 @@ these instructions when adding papers to it or finding papers in it.
 - Never guess a DOI.  A paper you cannot identify with confidence is
   reported to the operator, not imported.
 - Run one `xlibris import` at a time, never several in parallel.  Each
-  import asks CrossRef for one record, and xlibris spaces its requests.
+  import asks a few services for records, and xlibris spaces its requests.
 - Leave the original PDFs where they are: xlibris copies them.
 
 ## 1. Propose the tags and wait for approval
@@ -44,12 +45,35 @@ the DOIs of papers it cites, usually in its reference list; never use
 those.  If the first page shows no DOI, you may find it from the title and
 authors, but only when you are sure it is the same paper.
 
+Then decide which version of the paper the PDF is:
+
+- **The published paper**, with the journal's layout: use its DOI.
+- **A preprint** on a server such as arXiv, EGUsphere or ESS Open
+  Archive: use the preprint's own DOI, not the journal's, even when the
+  PDF also prints the journal's.  An arXiv preprint shows an identifier
+  such as `arXiv:2001.03852v2` in its margin; its DOI is
+  `10.48550/arXiv.2001.03852`, without the `v2`.
+- **An author's manuscript**: the accepted or submitted text without the
+  journal's layout, often marked "accepted manuscript", "author
+  manuscript" or "postprint", with no DOI of its own.  Use the DOI of the
+  published paper it became, with `--manuscript-of` below.
+
 ## 3. Import it
 
     xlibris import --doi DOI --tag PROJECT --tag SUBJECT FILE
 
-Give `--tag` once for each tag.  xlibris looks the DOI up in CrossRef and
-checks that its title appears on the PDF's first pages.
+Give `--tag` once for each tag.  xlibris looks the DOI up and checks that
+its title appears on the PDF's first pages.  A preprint is imported the
+same way, with its own DOI.  An author's manuscript is imported with the
+published paper's DOI:
+
+    xlibris import --manuscript-of DOI --tag PROJECT --tag SUBJECT FILE
+
+A preprint or manuscript is kept as its own entry, linked to the published
+paper.  xlibris also imports the published paper, with the same tags, or
+says that it couldn't find it; when no PDF of the paper can be
+downloaded, a placeholder stands in.  Never import the published paper's
+DOI with a preprint's or manuscript's PDF.
 
 - Exit status 0: the paper is in the library.  Its stored name is printed
   after "Stored as".
@@ -60,7 +84,8 @@ checks that its title appears on the PDF's first pages.
   it is safe to run again.
 
 When you have finished, tell the operator how many papers you imported
-with each tag, and list every file you did not import with the reason.
+with each tag, which were preprints or manuscripts, and list every file
+you did not import with the reason.
 
 ## Finding papers in the library
 
