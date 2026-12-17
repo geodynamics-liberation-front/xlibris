@@ -24,8 +24,10 @@ import re
 from . import LOG
 from . import xlibris_store as xlstore
 
+# Not preprint or manuscript, which are versions of a paper: import those
 TYPES = (xlstore.JOURNAL_ARTICLE, xlstore.BOOK_CHAPTER, xlstore.BOOK, xlstore.PROCEEDINGS_ARTICLE,
-         xlstore.PROCEEDINGS)
+         xlstore.PROCEEDINGS, xlstore.PHD_THESIS, xlstore.MASTERS_THESIS, xlstore.REPORT,
+         xlstore.ABSTRACT, xlstore.LECTURE_NOTES)
 
 # (name, description) in the order the form shows them
 FIELDS = [
@@ -34,7 +36,7 @@ FIELDS = [
     ('editors', 'as authors'),
     ('year', ''),
     ('pages', "'first-last', or one page or article number"),
-    ('journal', 'the journal, or book series: changes it for all its articles'),
+    ('journal', "the journal, book series, or a thesis's university: changes it for all its articles"),
     ('abbreviation', "the journal's: changes it for all its articles"),
     ('volume', ''),
     ('issue', ''),

@@ -191,6 +191,17 @@ class EditTests(LibraryTest):
         self.assertEqual([a.surname for a in article.authors], ['Jellinek', 'Bercovici'])
         self.assertTrue(cmd.bibtex([article.filename], tex.BIBTEX_KEY).startswith('@incollection'))
 
+    def test_a_thesis(self):
+        self.edit(JELLINEK, 'type=phd-thesis', 'journal=ETH Zurich')
+        article = self.article(JELLINEK)
+        self.assertEqual(article.type, 'phd-thesis')
+        # An entry with a DOI is named by its journal, here the university, not its kind
+        self.assertNotIn('-PhD-', article.filename)
+        self.assertTrue(os.path.exists(os.path.join(self.settings.doc_dir, article.filename)))
+        entry = cmd.bibtex([article.filename], tex.BIBTEX_KEY)
+        self.assertTrue(entry.startswith('@phdthesis'), entry)
+        self.assertIn('  school={ETH Zurich},\n', entry)
+
     def test_bad_values_change_nothing(self):
         for assignments in (['year=2O11'], ['type=letter'], ['title='], ['colour=blue'],
                             ['title=Fine', 'year=11'], ['authors=, Jack'], ['journal=']):
