@@ -61,6 +61,7 @@ _xlibris() {
 					watch\:Import\ each\ PDF\ that\ arrives\ in\ a\ folder \
 					want\:Put\ a\ paper\ on\ the\ list\ of\ those\ to\ download \
 					fetch\:Download\ the\ wanted\ papers\ one\ by\ one \
+					unwant\:Take\ papers\ off\ the\ list\ of\ those\ to\ download \
 					))"  \
 			&& return 0
 		;;
@@ -120,6 +121,11 @@ _xlibris() {
 					"--note[why it is wanted]:note:" \
 					"*--tag[tag it]:tag:" \
 					"*:DOI:" \
+					&& return 0
+				;;
+				(unwant)
+					_arguments -s \
+					"*:PDF file:_files -g '*.pdf'" \
 					&& return 0
 				;;
 				(fetch)

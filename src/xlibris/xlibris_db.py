@@ -43,7 +43,8 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 #    authors who share a name (see downgrade)
 # 7: the doi_not_expected table
 # 8: the wanted_url and wanted_note tables
-SCHEMA_VERSION=8
+# 9: the not_wanted table
+SCHEMA_VERSION=9
 # The kinds of entry that only schema 4 has: documents without a DOI
 SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement',
                 'poster','slides','manual','other')
@@ -108,7 +109,9 @@ def _to_5(conn):
 def downgrade(db,to_version=3):
     """
     Takes a database back to an older schema version, for an older xlibris:
-    to 7, from before the links and notes of wanted papers: they are
+    to 8, from before papers could be taken off the list of those to
+    download: they go back on it; to 7, from before the links and notes of
+    wanted papers: they are
     dropped; to 6, from before entries were marked as expected to have no DOI: the
     marks are dropped; to 5, from before ORCIDs and people who share a name (see _to_5); to 4,
     from before check settings were recorded: drops the check_setting table
@@ -118,13 +121,13 @@ def downgrade(db,to_version=3):
     <db>.<time>.bak.  Returns the backup, or None when it is at that
     version already.
     """
-    if to_version not in (3,4,5,6,7):
-        raise DowngradeError('Only a downgrade to schema version 3, 4, 5, 6 or 7 is possible')
+    if to_version not in (3,4,5,6,7,8):
+        raise DowngradeError('Only a downgrade to schema version 3, 4, 5, 6, 7 or 8 is possible')
     found=schema_version(db)
     if found<=to_version:
         return None
-    if found not in (4,5,6,7,8):
-        raise DowngradeError('%s is at schema version %d, not 4, 5, 6, 7 or 8'%(db,found))
+    if found not in (4,5,6,7,8,9):
+        raise DowngradeError('%s is at schema version %d, not 4, 5, 6, 7, 8 or 9'%(db,found))
     conn=sqlite3.connect(db)
     try:
         if found>=6 and to_version<=5:
@@ -148,7 +151,9 @@ def downgrade(db,to_version=3):
                                      %(len(rows),', '.join(r[0] for r in rows)))
         backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
         shutil.copy2(db,backup)
-        if found==8:
+        if found==9:
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS not_wanted; PRAGMA user_version=8; COMMIT;')
+        if found>=8 and to_version<=7:
             conn.executescript('BEGIN; DROP TABLE IF EXISTS wanted_url; DROP TABLE IF EXISTS wanted_note; '
                                'PRAGMA user_version=7; COMMIT;')
         if found>=7 and to_version<=6:
@@ -273,6 +278,11 @@ class XLibrisDB(Database):
         'wanted_note': [('article_id','INTEGER NOT NULL'),
                         ('note','TEXT NOT NULL'),
                         ('UNIQUE','(article_id)')],
+        # Papers held only as a placeholder that are taken off the list of
+        # those to download (xlibris unwant): their entries are kept
+        'not_wanted': [('article_id','INTEGER NOT NULL'),
+                       ('marked_at','TEXT NOT NULL'),
+                       ('UNIQUE','(article_id)')],
         'tag': [('id','INTEGER PRIMARY KEY'),
                 ('name','TEXT UNIQUE')],
         'article_tag': [('article_id','INTEGER'),
@@ -358,6 +368,16 @@ class XLibrisDB(Database):
     def del_wanted(self,article_id):
         self._delete('wanted_url',{'article_id':article_id})
         self._delete('wanted_note',{'article_id':article_id})
+        self._delete('not_wanted',{'article_id':article_id})
+    def set_not_wanted(self,article_id,marked_at):
+        if not self.is_not_wanted(article_id):
+            self._insert('not_wanted',[article_id,marked_at])
+    def del_not_wanted(self,article_id):
+        self._delete('not_wanted',{'article_id':article_id})
+    def is_not_wanted(self,article_id):
+        return self._get_row('not_wanted',equal={'article_id':article_id}) is not None
+    def get_not_wanted_ids(self):
+        return {r['article_id'] for r in self._select('SELECT article_id FROM not_wanted',['article_id'],())}
 
 #
 # DOI Not Expected Methods

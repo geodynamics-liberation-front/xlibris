@@ -440,6 +440,10 @@ def want(args):
     if failed:
         sys.exit(1)
 
+def unwant(args):
+    import xlibris.wanted as xwanted
+    xwanted.unwant(args.source)
+
 def fetch(args):
     import xlibris.wanted as xwanted
     cmd.import_tags=()
@@ -906,11 +910,19 @@ if __name__ == "__main__":
         help='Tag it; may be given more than once')
     parser_want.set_defaults(cmd='want',func=want)
 
+    parser_unwant = subparsers.add_parser('unwant', help='Take papers off the list of those to download',
+        description="Takes papers held only as a placeholder off the list of those to download: xlibris "
+                    "wanted and fetch leave them out.  Their entries and placeholders are kept; xlibris want "
+                    "DOI puts one back, and xlibris remove FILE removes an entry altogether.")
+    parser_unwant.add_argument('source',nargs='+',help='The papers, by stored name or DOI')
+    parser_unwant.set_defaults(cmd='unwant',func=unwant)
+
     parser_fetch = subparsers.add_parser('fetch', help='Download the wanted papers one by one',
         description="Goes through the papers held only as a placeholder: shows each one's links, "
                     "numbered; type a number to open that link in your browser, and the PDF downloaded "
                     "from it is imported in place of the placeholder.  [Enter] goes on to the next "
-                    "paper, q stops.")
+                    "paper, x takes it off the list (as xlibris unwant), q stops.  A paper imported "
+                    "meanwhile, as by xlibris watch, is passed over.")
     parser_fetch.add_argument('source',nargs='*',help='Only these papers, by stored name or DOI')
     parser_fetch.add_argument('--tag',dest='tags',action='append',metavar='TAG',
         help='Only papers with this tag; may be given more than once')
@@ -954,13 +966,14 @@ if __name__ == "__main__":
     parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
-        description="Takes the library's database back to schema version 7, for an xlibris from before "
+        description="Takes the library's database back to schema version 8, for an xlibris from before "
+                    "papers could be taken off the list of those to download (they go back on it); 7, from before "
                     "the links and notes of wanted papers (they are dropped); 6, from before "
                     "entries were marked as not expected to have a DOI (the marks are dropped); 5, from before "
                     "ORCIDs and people who share a name; 4, from before recorded check settings; or 3, from "
                     "before entries without a DOI.  Refused while the library has what the older version "
                     "can't hold; a backup is made first.")
-    parser_downgrade.add_argument('version',type=int,choices=[3,4,5,6,7])
+    parser_downgrade.add_argument('version',type=int,choices=[3,4,5,6,7,8])
     parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',

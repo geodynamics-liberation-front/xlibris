@@ -17,20 +17,34 @@ import json
 import os
 import re
 import sys
+import time
 
 from . import placeholder as xplaceholder
 from . import settings
 from . import xlibris_store as xlstore
 
 
-def find():
-    """The entries with a DOI whose stored PDF is a placeholder, by stored name"""
+def find(taken_off=False):
+    """
+    The entries with a DOI whose stored PDF is a placeholder, by stored
+    name: those on the list of papers to download, or with taken_off those
+    taken off it (xlibris unwant)
+    """
     store = settings.settings.store
     doc_dir = settings.settings.doc_dir
+    off = store.db.get_not_wanted_ids()
     return sorted((a for a in store.get_all_article()
-                   if a.doi and a.filename and os.path.isfile(os.path.join(doc_dir, a.filename))
+                   if a.doi and a.filename and (a.id in off) == taken_off
+                   and os.path.isfile(os.path.join(doc_dir, a.filename))
                    and xplaceholder.is_placeholder(a)),
                   key=lambda a: a.filename)
+
+
+def still_wanted(article):
+    """Whether a paper is on the list still: not imported, nor taken off it, since it was found"""
+    store = settings.settings.store
+    now = store.get_article_by_doi(article.doi)
+    return now is not None and not store.db.is_not_wanted(now.id) and xplaceholder.is_placeholder(now)
 
 
 def _year(article):
@@ -146,8 +160,11 @@ def report(out, open_access=False, as_json=False, oa_lookup=open_access_url):
         json.dump(entries, out, ensure_ascii=False, indent=1)
         out.write('\n')
         return len(entries)
+    off = len(settings.settings.store.db.get_not_wanted_ids())
+    taken_off = ('%d more taken off the list (xlibris want DOI puts one back).\n' % off) if off else ''
     if not entries:
-        out.write('No placeholders: the library has a PDF of every paper with a DOI.\n')
+        out.write('No placeholders: the library has a PDF of every paper with a DOI.\n' if not off else
+                  'No papers to download.  ' + taken_off)
         return 0
     out.write('Papers held only as a placeholder (%d).  xlibris fetch opens their links one by one; '
               'or download one, then xlibris import FILE puts it in place of the placeholder:\n' % len(entries))
@@ -162,6 +179,7 @@ def report(out, open_access=False, as_json=False, oa_lookup=open_access_url):
         if open_access:
             out.write('    %s\n' % ('open access: %s' % e['open_access'] if e['open_access']
                                     else 'no open-access copy known to Unpaywall'))
+    out.write(taken_off)
     return len(entries)
 
 
@@ -217,12 +235,40 @@ def want(doi_text, urls=(), note=None, out=None):
                       % (doi, article.filename, ', tagged %s' % ', '.join(command.import_tags)
                          if command.import_tags else ''))
             return article
+    store.db.del_not_wanted(article.id)
     for url in urls:
         store.db.add_wanted_url(article.id, url)
     if note is not None:
         store.db.set_wanted_note(article.id, note.strip())
     out.write('Wanted: %s, %s\n' % (article.filename, ', '.join(links(article))))
     return article
+
+
+def unwant(names, out=None):
+    """
+    Takes papers, by stored name or DOI, off the list of those to download,
+    keeping their entries and placeholders.  Returns how many were taken off.
+    """
+    from . import command
+    out = out or command._interaction
+    store = settings.settings.store
+    changed = 0
+    for name in names:
+        article = store.get_article_by_filename(os.path.basename(name))
+        if article is None and DOI_PATTERN.search(name):
+            article = store.get_article_by_doi(parse_doi(name))
+        if article is None:
+            out.error('Unable to find article for %s' % name)
+        elif not xplaceholder.is_placeholder(article):
+            out.error('%s is held with its PDF, so it is not on the list' % article.filename)
+        elif store.db.is_not_wanted(article.id):
+            out.write('%s is off the list already\n' % article.filename)
+        else:
+            store.db.set_not_wanted(article.id, time.strftime('%Y-%m-%dT%H:%M:%S'))
+            out.write('%s is off the list; its entry and placeholder are kept (xlibris want %s puts it back)\n'
+                      % (article.filename, article.doi))
+            changed += 1
+    return changed
 
 
 def _chosen(entries, names, tags):
@@ -252,6 +298,10 @@ def fetch(names=(), tags=(), move=False, terminal=None, out=None):
         return [], []
     got, passed = [], []
     for n, article in enumerate(entries, 1):
+        # Imported meanwhile, as by xlibris watch, or taken off the list
+        if not still_wanted(article):
+            out.write('\n[%d/%d] %s is no longer on the list.\n' % (n, len(entries), article.filename))
+            continue
         options = links(article)
         note = settings.settings.store.db.get_wanted_note(article.id)
         done = False
@@ -263,10 +313,14 @@ def fetch(names=(), tags=(), move=False, terminal=None, out=None):
             for i, url in enumerate(options, 1):
                 out.write('  %d) %s\n' % (i, url))
             out.flush()
-            answer = terminal.read('Number to open in your browser, [Enter] for the next paper, q to stop: ').strip()
+            answer = terminal.read('Number to open in your browser, [Enter] for the next paper, '
+                                   'x to take it off the list, q to stop: ').strip()
             if answer.lower() == 'q':
-                passed.extend(a.filename for a in entries[n - 1:])
+                passed.extend(a.filename for a in entries[n - 1:] if still_wanted(a))
                 return _summary(out, got, passed)
+            if answer.lower() == 'x':
+                unwant([article.filename], out=_Writer(out))
+                break
             if answer == '':
                 passed.append(article.filename)
                 break
@@ -287,6 +341,18 @@ def fetch(names=(), tags=(), move=False, terminal=None, out=None):
                 out.write('%s was not imported for it; choose a link again, or [Enter] for the next paper.\n'
                           % os.path.basename(pdf))
     return _summary(out, got, passed)
+
+
+class _Writer(object):
+    """An interaction's write and error, to out"""
+    def __init__(self, out):
+        self.out = out
+
+    def write(self, s):
+        self.out.write(s)
+
+    def error(self, s):
+        self.out.write(s + '\n')
 
 
 def _summary(out, got, passed):

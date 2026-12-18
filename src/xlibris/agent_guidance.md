@@ -126,7 +126,7 @@ preprint's or manuscript's PDF.
   author's, with `--url`, best first; its doi.org link is added last.
   Check the DOI's title first, as for an import, and use approved tags.
   The operator downloads them with `xlibris fetch`; never run `fetch`,
-  `watch`, or `import --move`.
+  `watch`, `unwant`, or `import --move`.
 
 ### A retitled preprint
 

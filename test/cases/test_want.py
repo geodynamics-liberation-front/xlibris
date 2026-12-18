@@ -166,7 +166,7 @@ class FetchTests(WantTest):
         paper = self.want()
         other = os.path.join(self.settings.download_dir, 'other.pdf')
         shutil.move(xpdf.simple_pdf(['Another paper altogether', 'by somebody else entirely'] * 20), other)
-        terminal, got, passed, out = self.fetch(['x', '9', '1', '1', ''], [None, other])
+        terminal, got, passed, out = self.fetch(['z', '9', '1', '1', ''], [None, other])
         self.assertIn('Give a number from 1 to 2.', out)
         self.assertIn('other.pdf was not imported for it; choose a link again', out)
         self.assertEqual(terminal.opened, [FREE, FREE])
@@ -243,11 +243,20 @@ class SchemaTests(WantTest):
         self.assertEqual(xldb.schema_version(db_file), 7)
         db = xldb.XLibrisDB(db_file)
         self.assertEqual(db.get_wanted_urls(paper.id), [])
-        self.assertEqual(xldb.schema_version(db_file), 8)
+        self.assertEqual(xldb.schema_version(db_file), xldb.SCHEMA_VERSION)
 
-    def test_the_command_offers_7(self):
+    def test_the_command_offers_7_and_8(self):
         from .test_agent_import import CommandLineTests as AgentCommandLine
-        self.assertIn('{3,4,5,6,7}', AgentCommandLine.script_help(self, 'downgrade'))
+        self.assertIn('{3,4,5,6,7,8}', AgentCommandLine.script_help(self, 'downgrade'))
+
+    def test_to_8_puts_them_back_on_the_list(self):
+        paper = self.want()
+        xwanted.unwant([paper.filename])
+        db_file = self.settings.db_file
+        self.assertTrue(xldb.downgrade(db_file, 8))
+        self.assertEqual(xldb.schema_version(db_file), 8)
+        self.assertEqual(xldb.XLibrisDB(db_file).get_wanted_urls(paper.id), [FREE])
+        self.assertFalse(xldb.XLibrisDB(db_file).is_not_wanted(paper.id))
 
 
 class ExportTests(WantTest):
@@ -306,3 +315,108 @@ class ExportTests(WantTest):
         self.assertTrue(out.startswith('# Papers to download (1), tagged imp'))
         self.assertEqual(self.run_script('wanted', **dict(args, json=True))[0], 2)
         self.assertEqual(self.run_script('wanted', **dict(args, format=None))[0], 2)
+
+
+class UnwantTests(WantTest):
+    def test_taken_off_kept_and_put_back(self):
+        paper = self.want()
+        self.assertEqual(xwanted.unwant([paper.filename]), 1)
+        self.assertEqual(xwanted.find(), [])
+        self.assertEqual([a.id for a in xwanted.find(taken_off=True)], [paper.id])
+        # The entry and its placeholder are kept, with its links
+        self.assertTrue(xplaceholder.is_placeholder(self.entry(PROXY_DOI)))
+        self.assertEqual(self.settings.store.db.get_wanted_urls(paper.id), [FREE])
+        out = io.StringIO()
+        xwanted.report(out)
+        self.assertEqual(out.getvalue(), 'No papers to download.  1 more taken off the list '
+                                         '(xlibris want DOI puts one back).\n')
+        self.assertEqual(self.export('markdown')[0], 0)
+        # Again, by DOI: off already
+        self.assertEqual(xwanted.unwant(['doi:' + PROXY_DOI]), 0)
+        self.assertIn('is off the list already', self.output())
+        self.want(urls=())
+        self.assertEqual([a.id for a in xwanted.find()], [paper.id])
+
+    def export(self, fmt):
+        out = io.StringIO()
+        return xwanted.export(out, fmt), out.getvalue()
+
+    def test_the_count_follows_the_list(self):
+        self.want()
+        self.want(OTHER_DOI, urls=(), note=None)
+        xwanted.unwant([OTHER_DOI])
+        out = io.StringIO()
+        self.assertEqual(xwanted.report(out), 1)
+        self.assertTrue(out.getvalue().endswith('1 more taken off the list (xlibris want DOI puts one back).\n'))
+
+    def test_only_papers_on_the_list(self):
+        cmd.import_file(self.copy(), PROXY_DOI)
+        self.assertEqual(xwanted.unwant([PROXY_DOI, 'nothing.pdf']), 0)
+        self.assertIn('is held with its PDF, so it is not on the list', cmd._interaction.err.getvalue())
+        self.assertIn('Unable to find article for nothing.pdf', cmd._interaction.err.getvalue())
+
+    def test_importing_its_pdf_or_removing_it_drops_the_mark(self):
+        paper = self.want()
+        xwanted.unwant([paper.filename])
+        cmd.import_file(self.copy(), PROXY_DOI)
+        self.assertFalse(self.settings.store.db.is_not_wanted(paper.id))
+        other = self.want(OTHER_DOI, urls=(), note=None)
+        xwanted.unwant([other.filename])
+        self.settings.store.remove_article(self.entry(OTHER_DOI))
+        self.assertFalse(self.settings.store.db.is_not_wanted(other.id))
+
+    def test_x_in_fetch(self):
+        paper = self.want()
+        terminal = FakeTerminal(['x'], [])
+        out = io.StringIO()
+        got, passed = xwanted.fetch(terminal=terminal, out=out)
+        self.assertEqual((got, passed, terminal.opened), ([], [], []))
+        self.assertIn('is off the list; its entry and placeholder are kept', out.getvalue())
+        self.assertTrue(self.settings.store.db.is_not_wanted(paper.id))
+
+    def changed_meanwhile(self, change, answers):
+        """fetch, while the second paper on the list is changed by change(paper) as the first is shown"""
+        self.want()
+        self.want(OTHER_DOI, urls=(), note=None)
+        first, second = xwanted.find()
+        test = self
+
+        class Changer(FakeTerminal):
+            def read(inner, prompt=''):
+                if not inner.answers:
+                    raise AssertionError('asked again')
+                if len(inner.answers) == len(answers):
+                    change(second)
+                return inner.answers.pop(0)
+        out = io.StringIO()
+        got, passed = xwanted.fetch(terminal=Changer(answers, []), out=out)
+        return first, second, passed, out.getvalue()
+
+    def test_fetch_passes_over_a_paper_taken_off_meanwhile(self):
+        first, second, passed, out = self.changed_meanwhile(
+            lambda p: self.settings.store.db.set_not_wanted(p.id, 'now'), [''])
+        self.assertEqual(passed, [first.filename])
+        self.assertIn('[2/2] %s is no longer on the list.' % second.filename, out)
+
+    def test_fetch_passes_over_a_paper_imported_meanwhile(self):
+        first, second, passed, out = self.changed_meanwhile(
+            lambda p: cmd.import_file(self.copy(), p.doi), [''])
+        self.assertIn('[2/2] %s is no longer on the list.' % second.filename, out)
+
+    def test_q_counts_only_those_still_wanted(self):
+        first, second, passed, out = self.changed_meanwhile(
+            lambda p: self.settings.store.db.set_not_wanted(p.id, 'now'), ['q'])
+        self.assertEqual(passed, [first.filename])
+
+    def test_marked_twice_is_one_mark(self):
+        paper = self.want()
+        db = self.settings.store.db
+        db.set_not_wanted(paper.id, 'first')
+        db.set_not_wanted(paper.id, 'second')
+        self.assertEqual(db._select('SELECT marked_at FROM not_wanted', ['marked_at'], ()), [{'marked_at': 'first'}])
+
+    def test_command_line(self):
+        paper = self.want()
+        code, out = self.run_script('unwant', source=[paper.filename])
+        self.assertEqual(code, 0)
+        self.assertTrue(self.settings.store.db.is_not_wanted(paper.id))

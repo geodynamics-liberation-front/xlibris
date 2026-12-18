@@ -252,9 +252,11 @@ The list is also where papers to download go:
 imports the paper's record with a placeholder, and keeps the links it may
 be downloaded from, in the order given, with its doi.org link always
 last. Wanting it again adds links and tags, and replaces the note; a
-paper already held with its PDF is only tagged. Its links and note go
-when its PDF is imported, or the entry is removed (`xlibris remove FILE`
-takes a paper off the list).
+paper already held with its PDF is only tagged. A paper leaves the list
+when its PDF is imported, by `fetch`, `import` or `watch`; its links and
+note go with it. `xlibris unwant FILE or DOI` takes one off the list and
+keeps its entry and placeholder (`xlibris want DOI` puts it back), and
+`xlibris remove FILE` removes the entry altogether.
 
     xlibris fetch [--tag TAG] [--move] [FILE or DOI ...]
 
@@ -265,12 +267,14 @@ goes through the list, or the papers tagged or named:
         The interplate domain
       1) https://hal.science/hal-01623155
       2) https://doi.org/10.1016/j.pepi.2017.05.008
-    Number to open in your browser, [Enter] for the next paper, q to stop:
+    Number to open in your browser, [Enter] for the next paper, x to take it off the list, q to stop:
 
 A number opens that link in your browser, and the PDF you download there,
 once it arrives in your downloads folder, is imported in place of the
 placeholder, if it is the paper. If it isn't, or none arrives, the links
-are shown again. `--move` deletes each download once it is imported.
+are shown again. `x` takes the paper off the list, as `unwant` does. A
+paper imported while fetch runs, as by `watch` in another terminal, is
+passed over. `--move` deletes each download once it is imported.
 
 A preprint server keeps one DOI for all of a preprint's versions, so its
 record takes the newest title while an older PDF still prints the old one,
