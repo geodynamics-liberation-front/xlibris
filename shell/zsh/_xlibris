@@ -58,6 +58,7 @@ _xlibris() {
 					setup\:Setup\ the\ XLibris\ environment \
 					tag\:Tag\ a\ document \
 					untag\:Untag\ a\ document \
+					watch\:Import\ each\ PDF\ that\ arrives\ in\ a\ folder \
 					))"  \
 			&& return 0
 		;;
@@ -100,6 +101,12 @@ _xlibris() {
 					"*--method[how passages are ranked]:method:(keyword)" \
 					"--json[print results as JSON]" \
 					"*:words to find:" \
+					&& return 0
+				;;
+				(watch)
+					_arguments -s \
+					"*--tag[tag each paper imported]:tag:" \
+					"1:folder:_files -/" \
 					&& return 0
 				;;
 				(extract)

@@ -40,6 +40,8 @@ imported = []
 def get_all_articles(dois,metadata):
     LOG.debug("Fetching metadata")
     LOG.debug("doi: %s" % dois)
+    if not dois:
+        return []
     progress=_interaction.event("Extracting metadata from CrossRef")
     progress.start()
     # Get a unique set of DOIs maintaining the order
@@ -55,7 +57,7 @@ def get_all_articles(dois,metadata):
                 LOG.debug('Missing title, applying metadata')
                 a.title=metadata['title'][0]
             articles.append(a)
-        except:
+        except Exception:
             LOG.debug("Exception getting metadata for %s\n%s",d,traceback.format_exc())
     progress.progress(1)
     progress.end()
@@ -129,7 +131,8 @@ def get_article(pdf):
         LOG.debug("Using DOI: %s"%article.doi)
         _interaction.write("Importing %s as '%s' (doi:%s)\n" %
             (pdf,article.title,article.doi) )
-    except:
+    except Exception:
+        # Not Ctrl-C at a prompt, which stops the command
         LOG.exception("Exception processing %s",pdf)
     return article
 

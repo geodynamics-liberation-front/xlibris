@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='agent-guidance alias assign authors bibtex different rename orcid downgrade edit extract find-doi nodoi no-doi-expected overrides duplicates lint wanted merge placeholder page remove scans ocr search set-doi check import mount unmount umount service setup tag untag'
+    COMMANDS='agent-guidance alias assign authors bibtex different rename orcid downgrade edit extract find-doi nodoi no-doi-expected overrides duplicates lint wanted merge placeholder page remove scans ocr search set-doi check import mount unmount umount service setup tag untag watch'
 
     COMMON_OPTIONS='\
       -h --help\
@@ -44,6 +44,13 @@ _xlibris()
         ;;
       extract)
         COMPREPLY=( $( compgen -W "--force --rebuild-index" -- $cur ))
+        ;;
+      watch)
+		if [[ "${cur}" == -* ]]; then
+			COMPREPLY=( $( compgen -W "--tag" -- $cur ))
+		else
+			_filedir -d
+		fi
         ;;
       nodoi)
         COMPREPLY=( $( compgen -W "--find --search --force --json" -- $cur ))

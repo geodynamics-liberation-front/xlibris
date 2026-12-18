@@ -226,6 +226,8 @@ and `xlibris nodoi --search` then leaves it out.  Run `xlibris nodoi
 --search` only when the operator asks: it sends several requests for
 each entry.
 
+`xlibris watch` is for the operator, in their own terminal: never run it.
+
 Never import the operator's own working files this way: drafts, page
 proofs, cover letters, reviews and correspondence about their papers.
 List them in your report instead.

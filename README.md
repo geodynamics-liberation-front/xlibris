@@ -87,6 +87,22 @@ imported later is Geod. `xlibris edit FILE
 abbreviation=G3` changes it for the whole journal, and a settings file can
 define `abbreviate_journal(title)` to use its own rule.
 
+### Watching a folder
+
+    cd ~/Downloads
+    xlibris watch --tag research                   # or xlibris watch ~/Downloads
+
+`xlibris watch` imports each PDF that arrives in a folder (the current
+one if none is given) while it runs in a terminal, asking what `xlibris
+import paper.pdf` asks. A PDF is taken once it has stopped growing, so a
+browser's unfinished download (`.crdownload`, `.part`) never is, and PDFs
+that arrive during an import wait their turn, in order. Files already in
+the folder when it starts are left alone, and the PDFs imported stay
+there, as with `import`. `--tag` tags each paper imported. Ctrl-C stops
+it and lists the PDFs that were not imported, and any still waiting. It
+looks at the folder every second, which works the same on Linux and
+macOS.
+
 ### Documents without a DOI
 
 Theses, meeting abstracts and posters, slides, reports, lecture notes,

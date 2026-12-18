@@ -125,6 +125,20 @@ def import_document(args):
         sys.stderr.write("Not imported:\n%s\n"%'\n'.join('    %s'%s for s in skipped))
         sys.exit(1)
 
+def watch(args):
+    import xlibris.watch as xwatch
+    directory=args.directory or os.getcwd()
+    if not os.path.isdir(directory):
+        sys.stderr.write('xlibris watch: %s is not a folder.\n'%directory)
+        sys.exit(2)
+    cmd.import_tags=tuple(args.tags or ())
+    def import_one(path):
+        # Imported, or already in the library and tagged
+        done=len(cmd.imported)
+        cmd.import_file(path)
+        return len(cmd.imported)>done
+    xwatch.watch(directory,import_one)
+
 def import_source(args,s):
     LOG.debug("Source: %s"%s)
     if getattr(args,'manuscript_of',None):
@@ -881,6 +895,18 @@ if __name__ == "__main__":
     parser_service.add_argument('action',choices=['install','show','status','remove'],
         help='install or update the service, show its unit files, show its status, or remove it')
     parser_service.set_defaults(cmd='service',func=service)
+
+    parser_watch = subparsers.add_parser('watch', help='Import each PDF that arrives in a folder',
+        description="Watches a folder, such as your downloads, and imports each PDF that arrives in it, "
+                    "asking what xlibris import asks.  PDFs that arrive while one is being imported wait "
+                    "their turn.  Files already there are left alone, as are a browser's unfinished "
+                    "downloads.  The PDFs are copied into the library and left where they are, unless your "
+                    "settings have move_file.  Ctrl-C "
+                    "stops it, and lists what was not imported.")
+    parser_watch.add_argument('directory',nargs='?',help='The folder to watch; the current folder if none')
+    parser_watch.add_argument('--tag',dest='tags',action='append',metavar='TAG',
+        help='Tag each paper imported; may be given more than once')
+    parser_watch.set_defaults(cmd='watch',func=watch)
 
     parser_setup = subparsers.add_parser('setup', help='Sets up the settings and directory structure')
     parser_setup.set_defaults(cmd='setup',func=setup)

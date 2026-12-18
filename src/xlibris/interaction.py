@@ -181,7 +181,7 @@ class TerminalInteraction(object):
                         article=articles[int(input_str)]
                     except ValueError:
                         article=self._get_input_article(input_str)
-                    except:
+                    except Exception:
                         pass
         else:
             article=articles[0]
@@ -272,7 +272,7 @@ class TerminalInteraction(object):
                     except ValueError:
                         if os.path.exists(input_str):
                             pdf=input_str
-                    except:
+                    except Exception:
                         pass
         else:
             pdf=pdfs[0]
