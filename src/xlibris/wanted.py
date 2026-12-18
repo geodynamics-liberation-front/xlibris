@@ -72,6 +72,68 @@ def open_access_url(doi):
     return urls[0] if urls else ''
 
 
+def citation(article):
+    """'Surname, Surname & Surname (2017), Title, Journal 269, 112-130', as a reader writes one"""
+    names = [a.surname for a in article.authors]
+    if len(names) > 3:
+        who = '%s et al.' % names[0]
+    elif len(names) > 1:
+        who = '%s & %s' % (', '.join(names[:-1]), names[-1])
+    else:
+        who = names[0] if names else 'Anonymous'
+    year = _year(article)
+    issue = article.issue
+    journal = issue.journal.title if issue and issue.journal else ''
+    where = ' '.join(p for p in (journal, issue.volume if issue else '') if p)
+    if article.first_page not in (None, ''):
+        where += ', %s' % article.first_page
+        if article.last_page not in (None, '') and article.last_page != article.first_page:
+            where += '-%s' % article.last_page
+    return '%s (%s), %s%s' % (who, year or 'n.d.', article.title, ', ' + where if where else '')
+
+
+def _md(text):
+    """Text that markdown shows as it is"""
+    return re.sub(r'([\\`*_\[\]<>|])', r'\\\1', text or '')
+
+
+def export(out, fmt='markdown', tags=()):
+    """
+    Writes the list to share or keep, as markdown, a checklist, or plain
+    text: each paper's citation, note, tags and links.  tags limits it to
+    papers with any of them.  Returns how many there are.
+    """
+    entries = _chosen(find(), (), tags)
+    shown = [(a, describe(a)) for a in entries]
+    title = 'Papers to download (%d)%s' % (len(shown), ', tagged %s' % ', '.join(tags) if tags else '')
+    if fmt == 'markdown':
+        out.write('# %s\n\n' % title)
+        for article, e in shown:
+            out.write('- [ ] %s\n' % _md(citation(article)))
+            if e['note']:
+                out.write('  %s\n' % _md(e['note']))
+            if e['shows']:
+                out.write('  (the library holds its %s)\n' % e['shows_kind'])
+            if e['tags']:
+                out.write('  Tags: %s\n' % ', '.join('`%s`' % t for t in e['tags']))
+            for url in e['links']:
+                out.write('  - <%s>\n' % url)
+    else:
+        out.write('%s\n\n' % title)
+        for n, (article, e) in enumerate(shown, 1):
+            out.write('%d. %s\n' % (n, citation(article)))
+            if e['note']:
+                out.write('   %s\n' % e['note'])
+            if e['shows']:
+                out.write('   (the library holds its %s)\n' % e['shows_kind'])
+            if e['tags']:
+                out.write('   Tags: %s\n' % ', '.join(e['tags']))
+            for url in e['links']:
+                out.write('   %s\n' % url)
+            out.write('\n')
+    return len(shown)
+
+
 def report(out, open_access=False, as_json=False, oa_lookup=open_access_url):
     """Writes the list; returns how many there are"""
     from . import client

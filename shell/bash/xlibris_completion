@@ -52,6 +52,9 @@ _xlibris()
 			_filedir -d
 		fi
         ;;
+      wanted)
+        COMPREPLY=( $( compgen -W "--open-access --json --format --tag markdown text" -- $cur ))
+        ;;
       want)
         COMPREPLY=( $( compgen -W "--url --note --tag" -- $cur ))
         ;;

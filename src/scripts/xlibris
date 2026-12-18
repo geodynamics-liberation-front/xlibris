@@ -450,7 +450,16 @@ def fetch(args):
 
 def wanted(args):
     import xlibris.wanted as xwanted
-    xwanted.report(sys.stdout,open_access=args.open_access,as_json=args.json)
+    if args.format:
+        if args.open_access or args.json:
+            sys.stderr.write('xlibris wanted: --format is not with --open-access or --json.\n')
+            sys.exit(2)
+        xwanted.export(sys.stdout,args.format,args.tags or ())
+    elif args.tags:
+        sys.stderr.write('xlibris wanted: --tag is for --format.\n')
+        sys.exit(2)
+    else:
+        xwanted.report(sys.stdout,open_access=args.open_access,as_json=args.json)
 
 def lint(args):
     import xlibris.lint as xlint
@@ -917,6 +926,11 @@ if __name__ == "__main__":
         help="Ask Unpaywall for a legal open-access copy of each: one request a paper, and only with "
              "the user_email setting")
     parser_wanted.add_argument('--json',action='store_true',help='Print the list as JSON')
+    parser_wanted.add_argument('--format',choices=['markdown','text'],
+        help="Print the list to keep or send to someone: each paper's citation, note, tags and links, as a "
+             "markdown checklist or plain text.  Redirect it to a file: xlibris wanted --format markdown > wanted.md")
+    parser_wanted.add_argument('--tag',dest='tags',action='append',metavar='TAG',
+        help='With --format, only papers with this tag; may be given more than once')
     parser_wanted.set_defaults(cmd='wanted',func=wanted)
 
     parser_overrides = subparsers.add_parser('overrides', help='List entries imported with other check settings',

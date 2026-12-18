@@ -11,6 +11,7 @@ import xlibris.command as cmd
 import xlibris.placeholder as xplaceholder
 import xlibris.wanted as xwanted
 import xlibris.xlibris_db as xldb
+import xlibris.xlibris_store as xlstore
 
 FREE = 'https://hal.science/hal-01623155'
 
@@ -247,3 +248,57 @@ class SchemaTests(WantTest):
     def test_the_command_offers_7(self):
         from .test_agent_import import CommandLineTests as AgentCommandLine
         self.assertIn('{3,4,5,6,7}', AgentCommandLine.script_help(self, 'downgrade'))
+
+
+class ExportTests(WantTest):
+    def export(self, fmt, tags=()):
+        out = io.StringIO()
+        n = xwanted.export(out, fmt, tags)
+        return n, out.getvalue()
+
+    def test_markdown_checklist(self):
+        paper = self.want()
+        self.want(OTHER_DOI, urls=(), note=None, tags=('later',))
+        n, text = self.export('markdown', ['imp'])
+        self.assertEqual(n, 1)
+        cite = xwanted.citation(paper)
+        self.assertTrue(text.startswith('# Papers to download (1), tagged imp\n\n- [ ] %s\n' % xwanted._md(cite)), text)
+        self.assertIn('  The interplate domain\n  Tags: `imp`\n  - <%s>\n  - <https://doi.org/%s>\n'
+                      % (FREE, PROXY_DOI), text)
+        n, text = self.export('markdown')
+        self.assertEqual((n, text.count('- [ ] ')), (2, 2))
+
+    def test_plain_text(self):
+        paper = self.want()
+        n, text = self.export('text')
+        self.assertEqual(text, 'Papers to download (1)\n\n1. %s\n   The interplate domain\n   Tags: imp\n'
+                               '   %s\n   https://doi.org/%s\n\n' % (xwanted.citation(paper), FREE, PROXY_DOI))
+
+    def test_citation(self):
+        paper = self.want()
+        cite = xwanted.citation(paper)
+        self.assertTrue(cite.startswith('Jellinek & Bercovici (2011), Seismic tremors and magma wagging'), cite)
+        self.assertTrue(cite.endswith('explosive volcanism, Nature 470, 522-525'), cite)
+        paper.authors[:] = [xlstore.Author('A', s) for s in ('One', 'Two', 'Three', 'Four')]
+        self.assertTrue(xwanted.citation(paper).startswith('One et al. (2011)'))
+        paper.authors[:] = [xlstore.Author('A', s) for s in ('One', 'Two', 'Three')]
+        self.assertTrue(xwanted.citation(paper).startswith('One, Two & Three (2011)'))
+
+    def test_markdown_shows_text_as_it_is(self):
+        self.assertEqual(xwanted._md('a_b *c* [d] e|f <g>'), 'a\\_b \\*c\\* \\[d\\] e\\|f \\<g\\>')
+
+    def test_held_version_is_named(self):
+        cmd.import_manuscript(self.copy(), PROXY_DOI)
+        n, text = self.export('text')
+        self.assertIn("(the library holds its author's manuscript)", text)
+        n, text = self.export('markdown')
+        self.assertIn("(the library holds its author's manuscript)", text)
+
+    def test_command_line(self):
+        args = dict(open_access=False, json=False, format='markdown', tags=['imp'])
+        self.want()
+        code, out = self.run_script('wanted', **args)
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith('# Papers to download (1), tagged imp'))
+        self.assertEqual(self.run_script('wanted', **dict(args, json=True))[0], 2)
+        self.assertEqual(self.run_script('wanted', **dict(args, format=None))[0], 2)

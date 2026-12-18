@@ -106,6 +106,14 @@ _xlibris() {
 					"*:words to find:" \
 					&& return 0
 				;;
+				(wanted)
+					_arguments -s \
+					"--open-access[ask Unpaywall for a legal copy of each]" \
+					"--json[print the list as JSON]" \
+					"--format[print it to keep or send]:format:(markdown text)" \
+					"*--tag[with --format, only papers with this tag]:tag:" \
+					&& return 0
+				;;
 				(want)
 					_arguments -s \
 					"*--url[a link to download it from]:URL:" \

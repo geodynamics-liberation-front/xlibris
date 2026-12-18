@@ -237,7 +237,12 @@ note, links and doi.org link, and the version its placeholder shows.
 Download one, then `xlibris import FILE` puts it in place of the
 placeholder. `--open-access` asks Unpaywall for a legal copy of each (one
 request a paper, and only with `user_email` set); `--json` prints the
-list for programs.
+list for programs. `--format markdown` or `--format text` prints it to
+keep or send to someone who can get the papers: each paper's citation,
+note, tags and links, as a checklist or a numbered list, with `--tag`
+for one subject:
+
+    xlibris wanted --format markdown --tag cold_nose > cold-nose-papers.md
 
 The list is also where papers to download go:
 
