@@ -269,6 +269,7 @@ class DecisionTests(StoreTest):
         o = sorted(xauthors.people_with_surname(self.store, "O'Quill"))
         command, _ = xauthors.alias_command(self.store, o)
         import shlex
+        self.assertIn(shlex.quote("O'Quill, Dana #%d" % self.people('Dana', "O'Quill")[0]), command)
         names = shlex.split(command)[2:]
         self.assertEqual(names[-1], "O'Quill, Dana #%d" % self.people('Dana', "O'Quill")[0])
         xauthors.alias(self.store, names[:-1], names[-1])
@@ -465,8 +466,9 @@ class ScriptTests(AgentTest):
         self.assertNotIn('Quill', out)
         code, out = self.run_script('lint', fix=False, ignore_affirmed=True)
         self.assertRegex(out, r'\[affirmed different: #\d+ and #\d+\]')
-        # No command to join people affirmed different
+        # No command to join people affirmed different, nor why there is none
         self.assertNotIn('xlibris alias', out)
+        self.assertNotIn('no one command', out)
         code, out = self.run_script('alias', names=['Quill, D.', 'Quill, Dana Q.'], undo=False)
         self.assertEqual(code, 1)
         self.assertIn('Not changed', out)
