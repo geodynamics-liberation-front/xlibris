@@ -103,6 +103,40 @@ class ShowsTheVersionTests(PlaceholderTest):
         self.assertEqual(pages(made), 1)
 
 
+class RecognisedTests(PlaceholderTest):
+    """is_placeholder reads the start of the file, not its text"""
+    def test_the_cover_and_a_joined_placeholder(self):
+        paper, manuscript = self.paper_with_manuscript()
+        # Joined: the manuscript's pages follow the cover
+        self.assertGreater(pages(self.stored(paper)), 1)
+        with mock.patch.object(xplaceholder.xpdf, 'first_pages_text', side_effect=AssertionError):
+            self.assertTrue(xplaceholder.is_placeholder(paper))
+            self.assertFalse(xplaceholder.is_placeholder(manuscript))
+        cover = xplaceholder.xpdf.simple_pdf([xplaceholder.FIRST_LINE, '', 'A title', 'doi:10.1/none'])
+        try:
+            with open(cover, 'rb') as f:
+                self.assertIn(xplaceholder.MARK, f.read(xplaceholder.HEAD_BYTES))
+        finally:
+            os.unlink(cover)
+
+    def test_the_mark_further_in_is_not_taken(self):
+        paper, _ = self.paper_with_manuscript()
+        path = self.stored(paper)
+        with open(path, 'rb') as f:
+            data = f.read()
+        # A real PDF that quotes the line past its first 4 KB
+        with open(path, 'wb') as f:
+            f.write(b'%PDF-1.4\n' + b'%' * xplaceholder.HEAD_BYTES + b'\n' + data)
+        self.assertFalse(xplaceholder.is_placeholder(paper))
+
+    def test_a_missing_file_or_no_filename_is_not_a_placeholder(self):
+        paper, _ = self.paper_with_manuscript()
+        os.unlink(self.stored(paper))
+        self.assertFalse(xplaceholder.is_placeholder(paper))
+        paper.filename = None
+        self.assertFalse(xplaceholder.is_placeholder(paper))
+
+
 class RefreshTests(PlaceholderTest):
     def test_removing_the_version_leaves_the_cover(self):
         paper, manuscript = self.paper_with_manuscript()

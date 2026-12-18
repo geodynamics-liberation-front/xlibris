@@ -28,6 +28,12 @@ from . import xlibris_store as xlstore
 
 FIRST_LINE = 'Proxy for an article whose PDF was not available'
 FOLLOWS = 'which follows this page'
+# A placeholder is known by its first line as simple_pdf writes it, in an
+# uncompressed text operator near the start of the file; pdfunite, adding a
+# version's pages, keeps the cover's content first.  Reading this much of
+# the file is enough, and far quicker than pdftotext.
+MARK = (xpdf._pdf_string(FIRST_LINE) + ' Tj').encode('ascii')
+HEAD_BYTES = 4096
 KIND = {xlstore.PREPRINT: 'preprint', xlstore.MANUSCRIPT: "author's manuscript"}
 
 
@@ -38,8 +44,9 @@ def _path(article):
 def is_placeholder(article):
     """Whether an entry's stored PDF is a placeholder"""
     try:
-        return xpdf.first_pages_text(_path(article), 1).strip().startswith(FIRST_LINE)
-    except Exception:
+        with open(_path(article), 'rb') as f:
+            return MARK in f.read(HEAD_BYTES)
+    except (OSError, TypeError):
         return False
 
 
