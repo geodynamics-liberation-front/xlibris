@@ -1,147 +1,30 @@
-logcomp() {
-	echo "$@" >> ~/complog
-}
-
-_xlibris()
-{
-    local cur prev completions cmd cmdpos cword
-	local mountpoint=${XLIBRIS_MOUNT}
-
-    COMPREPLY=()
-    cur=${COMP_WORDS[COMP_CWORD]}
-    prev=${COMP_WORDS[COMP_CWORD-1]}
-	cmd=''
-	n=1
-
-	for cword in "${COMP_WORDS[@]:1}"; do
-		if [[ $cword != -* ]]; then
-			cmd=$cword
-			cmdpos=$n
-			break	
-		n=$(($n+1))
-		fi
-	done
-
-    COMMANDS='agent-guidance alias assign authors bibtex different rename orcid downgrade edit extract find-doi nodoi no-doi-expected overrides duplicates lint wanted merge placeholder page remove scans ocr search set-doi check import mount unmount umount service setup tag untag watch want unwant fetch'
-
-    COMMON_OPTIONS='\
-      -h --help\
-      -v --rc'
-
-    case "${cmd}" in
-      service)
-		COMPREPLY=( $( compgen -W "install show status remove" -- $cur ))
-		;;
-      import)
-		if [[ "${cur}" == -* ]]; then
-			COMPREPLY=( $( compgen -W "--tag --move --doi --doi-printed --pdf-title --manuscript-of --no-doi --title --author --year --in --publisher --place --date --volume --issue --pages --degree --id --url --supplement-of --no-doi-expected -f -d -u -p -t" -- $cur ))
-		else
-			_filedir '@(pdf)'
-		fi
-        ;;
-      search)
-        COMPREPLY=( $( compgen -W "--tag --author --journal --year --limit --per-paper --method --json" -- $cur ))
-        ;;
-      extract)
-        COMPREPLY=( $( compgen -W "--force --rebuild-index" -- $cur ))
-        ;;
-      watch)
-		if [[ "${cur}" == -* ]]; then
-			COMPREPLY=( $( compgen -W "--tag --move" -- $cur ))
-		else
-			_filedir -d
-		fi
-        ;;
-      wanted)
-        COMPREPLY=( $( compgen -W "--open-access --json --format --tag markdown text" -- $cur ))
-        ;;
-      want)
-        COMPREPLY=( $( compgen -W "--url --note --tag" -- $cur ))
-        ;;
-      unwant)
-        _filedir '@(pdf)'
-        ;;
-      fetch)
-		if [[ "${cur}" == -* ]]; then
-			COMPREPLY=( $( compgen -W "--tag --move" -- $cur ))
-		else
-			_filedir '@(pdf)'
-		fi
-        ;;
-      nodoi)
-        COMPREPLY=( $( compgen -W "--find --search --force --json" -- $cur ))
-        ;;
-      no-doi-expected)
-		if [[ "${cur}" == -* ]]; then
-			COMPREPLY=( $( compgen -W "--undo" -- $cur ))
-		else
-			_filedir '@(pdf)'
-		fi
-        ;;
-      page)
-        _filedir '@(pdf)'
-        ;;
-      bibtex)
-        completions="$COMMON_OPTIONS $CERT_OPTIONS"
-    	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
-        ;;
-      remove)
-        completions="$COMMON_OPTIONS $CERT_OPTIONS"
-    	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
-        ;;
-      edit)
-		if [[ "${prev}" = "edit" ]]; then
-			_filedir '@(pdf)'
-		else
-			compopt -o nospace
-			COMPREPLY=( $( compgen -W "title= authors= editors= year= pages= journal= abbreviation= volume= issue= book_title= publisher= isbn= type= url=" -- $cur ))
-		fi
-        ;;
-      tag)
-		if [[ "${prev}" = "tag" ]]; then
-			_filedir '@(pdf)'
-		else
-			tags=()
-			for t in $XLIBRIS_MOUNT/tag/*; do
-				tag=$(basename "$t")
-				escaped_tag="$(printf '%q' "$tag" )"
-				if [[ "$escaped_tag" == "${cur}"* ]]; then
-					tags+=( "$tag"  )
-				fi
-			done
-			COMPREPLY=( "${tags[@]}" )
-		fi
-        ;;
-      alias|different|authors)
-		authors=()
-		for a in $XLIBRIS_MOUNT/author/*; do
-			author=$(basename "$a")
-			escaped_author="$(printf '%q' "$author" )"
-			if [[ "$escaped_author" == "${cur}"* ]]; then
-				authors+=( "$author"  )
-			fi
-		done
-		COMPREPLY=( "${authors[@]}" )
-        ;;
-      setup)
-    	COMPREPLY=()
-        ;;
-      check)
-    	COMPREPLY=()
-        ;;
-      mount)
-    	COMPREPLY=( $( compgen -W "-f --foreground -d --debug -o" -- $cur ) $( compgen -d -- $cur ) )
-        ;;
-      unmount|umount)
-    	COMPREPLY=( $( compgen -d -- $cur ) )
-        ;;
-      *)
-        completions="$COMMANDS $COMMON_OPTIONS"
-    	COMPREPLY=( $( compgen -W "$completions" -- $cur ))
-        ;;
+# bash completion for xlibris: the candidates come from xlibris itself
+# (xlibris completion bash prints this), so they follow the version installed.
+_xlibris() {
+    local IFS=$'\n' kind cur=${COMP_WORDS[COMP_CWORD]}
+    local -a found
+    found=($(xlibris _complete bash "$COMP_LINE" "$COMP_POINT" "$COMP_WORDBREAKS" 2>/dev/null)) || return 0
+    kind=${found[0]}
+    case $kind in
+        pdf)
+            compopt -o filenames 2>/dev/null
+            COMPREPLY=($(compgen -d -- "$cur") $(compgen -f -X '!*.[pP][dD][fF]' -- "$cur")) ;;
+        file)
+            compopt -o filenames 2>/dev/null
+            COMPREPLY=($(compgen -f -- "$cur")) ;;
+        dir)
+            compopt -o filenames 2>/dev/null
+            COMPREPLY=($(compgen -d -- "$cur")) ;;
+        words)
+            # Quoted by readline, as file names are
+            compopt -o filenames 2>/dev/null
+            COMPREPLY=("${found[@]:1}") ;;
+        words-nospace)
+            # name= for edit: plain words, the '=' left unquoted
+            compopt -o nospace 2>/dev/null
+            COMPREPLY=("${found[@]:1}") ;;
+        *)
+            COMPREPLY=() ;;
     esac
-
-    return 0
 }
-
-complete -o filenames -F _xlibris $filenames xlibris
+complete -F _xlibris xlibris

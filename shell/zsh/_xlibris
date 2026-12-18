@@ -1,245 +1,41 @@
 #compdef xlibris
-
-logcomp() {
-	echo "$@" >> ~/complog
-}
-
-_xlibris() { 
-    typeset -A opt_args
-    local curcontext="$curcontext" state line
-	local mountpoint=${XLIBRIS_MOUNT}
-	local tag_dir tags
-
-# $words - the current command line
-	_arguments  -s \
-	  "-h[show this help message and exit]" \
-	  "--help[show this help message and exit]" \
-      "-v[provide verbose outupt (debugging)]" \
-	  "--rc=[Initalization file]:rc:_files -g '*.py'" \
-	  ": :->cmd" \
-	  "*: :->opt" \
-      && return 0
-
-	case ${state} in
-		(cmd)
-			_arguments -s \
-			"*:cmd:((\
-					agent-guidance\:Instructions\ for\ an\ AI\ agent \
-					alias\:Join\ spellings\ of\ one\ person \
-					assign\:Move\ a\ paper\'s\ author\ to\ another\ person \
-					authors\:Show\ authors,\ their\ spellings\ and\ ORCIDs \
-					different\:Affirm\ that\ people\ are\ different \
-					rename\:Change\ a\ person\'s\ name \
-					orcid\:Find\ ORCIDs\ for\ the\ library\'s\ authors \
-					bibtex\:Create\ BibTeX\ reference\ file \
-					edit\:Edit\ a\ document\'s\ fields \
-					nodoi\:List\ the\ entries\ without\ a\ DOI \
-					no-doi-expected\:Mark\ entries\ as\ not\ expected\ to\ have\ a\ DOI \
-					set-doi\:Give\ an\ entry\ without\ a\ DOI\ its\ DOI \
-					find-doi\:Look\ for\ the\ DOI\ of\ a\ title \
-					overrides\:List\ entries\ imported\ with\ other\ check\ settings \
-					duplicates\:List\ what\ the\ library\ holds\ twice \
-					lint\:Check\ the\ library\'s\ files\ against\ its\ entries \
-					wanted\:List\ the\ papers\ held\ only\ as\ a\ placeholder \
-					merge\:Merge\ two\ entries\ for\ one\ paper \
-					placeholder\:Replace\ a\ published\ paper\'s\ PDF\ with\ a\ placeholder \
-					downgrade\:Take\ the\ database\ back\ for\ an\ older\ xlibris \
-					extract\:Keep\ the\ text\ of\ papers\ for\ search \
-					page\:Print\ the\ kept\ text\ of\ a\ paper\'s\ pages \
-					scans\:List\ papers\ with\ no\ text\ to\ search \
-					ocr\:Give\ scanned\ papers\ a\ text\ layer \
-					search\:Search\ the\ text\ of\ the\ library\'s\ papers \
-					remove\:Remove\ file\ from\ library \
-					check\:Check\ the\ XLibris\ environment \
-					import\:import\ document \
-					mount\:Mount\ the\ XLibris\ database \
-					unmount\:Unmount\ the\ XLibris\ database \
-					service\:Run\ the\ mount\ as\ a\ service \
-					setup\:Setup\ the\ XLibris\ environment \
-					tag\:Tag\ a\ document \
-					untag\:Untag\ a\ document \
-					watch\:Import\ each\ PDF\ that\ arrives\ in\ a\ folder \
-					want\:Put\ a\ paper\ on\ the\ list\ of\ those\ to\ download \
-					fetch\:Download\ the\ wanted\ papers\ one\ by\ one \
-					unwant\:Take\ papers\ off\ the\ list\ of\ those\ to\ download \
-					))"  \
-			&& return 0
-		;;
-		(opt)
-			case ${line[1]} in
-				(import)
-					_arguments -s \
-					"*--tag[tag each article imported]:tag:" \
-					"--move[delete each PDF once the library holds it]" \
-					"--doi[the DOI of a PDF file]:DOI:" \
-					"--doi-printed[with --doi, the first page prints this DOI as its own]" \
-					"--pdf-title[with --doi, the title a retitled preprint prints]:title:" \
-					"--manuscript-of[the PDF is the author manuscript of this DOI]:DOI:" \
-					"--no-doi[import as a document without a DOI]:kind:(thesis abstract poster slides report chapter lecture-notes manual article manuscript supplement other)" \
-					"--title[its title, as printed]:title:" \
-					"--no-doi-expected[it is not expected to have a DOI]" \
-					"*--author[an author, as Surname, Given]:author:" \
-					"--year[its year]:year:" \
-					"--in[where it was published or held]:name:" \
-					"--publisher[its publisher]:publisher:" \
-					"--place[the meeting's place or university's town]:place:" \
-					"--date[the meeting's dates]:date:" \
-					"--volume[volume]:volume:" \
-					"--issue[issue]:issue:" \
-					"--pages[pages, as 12-34]:pages:" \
-					"--degree[for a thesis]:degree:(phd masters)" \
-					"*--id[an identifier, as SCHEME:VALUE]:identifier:" \
-					"--url[where it was found]:url:" \
-					"--supplement-of[for a supplement, its paper's DOI]:DOI:" \
-					"*:file to import:_files -g '*.pdf'" \
-					&& return 0
-				;;
-				(search)
-					_arguments -s \
-					"*--tag[only papers with this tag]:tag:" \
-					"*--author[only papers by this surname]:surname:" \
-					"*--journal[only papers in this journal or book]:name:" \
-					"--year[only papers from this year or range]:year:" \
-					"--limit[at most this many passages]:number:" \
-					"--per-paper[at most this many passages from one paper]:number:" \
-					"*--method[how passages are ranked]:method:(keyword)" \
-					"--json[print results as JSON]" \
-					"*:words to find:" \
-					&& return 0
-				;;
-				(wanted)
-					_arguments -s \
-					"--open-access[ask Unpaywall for a legal copy of each]" \
-					"--json[print the list as JSON]" \
-					"--format[print it to keep or send]:format:(markdown text)" \
-					"*--tag[with --format, only papers with this tag]:tag:" \
-					&& return 0
-				;;
-				(want)
-					_arguments -s \
-					"*--url[a link to download it from]:URL:" \
-					"--note[why it is wanted]:note:" \
-					"*--tag[tag it]:tag:" \
-					"*:DOI:" \
-					&& return 0
-				;;
-				(unwant)
-					_arguments -s \
-					"*:PDF file:_files -g '*.pdf'" \
-					&& return 0
-				;;
-				(fetch)
-					_arguments -s \
-					"*--tag[only papers with this tag]:tag:" \
-					"--move[delete each download once imported]" \
-					"*:PDF file:_files -g '*.pdf'" \
-					&& return 0
-				;;
-				(watch)
-					_arguments -s \
-					"--move[delete each PDF once the library holds it]" \
-					"*--tag[tag each paper imported]:tag:" \
-					"1:folder:_files -/" \
-					&& return 0
-				;;
-				(extract)
-					_arguments -s \
-					"--force[extract every paper again]" \
-					"--rebuild-index[build the keyword index again]" \
-					&& return 0
-				;;
-				(nodoi)
-					_arguments -s \
-					"--find[only entries containing this text]:text:" \
-					"--search[look up a DOI for each]" \
-					"--force[with --search, search entries not expected to have a DOI too]" \
-					"--json[print them as JSON]" \
-					&& return 0
-				;;
-				(no-doi-expected)
-					_arguments -s \
-					"--undo[take the mark off]" \
-					"*:PDF file:_files -g '*.pdf'" \
-					&& return 0
-				;;
-				(page)
-					_arguments -s \
-					":paper:_files -g '*.pdf'" \
-					"*:page number:" \
-					&& return 0
-				;;
-				(bibtex)
-					_arguments -s \
-					"*:file to reference:_files -g '*.pdf'" \
-					&& return 0
-				;;
-				(edit)
-					_arguments -s \
-					":file to edit:_files -g '*.pdf'" \
-					"*:field:(title= authors= editors= year= pages= journal= abbreviation= volume= issue= book_title= publisher= isbn= type= url=)" \
-					&& return 0
-				;;
-				(remove)
-					_arguments -s \
-					"*:file to reference:_files -g '*.pdf'" \
-					&& return 0
-				;;
-				(tag)
-					_arguments -s \
-					":opt:_files -g '*.pdf'" \
-					":file to tag:_files -g '*.pdf'" \
-					"*:tag:->tags" \
-					&& return 0
-					_files -g '*.pdf'
-					tag_dir=${mountpoint}/tag
-					for t in $tag_dir/*; do
-						compadd ${t:$((1 + ${#tag_dir}))}
-					done
-				;;
-				(untag)
-					_arguments -s \
-					":opt:_files -g '*.pdf'" \
-					":file to tag:_files -g '*.pdf'" \
-					"*:tag:->tags" \
-					&& return 0
-					_files -g '*.pdf'
-					tag_dir=${mountpoint}/tag
-					for t in $tag_dir/*; do
-						compadd ${t:$((1 + ${#tag_dir}))}
-					done
-				;;
-				(alias|different|authors)
-					_arguments -s \
-					"*:alias:->alias" \
-					&& return 0
-					author_dir=${mountpoint}/author
-					for a in $author_dir/*; do
-						compadd ${a:$((1 + ${#author_dir}))}
-					done
-				;;
-				(setup)
-					return 0
-				;;
-				(check)
-					return 0
-				;;
-				(agent-guidance)
-					return 0
-				;;
-				(service)
-					_arguments -s \
-					"1:action:(install show status remove)" \
-					&& return 0
-				;;
-				(mount)
-					_arguments '(-f --foreground)'{-f,--foreground}'[stay in the foreground]' \
-						'(-d --debug)'{-d,--debug}'[show each FUSE request]' \
-						'*-o[FUSE mount options]:options:' \
-						'1:mountpoint:_files -/'
-				;;
-				(unmount|umount)
-					_arguments '1:mountpoint:_files -/'
-				;;
-			esac
+# zsh completion for xlibris: the candidates come from xlibris itself
+# (xlibris completion zsh prints this), so they follow the version installed.
+_xlibris() {
+    local -a found values shown
+    local kind line
+    found=("${(@f)$(xlibris _complete zsh $CURRENT "${words[@]}" 2>/dev/null)}")
+    kind=${found[1]}
+    found=("${(@)found[2,-1]}")
+    if [[ $kind == *' eq' ]]; then
+        compset -P '*='
+        kind=${kind% eq}
+    fi
+    case $kind in
+        pdf) _files -g '*.(pdf|PDF)' ;;
+        file) _files ;;
+        dir) _files -/ ;;
+        words|words-nospace)
+            for line in "${found[@]}"; do
+                [[ -z $line ]] && continue
+                values+=("${line%%$'\t'*}")
+                if [[ $line == *$'\t'* ]]; then
+                    shown+=("${line%%$'\t'*}  -- ${line#*$'\t'}")
+                else
+                    shown+=("$line")
+                fi
+            done
+            (( ${#values} )) || return 1
+            if [[ $kind == words-nospace ]]; then
+                compadd -S '' -l -d shown -a values
+            else
+                compadd -l -d shown -a values
+            fi ;;
+        *) return 1 ;;
     esac
 }
+if [[ ${zsh_eval_context[-1]} == loadautofunc ]]; then
+    _xlibris "$@"
+else
+    compdef _xlibris xlibris
+fi

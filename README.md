@@ -19,6 +19,28 @@ Install
     pip install .
     xlibris setup
 
+### Completion in bash and zsh
+
+Tab completes xlibris's commands and options, the choices of options that
+have them, and from the library: tags, entries' stored names, people,
+journals, and `edit`'s fields and types. Where a PDF, file or folder is
+wanted it completes those. The candidates come from the xlibris
+installed, so the scripts need no update when xlibris changes; a Tab runs
+xlibris once, in about a tenth of a second, and reads the database without
+changing it.
+
+For zsh, add this to `~/.zshrc` after `compinit` (with oh-my-zsh, after
+the line that sources `oh-my-zsh.sh`):
+
+    source <(xlibris completion zsh)
+
+For bash, add this to `~/.bashrc`:
+
+    source <(xlibris completion bash)
+
+The same scripts are in `shell/zsh/_xlibris` (put it in a folder on
+`$fpath` instead, if you like) and `shell/bash/xlibris_completion`.
+
 Settings
 --------
 
@@ -534,8 +556,7 @@ an earlier xlibris crashed and left "Transport endpoint is not connected"
 behind, it unmounts that first. `-f` keeps it in the foreground and `-d`
 shows each FUSE request, for debugging; `-o allow_other` and other FUSE
 options are passed on. `shell/bash/bashrc` and `shell/zsh/zshrc` mount the
-library when a shell starts, and set `XLIBRIS_MOUNT`, which the completion
-scripts use.
+library when a shell starts, and set `XLIBRIS_MOUNT` to where it is.
 
 ### As a service (Linux)
 

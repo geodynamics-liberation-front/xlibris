@@ -8,6 +8,7 @@ import readline
 import sys
 import xlibris.command as cmd
 import xlibris.client as client
+import xlibris.completion as completion
 import xlibris
 import xlibris.interaction as interaction
 import xlibris.lookup as lookup
@@ -589,19 +590,8 @@ def print_setting_exception(e):
     sys.stderr.write("Please correct the problems or run:\n\t%s setup\nto start with the default settings\n"%sys.argv[0])
     sys.exit(2)
 
-if __name__ == "__main__":
-    # setup the interaction for the command module
-    cmd._interaction=interaction.TerminalInteraction()
-    # Set up the screen handler for logging
-    screen_handler=logging.StreamHandler()
-    screen_handler.setFormatter(formatter)
-    screen_handler.setLevel(logging.ERROR)
-
-    LOG.addHandler(screen_handler)
-    LOG.setLevel(logging.DEBUG)
-    xlibris.LOG.addHandler(screen_handler)
-    xlibris.LOG.setLevel(logging.DEBUG)
-
+def build_parser():
+    """xlibris's command line: its commands, their options and arguments"""
     rcfile=os.path.expanduser(os.path.join('~','.xlibrisrc.py'))
     parser = argparse.ArgumentParser('xlibris')
     parser.add_argument('--rc',required=False,help='The initalization file to use',default=rcfile)
@@ -1019,9 +1009,36 @@ if __name__ == "__main__":
         help='Print instructions for an AI agent using xlibris, with the existing tags')
     parser_guidance.set_defaults(cmd='agent-guidance',func=agent_guidance)
 
+    parser_completion = subparsers.add_parser('completion', help='Print the script for completion in bash or zsh',
+        description="Prints the script that completes xlibris's commands, options, tags, entries, people "
+                    "and journals as you type them.  For zsh, after compinit in ~/.zshrc: "
+                    "source <(xlibris completion zsh); for bash, in ~/.bashrc: "
+                    "source <(xlibris completion bash).  The candidates come from the xlibris installed, "
+                    "so the script needs no update when xlibris changes.")
+    parser_completion.add_argument('shell',choices=sorted(completion.SCRIPTS),help='bash or zsh')
+    parser_completion.set_defaults(cmd='completion',func=lambda args: sys.stdout.write(completion.SCRIPTS[args.shell]))
+
     parser_check = subparsers.add_parser('check', help='Checks the settings and directory structure')
     parser_check.set_defaults(cmd='check',func=check)
+    return parser
 
+if __name__ == "__main__":
+    # setup the interaction for the command module
+    cmd._interaction=interaction.TerminalInteraction()
+    # Set up the screen handler for logging
+    screen_handler=logging.StreamHandler()
+    screen_handler.setFormatter(formatter)
+    screen_handler.setLevel(logging.ERROR)
+
+    LOG.addHandler(screen_handler)
+    LOG.setLevel(logging.DEBUG)
+    xlibris.LOG.addHandler(screen_handler)
+    xlibris.LOG.setLevel(logging.DEBUG)
+
+    parser=build_parser()
+    # Run by the completion scripts on Tab, before the settings are read
+    if sys.argv[1:2]==['_complete']:
+        sys.exit(completion.main(parser,sys.argv[2:]))
     args=parser.parse_args()
 
     if args.verbose:
@@ -1032,7 +1049,7 @@ if __name__ == "__main__":
     if args.cmd == "setup":
         args.func(args)
         sys.exit(0)
-    elif args.cmd == "check":
+    elif args.cmd in ("check","completion"):
         args.func(args)
         sys.exit(0)
 
