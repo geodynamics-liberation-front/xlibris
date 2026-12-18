@@ -645,12 +645,14 @@ if __name__ == "__main__":
                     "surname on each paper.  Where a record disagrees with the library, it is reported "
                     "and nothing is changed.  Imports do this for each new paper.  With --check, asks "
                     "orcid.org about each ORCID the library has (one request a person) and reports "
-                    "one deprecated in favour of another, one with no record, and a record whose "
-                    "family name is none of the person's.")
+                    "one deprecated in favour of another, one with no record, a record whose name "
+                    "can't be the person's, and a record that names the person otherwise than the "
+                    "library does.")
     parser_orcid.add_argument('--backfill',action='store_true',help='Look up every paper in the library')
     parser_orcid.add_argument('--check',action='store_true',help="Ask orcid.org about the library's ORCIDs")
     parser_orcid.add_argument('--fix',action='store_true',
-        help='With --check, replace each deprecated ORCID by the one orcid.org says it is now')
+        help="With --check, replace each deprecated ORCID by the one orcid.org says it is now, and "
+             "give each person the name their ORCID record gives; papers keep the names they printed")
     parser_orcid.set_defaults(cmd='orcid',func=orcid)
 
     parser_authors = subparsers.add_parser('authors', help='Show authors: spellings, ORCIDs, papers',
