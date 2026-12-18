@@ -285,6 +285,10 @@ class ExportTests(WantTest):
         self.assertTrue(xwanted.citation(paper).startswith('One, Two & Three (2011)'))
 
     def test_markdown_shows_text_as_it_is(self):
+        self.want(note='For SolCx_1 *and* [SolKz]')
+        with mock.patch.object(xwanted, 'citation', return_value='Smith (2001), H_2O in *olivine*'):
+            _, text = self.export('markdown')
+        self.assertIn('- [ ] Smith (2001), H\\_2O in \\*olivine\\*\n  For SolCx\\_1 \\*and\\* \\[SolKz\\]\n', text)
         self.assertEqual(xwanted._md('a_b *c* [d] e|f <g>'), 'a\\_b \\*c\\* \\[d\\] e\\|f \\<g\\>')
 
     def test_held_version_is_named(self):
