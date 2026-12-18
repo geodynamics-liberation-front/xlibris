@@ -243,3 +243,7 @@ class SchemaTests(WantTest):
         db = xldb.XLibrisDB(db_file)
         self.assertEqual(db.get_wanted_urls(paper.id), [])
         self.assertEqual(xldb.schema_version(db_file), 8)
+
+    def test_the_command_offers_7(self):
+        from .test_agent_import import CommandLineTests as AgentCommandLine
+        self.assertIn('{3,4,5,6,7}', AgentCommandLine.script_help(self, 'downgrade'))

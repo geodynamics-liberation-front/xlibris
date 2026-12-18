@@ -940,12 +940,13 @@ if __name__ == "__main__":
     parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
-        description="Takes the library's database back to schema version 6, for an xlibris from before "
+        description="Takes the library's database back to schema version 7, for an xlibris from before "
+                    "the links and notes of wanted papers (they are dropped); 6, from before "
                     "entries were marked as not expected to have a DOI (the marks are dropped); 5, from before "
                     "ORCIDs and people who share a name; 4, from before recorded check settings; or 3, from "
                     "before entries without a DOI.  Refused while the library has what the older version "
                     "can't hold; a backup is made first.")
-    parser_downgrade.add_argument('version',type=int,choices=[3,4,5,6])
+    parser_downgrade.add_argument('version',type=int,choices=[3,4,5,6,7])
     parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',
