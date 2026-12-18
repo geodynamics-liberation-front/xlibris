@@ -34,6 +34,7 @@ _xlibris() {
 					bibtex\:Create\ BibTeX\ reference\ file \
 					edit\:Edit\ a\ document\'s\ fields \
 					nodoi\:List\ the\ entries\ without\ a\ DOI \
+					no-doi-expected\:Mark\ entries\ as\ not\ expected\ to\ have\ a\ DOI \
 					set-doi\:Give\ an\ entry\ without\ a\ DOI\ its\ DOI \
 					find-doi\:Look\ for\ the\ DOI\ of\ a\ title \
 					overrides\:List\ entries\ imported\ with\ other\ check\ settings \
@@ -71,6 +72,7 @@ _xlibris() {
 					"--manuscript-of[the PDF is the author manuscript of this DOI]:DOI:" \
 					"--no-doi[import as a document without a DOI]:kind:(thesis abstract poster slides report chapter lecture-notes manual article manuscript supplement other)" \
 					"--title[its title, as printed]:title:" \
+					"--no-doi-expected[it is not expected to have a DOI]" \
 					"*--author[an author, as Surname, Given]:author:" \
 					"--year[its year]:year:" \
 					"--in[where it was published or held]:name:" \
@@ -104,6 +106,20 @@ _xlibris() {
 					_arguments -s \
 					"--force[extract every paper again]" \
 					"--rebuild-index[build the keyword index again]" \
+					&& return 0
+				;;
+				(nodoi)
+					_arguments -s \
+					"--find[only entries containing this text]:text:" \
+					"--search[look up a DOI for each]" \
+					"--force[with --search, search entries not expected to have a DOI too]" \
+					"--json[print them as JSON]" \
+					&& return 0
+				;;
+				(no-doi-expected)
+					_arguments -s \
+					"--undo[take the mark off]" \
+					"*:PDF file:_files -g '*.pdf'" \
 					&& return 0
 				;;
 				(page)

@@ -47,7 +47,7 @@ def guess_source(s):
         raise ValueError("Unknow source '%s'" % s)
 
 NODOI_DETAILS=('title','authors','year','container','publisher','place','date','volume','issue',
-              'pages','degree','ids','url','supplement_of')
+              'pages','degree','ids','url','supplement_of','no_doi_expected')
 
 def import_nodoi(args):
     import xlibris.nodoi as xnodoi
@@ -64,7 +64,8 @@ def import_nodoi(args):
                                       container=args.container,publisher=args.publisher,place=args.place,
                                       date=args.date,volume=args.volume,issue=args.issue,pages=args.pages,
                                       degree=args.degree or 'phd',ids=args.ids,url=args.url,
-                                      supplement_of=args.supplement_of)
+                                      supplement_of=args.supplement_of,
+                                      doi_expected=not getattr(args,'no_doi_expected',False))
     except xnodoi.NoDoiError as e:
         sys.stderr.write('xlibris import --no-doi: %s\n'%e)
         sys.exit(2)
@@ -353,7 +354,17 @@ def page(args):
 
 def nodoi_report(args):
     import xlibris.nodoi as xnodoi
-    xnodoi.report(find=args.find,as_json=args.json)
+    if args.force and not args.search:
+        sys.stderr.write('--force is for --search.\n')
+        sys.exit(2)
+    if args.search:
+        xnodoi.search(find=args.find,force=args.force,as_json=args.json)
+    else:
+        xnodoi.report(find=args.find,as_json=args.json)
+
+def no_doi_expected(args):
+    import xlibris.nodoi as xnodoi
+    xnodoi.mark_doi_expected(args.source,expected=args.undo)
 
 def set_doi(args):
     import xlibris.nodoi as xnodoi
@@ -599,6 +610,8 @@ if __name__ == "__main__":
         help='A permanent identifier: handle:, urn:, isbn:, report: or abstract:, such as '
              'report:SAND92-1382 or "abstract:JpGU 2007 I128-P026"; no two entries can share one')
     nodoi_group.add_argument('--url',help='Where it was found')
+    nodoi_group.add_argument('--no-doi-expected',dest='no_doi_expected',action='store_true',
+        help='It is not expected to have a DOI, as lecture notes: xlibris nodoi --search leaves it out')
     nodoi_group.add_argument('--supplement-of',dest='supplement_of',metavar='DOI',
         help="For a supplement: its paper's DOI.  The paper need not be in the library")
     parser_import.add_argument('source',help='Document(s) to import.  -f file, -d DOI, -u url, -p PII, -t title', nargs='+')
@@ -752,10 +765,23 @@ if __name__ == "__main__":
 
     parser_nodoi = subparsers.add_parser('nodoi', help='List the entries without a DOI',
         description="Lists every entry without a DOI, with its kind, details, identifiers and tags, "
-                    "so they can be reviewed or looked up again.")
+                    "so they can be reviewed or looked up again.  With --search, looks up a DOI for each "
+                    "by its title, as find-doi does, and lists the works found, with an xlibris set-doi "
+                    "command for each that shares an author with the entry.  Entries marked with "
+                    "xlibris no-doi-expected are left out unless --force.")
     parser_nodoi.add_argument('--find',metavar='TEXT',help='Only entries whose title, authors or identifiers contain TEXT')
+    parser_nodoi.add_argument('--search',action='store_true',help='Look up a DOI for each, in CrossRef, OpenAlex and DataCite')
+    parser_nodoi.add_argument('--force',action='store_true',help='With --search, search entries not expected to have a DOI too')
     parser_nodoi.add_argument('--json',action='store_true',help='Print them as JSON')
     parser_nodoi.set_defaults(cmd='nodoi',func=nodoi_report)
+
+    parser_no_doi_expected = subparsers.add_parser('no-doi-expected', help='Mark entries as not expected to have a DOI',
+        description="Marks entries without a DOI, such as lecture notes or a workshop's abstracts, as not "
+                    "expected to have one, so that xlibris nodoi --search leaves them out.  --undo takes "
+                    "the mark off.")
+    parser_no_doi_expected.add_argument('source',nargs='+',help='The entries, by their stored names')
+    parser_no_doi_expected.add_argument('--undo',action='store_true',help='Take the mark off')
+    parser_no_doi_expected.set_defaults(cmd='no-doi-expected',func=no_doi_expected)
 
     parser_set_doi = subparsers.add_parser('set-doi', help='Give an entry without a DOI the DOI found for it',
         description="Turns an entry without a DOI into an ordinary entry for DOI, keeping its tags and "
@@ -825,11 +851,12 @@ if __name__ == "__main__":
     parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",
-        description="Takes the library's database back to schema version 5, for an xlibris from before "
+        description="Takes the library's database back to schema version 6, for an xlibris from before "
+                    "entries were marked as not expected to have a DOI (the marks are dropped); 5, from before "
                     "ORCIDs and people who share a name; 4, from before recorded check settings; or 3, from "
                     "before entries without a DOI.  Refused while the library has what the older version "
                     "can't hold; a backup is made first.")
-    parser_downgrade.add_argument('version',type=int,choices=[3,4,5])
+    parser_downgrade.add_argument('version',type=int,choices=[3,4,5,6])
     parser_downgrade.set_defaults(cmd='downgrade',func=downgrade)
 
     parser_mount = subparsers.add_parser('mount', help='Mount the xlibris filesystem',

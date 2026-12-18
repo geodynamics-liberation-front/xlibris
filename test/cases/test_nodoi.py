@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import sqlite3
 import tempfile
@@ -400,6 +401,120 @@ class ReportTests(NoDoiTest):
         self.assertEqual(nodoi.entries('nothing like it'), [])
 
 
+class DoiExpectedTests(NoDoiTest):
+    """Entries marked as not expected to have a DOI, and the search for the DOIs of the rest"""
+    def setUp(self):
+        super().setUp()
+        self.notes = self.import_kind('lecture-notes', doi_expected=False)
+        self.thesis = self.import_kind('thesis')
+        self.assertIsNotNone(self.notes, self.errors())
+
+    def search(self, found, **kw):
+        out = io.StringIO()
+        titles = []
+        with mock.patch.object(cmd, 'get_titled_articles',
+                               side_effect=lambda t: titles.append(t) or found.get(t, [])), \
+                mock.patch('sys.stderr', io.StringIO()):
+            results = nodoi.search(out=out, **kw)
+        return results, titles, out.getvalue()
+
+    def test_marked_at_import_and_reported(self):
+        self.assertTrue(self.settings.store.db.is_doi_not_expected(self.notes.id))
+        self.assertFalse(self.settings.store.db.is_doi_not_expected(self.thesis.id))
+        out = io.StringIO()
+        found = {e['filename']: e['doi_expected'] for e in nodoi.report(out=out)}
+        self.assertEqual(found, {self.notes.filename: False, self.thesis.filename: True})
+        self.assertEqual(out.getvalue().count('no DOI expected'), 1)
+
+    def test_mark_and_undo(self):
+        db = self.settings.store.db
+        self.assertEqual(nodoi.mark_doi_expected([self.thesis.filename]), 1)
+        self.assertTrue(db.is_doi_not_expected(self.thesis.id))
+        # Again changes nothing, and a path in the mount is taken by its name
+        self.assertEqual(nodoi.mark_doi_expected(['/somewhere/docs/' + self.thesis.filename]), 0)
+        self.assertEqual(nodoi.mark_doi_expected([self.thesis.filename, self.notes.filename], expected=True), 2)
+        self.assertFalse(db.is_doi_not_expected(self.thesis.id) or db.is_doi_not_expected(self.notes.id))
+        self.assertEqual(nodoi.mark_doi_expected([self.thesis.filename], expected=True), 0)
+
+    def test_only_entries_without_a_doi(self):
+        cmd.import_file(pdf(PROXY_PDF), PROXY_DOI)
+        stored = self.settings.store.get_article_by_doi(PROXY_DOI)
+        self.assertEqual(nodoi.mark_doi_expected([stored.filename, 'nothing.pdf']), 0)
+        self.assertIn('has a DOI: doi:%s' % PROXY_DOI, self.errors())
+        self.assertIn('Unable to find article for file nothing.pdf', self.errors())
+        self.assertFalse(self.query('SELECT * FROM doi_not_expected WHERE article_id=%d' % stored.id))
+
+    def test_removing_an_entry_drops_its_mark(self):
+        self.settings.store.remove_article(self.settings.store.get_article_by_filename(self.notes.filename))
+        self.assertEqual(self.query('SELECT * FROM doi_not_expected'), [])
+
+    def test_search_leaves_marked_entries_out(self):
+        from . import fixtures
+        work = fixtures.parse_fixture(PROXY_DOI)
+        title = KINDS['thesis'][1]['title']
+        results, titles, out = self.search({title: [work]})
+        self.assertEqual(titles, [title])
+        [(entry, [candidate])] = results
+        self.assertEqual((entry['filename'], candidate['doi'], candidate['shared_authors']),
+                         (self.thesis.filename, PROXY_DOI, []))
+        self.assertIn('no author in common', out)
+        self.assertNotIn('xlibris set-doi', out)
+        self.assertIn('Searched 1 entries; 0 have a work found with an author in common', out)
+        self.assertIn('Left out 1 entries not expected to have a DOI (--force searches them too)', out)
+        # Forced, the notes are searched too, and find nothing
+        results, titles, out = self.search({}, force=True)
+        self.assertEqual(sorted(titles), sorted([title, KINDS['lecture-notes'][1]['title']]))
+        self.assertIn('no work with a close title', out)
+        self.assertNotIn('Left out', out)
+
+    def test_search_gives_the_command_for_a_work_with_an_author_in_common(self):
+        from . import fixtures
+        work = fixtures.parse_fixture(PROXY_DOI)
+        # The thesis's author, written out, is one of the work's
+        work.authors[0].surname = 'Rüpke'
+        title = KINDS['thesis'][1]['title']
+        results, _, out = self.search({title: [work]}, find='rupke')
+        self.assertEqual(results[0][1][0]['shared_authors'], ['Rüpke'])
+        self.assertIn('      xlibris set-doi %s %s\n' % (shlex.quote(self.thesis.filename), PROXY_DOI), out)
+        self.assertIn('Searched 1 entries; 1 have', out)
+        # As JSON, only JSON is printed
+        results, _, out = self.search({title: [work]}, find='rupke', as_json=True)
+        [entry] = json.loads(out)
+        self.assertEqual((entry['filename'], entry['found'][0]['doi']), (self.thesis.filename, PROXY_DOI))
+
+    def test_set_twice_is_one_mark(self):
+        db = self.settings.store.db
+        db.set_doi_not_expected(self.thesis.id, '2026-12-17T10:00:00')
+        db.set_doi_not_expected(self.thesis.id, '2026-12-17T11:00:00')
+        self.assertEqual(self.query('SELECT marked_at FROM doi_not_expected WHERE article_id=%d' % self.thesis.id),
+                         [('2026-12-17T10:00:00',)])
+
+    def test_options_in_the_help(self):
+        from .test_agent_import import CommandLineTests as AgentCommandLine
+        script_help = AgentCommandLine.script_help
+        self.assertIn('--no-doi-expected', script_help(self, 'import'))
+        nodoi_help = script_help(self, 'nodoi')
+        self.assertIn('--search', nodoi_help)
+        self.assertIn('--force', nodoi_help)
+        self.assertIn('--undo', script_help(self, 'no-doi-expected'))
+
+    def test_command_line(self):
+        script = load_script()
+        def run(func, **kw):
+            try:
+                with mock.patch('sys.stderr', io.StringIO()) as err:
+                    func(argparse.Namespace(**kw))
+            except SystemExit as e:
+                return e.code, err.getvalue()
+            return 0, err.getvalue()
+        self.assertEqual(run(script.nodoi_report, find=None, search=False, force=True, json=False),
+                         (2, '--force is for --search.\n'))
+        self.assertEqual(run(script.no_doi_expected, source=[self.thesis.filename], undo=False)[0], 0)
+        self.assertTrue(self.settings.store.db.is_doi_not_expected(self.thesis.id))
+        self.assertEqual(run(script.no_doi_expected, source=[self.thesis.filename], undo=True)[0], 0)
+        self.assertFalse(self.settings.store.db.is_doi_not_expected(self.thesis.id))
+
+
 class CommandLineTests(NoDoiTest):
     def run_import(self, source, **kw):
         script = load_script()
@@ -422,6 +537,7 @@ class CommandLineTests(NoDoiTest):
         self.assertEqual(self.run_import(path, no_doi='report', **dict(details, year='nineteen')), 2)
         self.assertEqual(self.run_import(path, no_doi='report', doi=PROXY_DOI, **details), 2)
         self.assertEqual(self.run_import(path, title='Only with --no-doi'), 2)
+        self.assertEqual(self.run_import(path, no_doi_expected=True), 2)
         self.assertEqual(self.run_import(path, no_doi='report', **details), 0)
         self.assertEqual(len(self.rows()), 1)
 
@@ -508,7 +624,7 @@ class SchemaTests(unittest.TestCase):
         article.issue.journal = xlstore.Journal('Nature', 'Nat')
         article.authors.append(xlstore.Author('Mark', 'Jellinek'))
         store.store_article(article)
-        self.assertEqual(xldb.schema_version(self.db), 6)
+        self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
         self.assertTrue(xldb.downgrade(self.db, 3))
         self.assertEqual(xldb.schema_version(self.db), 3)
         version_3 = self.dump()
@@ -516,8 +632,8 @@ class SchemaTests(unittest.TestCase):
         self.assertFalse(any('orcid' in line or 'author_distinct' in line for line in version_3))
         # Opened by this xlibris again, it is upgraded, the rows unchanged
         xldb.XLibrisDB(self.db)
-        self.assertEqual(xldb.schema_version(self.db), 6)
-        new = ('identifier', 'check_setting', 'author')
+        self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
+        new = ('identifier', 'check_setting', 'author', 'doi_not_expected')
         self.assertEqual([l for l in self.dump() if not any(n in l for n in new)],
                          [l for l in version_3 if 'author' not in l])
         self.assertEqual([(r['given_name'], r['surname']) for r in xldb.XLibrisDB(self.db).get_all_author()],
@@ -531,12 +647,26 @@ class SchemaTests(unittest.TestCase):
         # A backup was made
         self.assertTrue([f for f in os.listdir(self.dir) if f.endswith('.bak')])
 
+    def test_to_6_drops_the_marks(self):
+        db = xldb.XLibrisDB(self.db)
+        db.set_doi_not_expected(1, '2026-12-17T10:00:00')
+        db.add_author('Bob', 'Smith')
+        db.add_author('Bob', 'Smith')
+        # Two people may share a name in 6, so that is no reason to refuse
+        self.assertTrue(xldb.downgrade(self.db, 6))
+        self.assertEqual(xldb.schema_version(self.db), 6)
+        self.assertFalse(any('doi_not_expected' in line for line in self.dump()))
+        self.assertIsNone(xldb.downgrade(self.db, 6))
+        # And up again, with no marks
+        self.assertFalse(xldb.XLibrisDB(self.db).is_doi_not_expected(1))
+        self.assertEqual(xldb.schema_version(self.db), 7)
+
     def test_refused_with_entries_without_a_doi(self):
         db = xldb.XLibrisDB(self.db)
         db.add_identifier(1, 'report', 'X-1', 'X1')
         with self.assertRaises(xldb.DowngradeError):
             xldb.downgrade(self.db, 3)
-        self.assertEqual(xldb.schema_version(self.db), 6)
+        self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
 
     def test_refused_with_the_newer_kinds(self):
         for kind in ('poster', 'slides', 'manual', 'other'):
@@ -558,7 +688,7 @@ class SchemaTests(unittest.TestCase):
         for version in (3, 4):
             with self.assertRaises(xldb.DowngradeError):
                 xldb.downgrade(self.db, version)
-        self.assertEqual(xldb.schema_version(self.db), 6)
+        self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
 
     def test_to_5_drops_orcids(self):
         db = xldb.XLibrisDB(self.db)
@@ -579,7 +709,7 @@ class SchemaTests(unittest.TestCase):
         db.add_author('Bob', 'Smith')
         with self.assertRaisesRegex(xldb.DowngradeError, 'Smith, Bob'):
             xldb.downgrade(self.db, 5)
-        self.assertEqual(xldb.schema_version(self.db), 6)
+        self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
         self.assertFalse([f for f in os.listdir(self.dir) if f.endswith('.bak')])
 
 
@@ -597,3 +727,19 @@ class FindDoiTests(NoDoiTest):
             out = io.StringIO()
             self.assertEqual(nodoi.find_doi('Nothing like it', as_json=True, out=out), [])
             self.assertEqual(json.loads(out.getvalue()), [])
+
+
+class ProgressTests(unittest.TestCase):
+    """What a command prints, such as JSON, is not mixed with its progress"""
+    def test_progress_goes_to_standard_error(self):
+        import xlibris.interaction as xinteraction
+        out, err = io.StringIO(), io.StringIO()
+        terminal = xinteraction.TerminalInteraction(out=out, err=err)
+        progress = terminal.event('Extracting metadata from CrossRef')
+        progress.start()
+        progress.progress(0.5)
+        progress.end()
+        self.assertEqual(out.getvalue(), '')
+        self.assertTrue(err.getvalue().startswith('Extracting metadata from CrossRef\n['))
+        # Not a terminal: no codes to hide the cursor
+        self.assertNotIn('\x1b', err.getvalue())

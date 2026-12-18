@@ -9,6 +9,10 @@ least one author must be on its first pages.  Other permanent identifiers
 can't share one.  Their stored names have nodoi-KEY where a DOI would be,
 KEY being from the PDF's SHA-256, and are not changed when details are
 corrected later.  `xlibris set-doi` turns one into an ordinary DOI entry.
+
+An entry can be marked as not expected to have a DOI, such as lecture notes
+or a workshop's abstracts: `xlibris nodoi --search`, which looks up a DOI
+for each entry, leaves those out unless forced.
 """
 import hashlib
 import json
@@ -16,6 +20,7 @@ import os
 import re
 import shlex
 import sys
+import time
 
 from unidecode import unidecode
 
@@ -215,7 +220,7 @@ def refusal(result):
 
 def import_document(f, kind, title, authors, year, container=None, publisher=None, place=None,
                     date=None, volume=None, issue=None, pages=None, degree='phd', ids=(), url=None,
-                    supplement_of=None):
+                    supplement_of=None, doi_expected=True):
     """
     Imports a PDF without a DOI, with the details given.  Returns the
     entry, or None when it was refused, after saying why.  Raises
@@ -310,6 +315,8 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
         return None
     for scheme, value, normalized in parsed:
         store.db.add_identifier(stored.id, scheme, value, normalized)
+    if not doi_expected:
+        store.db.set_doi_not_expected(stored.id, time.strftime('%Y-%m-%dT%H:%M:%S'))
     return stored
 
 
@@ -434,6 +441,7 @@ def entries(find=None):
             'identifiers': identifiers(article.id),
             'version_of': article.version_of,
             'tags': sorted(t.name for t in article.tags),
+            'doi_expected': not store.db.is_doi_not_expected(article.id),
         }
         if find:
             wanted = _fold(find)
@@ -465,8 +473,100 @@ def report(find=None, as_json=False, out=None):
             out.write('   %s\n' % ', '.join(e['identifiers']))
         if e['tags']:
             out.write('   tags: %s\n' % ', '.join(e['tags']))
+        if not e['doi_expected']:
+            out.write('   no DOI expected\n')
     out.write('%d entries without a DOI.\n' % len(found))
     return found
+
+
+def mark_doi_expected(filenames, expected=False):
+    """
+    Marks entries without a DOI as not expected to have one, or, with
+    expected, takes the mark off.  Returns the number changed; says why for
+    each file that is not such an entry.
+    """
+    out = _interaction()
+    store = settings.settings.store
+    changed = 0
+    for filename in filenames:
+        article = store.get_article_by_filename(os.path.basename(filename))
+        if article is None:
+            out.error('Unable to find article for file %s' % os.path.basename(filename))
+            continue
+        if article.doi:
+            out.error('%s has a DOI: doi:%s' % (article.filename, article.doi))
+            continue
+        marked = store.db.is_doi_not_expected(article.id)
+        if expected and marked:
+            store.db.del_doi_not_expected(article.id)
+            out.write('%s may have a DOI: xlibris nodoi --search looks for it\n' % article.filename)
+            changed += 1
+        elif not expected and not marked:
+            store.db.set_doi_not_expected(article.id, time.strftime('%Y-%m-%dT%H:%M:%S'))
+            out.write('%s is not expected to have a DOI\n' % article.filename)
+            changed += 1
+        else:
+            out.write('%s is %s already\n' % (article.filename, 'not marked' if expected else 'marked'))
+    return changed
+
+
+def _candidate(found, entry):
+    """A work found for an entry's title, as a dict, with the surnames it shares with the entry"""
+    from . import authors as xauthors
+    pub = found.get_earliest_publication()
+    surnames = [a.split(',')[0] for a in entry['authors']]
+    shared = [p.surname for p in found.authors if any(xauthors.same_surname(p.surname, s) for s in surnames)]
+    return {'doi': found.doi, 'type': found.type, 'title': found.title,
+            'authors': [p.surname for p in found.authors],
+            'year': int(pub.year) if pub and str(pub.year).isdigit() else None,
+            'in': found.issue.journal.title if found.issue and found.issue.journal else None,
+            'similarity': round(lookup.title_similarity(found.title, entry['title']), 2),
+            'shared_authors': shared}
+
+
+def search(find=None, force=False, as_json=False, out=None):
+    """
+    Looks up a DOI for each entry without one, by its title, as find-doi
+    does, leaving out those not expected to have one unless force.  Lists
+    the works found, and an xlibris set-doi command for each that shares
+    an author with the entry.  Returns [(entry, [candidate])] for the
+    entries searched.
+    """
+    from . import command
+    out = out or sys.stdout
+    found = entries(find)
+    searched = [e for e in found if force or e['doi_expected']]
+    left_out = len(found) - len(searched)
+    results = []
+    for n, e in enumerate(searched, 1):
+        sys.stderr.write('[%d/%d] %s\n' % (n, len(searched), e['filename']))
+        candidates = [_candidate(a, e) for a in command.get_titled_articles(e['title'])]
+        results.append((e, candidates))
+        if as_json:
+            continue
+        out.write('%s\n   %s, %s: %s (%s)\n' % (e['filename'], e['type'], e['year'], e['title'],
+                                                '; '.join(a.split(',')[0] for a in e['authors'])))
+        if not candidates:
+            out.write('   no work with a close title\n')
+        for c in candidates:
+            out.write('   doi:%s  %s (%s) %s [%s], in %s: title %.2f, %s\n'
+                      % (c['doi'], ', '.join(c['authors'][:4]), c['year'], c['title'], c['type'], c['in'],
+                         c['similarity'], 'authors in common: %s' % ', '.join(c['shared_authors'])
+                         if c['shared_authors'] else 'no author in common'))
+            if c['shared_authors']:
+                out.write('      xlibris set-doi %s %s\n' % (shlex.quote(e['filename']), c['doi']))
+        out.flush()
+    if as_json:
+        json.dump([dict(e, found=c) for e, c in results], out, ensure_ascii=False, indent=1)
+        out.write('\n')
+        return results
+    with_works = sum(1 for _, c in results if any(x['shared_authors'] for x in c))
+    out.write('Searched %d entries; %d have a work found with an author in common.  Run set-doi only for '
+              'the document itself: a paper published from a poster, abstract or thesis is another '
+              'work, to import on its own.\n' % (len(results), with_works))
+    if left_out:
+        out.write('Left out %d entries not expected to have a DOI (--force searches them too).\n' % left_out)
+    return results
 
 
 def find_doi(title, as_json=False, out=None):

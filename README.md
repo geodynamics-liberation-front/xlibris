@@ -127,6 +127,18 @@ title, authors or identifiers contain it. When a DOI turns up later,
 `xlibris set-doi FILE DOI` makes the entry an ordinary one, keeping its
 tags, if the DOI's record matches the PDF.
 
+`xlibris nodoi --search` looks for those DOIs: it searches each entry's
+title as `find-doi` does, and lists the works found, with the `xlibris
+set-doi` command for each that shares an author with the entry. Check
+that a work is the document itself before running it: a paper published
+from a poster, an abstract or a thesis is another work, to import on its
+own. Entries that will never have a DOI, such as lecture notes or a
+workshop's abstracts, can be marked so with `xlibris no-doi-expected
+FILE...` (`--undo` takes the mark off), or at import with
+`--no-doi-expected`; the search leaves them out, unless `--force`. Its
+requests are paced as any other, so a search of many entries takes a
+while.
+
 No file is stored twice: importing a PDF that is already in the library,
 with a DOI or without, only adds the tags, and says which entry it is.
 

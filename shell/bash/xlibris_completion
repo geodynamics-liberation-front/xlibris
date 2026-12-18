@@ -22,7 +22,7 @@ _xlibris()
 		fi
 	done
 
-    COMMANDS='agent-guidance alias assign authors bibtex different rename orcid downgrade edit extract find-doi nodoi overrides duplicates lint wanted merge placeholder page remove scans ocr search set-doi check import mount unmount umount service setup tag untag'
+    COMMANDS='agent-guidance alias assign authors bibtex different rename orcid downgrade edit extract find-doi nodoi no-doi-expected overrides duplicates lint wanted merge placeholder page remove scans ocr search set-doi check import mount unmount umount service setup tag untag'
 
     COMMON_OPTIONS='\
       -h --help\
@@ -34,7 +34,7 @@ _xlibris()
 		;;
       import)
 		if [[ "${cur}" == -* ]]; then
-			COMPREPLY=( $( compgen -W "--tag --doi --doi-printed --pdf-title --manuscript-of --no-doi --title --author --year --in --publisher --place --date --volume --issue --pages --degree --id --url --supplement-of -f -d -u -p -t" -- $cur ))
+			COMPREPLY=( $( compgen -W "--tag --doi --doi-printed --pdf-title --manuscript-of --no-doi --title --author --year --in --publisher --place --date --volume --issue --pages --degree --id --url --supplement-of --no-doi-expected -f -d -u -p -t" -- $cur ))
 		else
 			_filedir '@(pdf)'
 		fi
@@ -44,6 +44,16 @@ _xlibris()
         ;;
       extract)
         COMPREPLY=( $( compgen -W "--force --rebuild-index" -- $cur ))
+        ;;
+      nodoi)
+        COMPREPLY=( $( compgen -W "--find --search --force --json" -- $cur ))
+        ;;
+      no-doi-expected)
+		if [[ "${cur}" == -* ]]; then
+			COMPREPLY=( $( compgen -W "--undo" -- $cur ))
+		else
+			_filedir '@(pdf)'
+		fi
         ;;
       page)
         _filedir '@(pdf)'

@@ -41,7 +41,8 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # 5: the check_setting table
 # 6: author.orcid, author_article.placed_by, the author_distinct table, and
 #    authors who share a name (see downgrade)
-SCHEMA_VERSION=6
+# 7: the doi_not_expected table
+SCHEMA_VERSION=7
 # The kinds of entry that only schema 4 has: documents without a DOI
 SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement',
                 'poster','slides','manual','other')
@@ -106,7 +107,8 @@ def _to_5(conn):
 def downgrade(db,to_version=3):
     """
     Takes a database back to an older schema version, for an older xlibris:
-    to 5, from before ORCIDs and people who share a name (see _to_5); to 4,
+    to 6, from before entries were marked as expected to have no DOI: the
+    marks are dropped; to 5, from before ORCIDs and people who share a name (see _to_5); to 4,
     from before check settings were recorded: drops the check_setting table
     too; or to 3, from before entries without a DOI: drops the identifier
     table too.  Refused while the library has what only the newer schema
@@ -114,16 +116,16 @@ def downgrade(db,to_version=3):
     <db>.<time>.bak.  Returns the backup, or None when it is at that
     version already.
     """
-    if to_version not in (3,4,5):
-        raise DowngradeError('Only a downgrade to schema version 3, 4 or 5 is possible')
+    if to_version not in (3,4,5,6):
+        raise DowngradeError('Only a downgrade to schema version 3, 4, 5 or 6 is possible')
     found=schema_version(db)
     if found<=to_version:
         return None
-    if found not in (4,5,6):
-        raise DowngradeError('%s is at schema version %d, not 4, 5 or 6'%(db,found))
+    if found not in (4,5,6,7):
+        raise DowngradeError('%s is at schema version %d, not 4, 5, 6 or 7'%(db,found))
     conn=sqlite3.connect(db)
     try:
-        if found==6:
+        if found>=6 and to_version<=5:
             _check_5(conn)
         if found>=5 and to_version<5:
             recorded=conn.execute('SELECT a.filename FROM check_setting c LEFT JOIN article a '
@@ -144,7 +146,9 @@ def downgrade(db,to_version=3):
                                      %(len(rows),', '.join(r[0] for r in rows)))
         backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
         shutil.copy2(db,backup)
-        if found==6:
+        if found==7:
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS doi_not_expected; PRAGMA user_version=6; COMMIT;')
+        if found>=6 and to_version<=5:
             _to_5(conn)
         if to_version<=4:
             conn.executescript('BEGIN; DROP TABLE IF EXISTS check_setting; PRAGMA user_version=4; COMMIT;')
@@ -251,6 +255,11 @@ class XLibrisDB(Database):
                           ('checked_at','TEXT NOT NULL'),
                           ('settings','TEXT NOT NULL'),
                           ('scores','TEXT NOT NULL')],
+        # Entries without a DOI that the operator expects never to have one,
+        # such as lecture notes: xlibris nodoi --search leaves them out
+        'doi_not_expected': [('article_id','INTEGER NOT NULL'),
+                             ('marked_at','TEXT NOT NULL'),
+                             ('UNIQUE','(article_id)')],
         'tag': [('id','INTEGER PRIMARY KEY'),
                 ('name','TEXT UNIQUE')],
         'article_tag': [('article_id','INTEGER'),
@@ -316,6 +325,17 @@ class XLibrisDB(Database):
         return self._update('identifier',{'article_id':to_article_id},{'article_id':from_article_id})
     def del_identifiers(self,article_id):
         self._delete('identifier',{'article_id':article_id})
+
+#
+# DOI Not Expected Methods
+#
+    def set_doi_not_expected(self,article_id,marked_at):
+        if not self.is_doi_not_expected(article_id):
+            self._insert('doi_not_expected',[article_id,marked_at])
+    def del_doi_not_expected(self,article_id):
+        self._delete('doi_not_expected',{'article_id':article_id})
+    def is_doi_not_expected(self,article_id):
+        return self._get_row('doi_not_expected',equal={'article_id':article_id}) is not None
 
 #
 # Check Setting Methods

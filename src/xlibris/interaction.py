@@ -7,7 +7,7 @@ import select
 from . import settings
 import sys
 import time
-from subprocess import call,Popen
+from subprocess import Popen
 from . import LOG
 
 PROXY='__proxy__'
@@ -21,14 +21,23 @@ class NullProgress(object):
         pass
 
 class TerminalProgress(object):
-    def __init__(self,width=80,out=sys.stdout):
+    """
+    A progress bar on out, which is standard error, so that what a command
+    prints, such as JSON, is not mixed with it
+    """
+    def __init__(self,width=80,out=sys.stderr):
         self.width=int(width)-2
         self.out=out
         self._val=-2
         self._step=1
 
+    def _cursor(self,shown):
+        # Written to out, not by setterm to standard output
+        if getattr(self.out,'isatty',lambda: False)():
+            self.out.write('\x1b[?25h' if shown else '\x1b[?25l')
+
     def start(self):
-        call(['setterm','-cursor','off'])
+        self._cursor(False)
         self.out.write('[')
         self.out.write(' '*self.width)
         self.out.write(']')
@@ -36,7 +45,8 @@ class TerminalProgress(object):
 
     def end(self):
         self.out.write('\n')
-        call(['setterm','-cursor','on'])
+        self._cursor(True)
+        self.out.flush()
 
     def progress(self,amt=None):
         if amt==None:
@@ -89,8 +99,10 @@ class TerminalInteraction(object):
         return False
 
     def event(self,event):
-        self.output.write("%s\n" % event )
-        return TerminalProgress(out=self.output)
+        """Says what is being done, and returns its progress bar: both on standard error"""
+        self.err.write("%s\n" % event )
+        self.err.flush()
+        return TerminalProgress(out=self.err)
 
     def edit_file(self,f):
         try:
