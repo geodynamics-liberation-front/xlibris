@@ -267,9 +267,11 @@ goes through the list, or the papers tagged or named:
         The interplate domain
       1) https://hal.science/hal-01623155
       2) https://doi.org/10.1016/j.pepi.2017.05.008
-    Number to open in your browser, [Enter] for the next paper, x to take it off the list, q to stop:
+    Press a number to open it in your browser, Enter for the next paper, x to take it off the list, q to stop:
 
-A number opens that link in your browser, and the PDF you download there,
+Each is one key, without Enter. Up to nine links are shown at a time;
+with more, the Up and Down arrows show the others. A number opens that
+link in your browser, and the PDF you download there,
 once it arrives in your downloads folder, is imported in place of the
 placeholder, if it is the paper. If it isn't, or none arrives, the links
 are shown again. `x` takes the paper off the list, as `unwant` does. A

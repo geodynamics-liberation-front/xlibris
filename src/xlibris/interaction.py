@@ -68,6 +68,36 @@ class TerminalProgress(object):
             self.out.flush()
             self._val=val
     
+# Escape sequences of the arrow keys a terminal sends
+ARROWS = {b'[A': 'up', b'OA': 'up', b'[B': 'down', b'OB': 'down'}
+
+
+def read_key(fd):
+    """
+    One key pressed on the terminal fd, without Enter: 'enter', 'up',
+    'down', 'escape', or the character typed, in lower case.  Ctrl-C still
+    stops the command.
+    """
+    import termios
+    import tty
+    old = termios.tcgetattr(fd)
+    try:
+        # TCSANOW keeps a key typed ahead, which the default would discard
+        tty.setcbreak(fd, termios.TCSANOW)
+        ch = os.read(fd, 1)
+        if ch == b'\x1b':
+            # An arrow's sequence follows at once; Escape alone has none
+            seq = b''
+            while len(seq) < 2 and select.select([fd], [], [], 0.05)[0]:
+                seq += os.read(fd, 1)
+            return ARROWS.get(seq, 'escape')
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+    if ch in (b'\n', b'\r'):
+        return 'enter'
+    return ch.decode('utf-8', 'replace').lower()
+
+
 class TerminalInteraction(object):
     def __init__(self,out=sys.stdout,err=sys.stderr):
         self.output=out
@@ -87,6 +117,24 @@ class TerminalInteraction(object):
 
     def read(self,s=''):
         return input(s)
+
+    def read_key(self,s=''):
+        """
+        One key, as read_key gives it, after the prompt s.  When standard
+        input isn't a terminal, a line is read instead: empty for 'enter',
+        or 'up' and 'down' typed out.
+        """
+        try:
+            terminal=sys.stdin.isatty()
+        except (AttributeError,ValueError):
+            terminal=False
+        if not terminal:
+            line=self.read(s).strip().lower()
+            return line or 'enter'
+        self.write(s)
+        key=read_key(sys.stdin.fileno())
+        self.write('%s\n'%('' if key=='enter' else key))
+        return key
 
     def input_ready(self,timeout):
         """Waits up to timeout seconds; True if a line can be read"""

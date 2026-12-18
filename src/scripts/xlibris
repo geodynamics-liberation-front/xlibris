@@ -919,9 +919,9 @@ if __name__ == "__main__":
 
     parser_fetch = subparsers.add_parser('fetch', help='Download the wanted papers one by one',
         description="Goes through the papers held only as a placeholder: shows each one's links, "
-                    "numbered; type a number to open that link in your browser, and the PDF downloaded "
-                    "from it is imported in place of the placeholder.  [Enter] goes on to the next "
-                    "paper, x takes it off the list (as xlibris unwant), q stops.  A paper imported "
+                    "numbered, nine at a time (the Up and Down arrows show others); press a number to open "
+                    "that link in your browser, and the PDF downloaded from it is imported in place of the "
+                    "placeholder.  Enter goes on to the next paper, x takes it off the list (as xlibris unwant), q stops.  A paper imported "
                     "meanwhile, as by xlibris watch, is passed over.")
     parser_fetch.add_argument('source',nargs='*',help='Only these papers, by stored name or DOI')
     parser_fetch.add_argument('--tag',dest='tags',action='append',metavar='TAG',

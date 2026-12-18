@@ -281,6 +281,10 @@ def _chosen(entries, names, tags):
     return entries
 
 
+# The most links fetch shows at once, each opened by one key, 1 to 9
+PAGE = 9
+
+
 def fetch(names=(), tags=(), move=False, terminal=None, out=None):
     """
     Goes through the wanted papers, or those named or tagged: shows each
@@ -303,31 +307,40 @@ def fetch(names=(), tags=(), move=False, terminal=None, out=None):
             out.write('\n[%d/%d] %s is no longer on the list.\n' % (n, len(entries), article.filename))
             continue
         options = links(article)
+        pages = (len(options) + PAGE - 1) // PAGE
+        page = 0
         note = settings.settings.store.db.get_wanted_note(article.id)
         done = False
         while not done:
+            shown = options[page * PAGE:(page + 1) * PAGE]
             out.write('\n[%d/%d] %s\n    %s%s\n' % (n, len(entries), article.filename, article.title,
                                                    ' (%s)' % _year(article) if _year(article) else ''))
             if note:
                 out.write('    %s\n' % note)
-            for i, url in enumerate(options, 1):
+            for i, url in enumerate(shown, 1):
                 out.write('  %d) %s\n' % (i, url))
+            if pages > 1:
+                out.write('  links %d-%d of %d: Up and Down arrows show the others\n'
+                          % (page * PAGE + 1, page * PAGE + len(shown), len(options)))
             out.flush()
-            answer = terminal.read('Number to open in your browser, [Enter] for the next paper, '
-                                   'x to take it off the list, q to stop: ').strip()
-            if answer.lower() == 'q':
+            key = terminal.read_key('Press a number to open it in your browser, Enter for the next paper, '
+                                    'x to take it off the list, q to stop: ')
+            if key == 'q':
                 passed.extend(a.filename for a in entries[n - 1:] if still_wanted(a))
                 return _summary(out, got, passed)
-            if answer.lower() == 'x':
+            if key == 'x':
                 unwant([article.filename], out=_Writer(out))
                 break
-            if answer == '':
+            if key == 'enter':
                 passed.append(article.filename)
                 break
-            if not answer.isdigit() or not 1 <= int(answer) <= len(options):
-                out.write('Give a number from 1 to %d.\n' % len(options))
+            if key in ('up', 'down'):
+                page = (page + (1 if key == 'down' else -1)) % pages
                 continue
-            pdf = terminal.download_in_browser(options[int(answer) - 1])
+            if not key.isdigit() or not 1 <= int(key) <= len(shown):
+                out.write('Press a number from 1 to %d.\n' % len(shown))
+                continue
+            pdf = terminal.download_in_browser(shown[int(key) - 1])
             if pdf is None:
                 continue
             before = len(command.imported)
@@ -338,7 +351,7 @@ def fetch(names=(), tags=(), move=False, terminal=None, out=None):
                 got.append(article.filename)
                 done = True
             else:
-                out.write('%s was not imported for it; choose a link again, or [Enter] for the next paper.\n'
+                out.write('%s was not imported for it; choose a link again, or Enter for the next paper.\n'
                           % os.path.basename(pdf))
     return _summary(out, got, passed)
 

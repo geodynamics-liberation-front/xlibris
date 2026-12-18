@@ -2,7 +2,9 @@
 import argparse
 import io
 import os
+import select
 import shutil
+import unittest
 from unittest import mock
 
 from .test_agent_import import load_script, OTHER_DOI, PROXY_DOI
@@ -23,8 +25,8 @@ class FakeTerminal(object):
         self.downloads = list(downloads)
         self.opened = []
 
-    def read(self, prompt=''):
-        return self.answers.pop(0)
+    def read_key(self, prompt=''):
+        return self.answers.pop(0) or 'enter'
 
     def download_in_browser(self, url):
         self.opened.append(url)
@@ -155,6 +157,31 @@ class FetchTests(WantTest):
         # The download is kept, without --move
         self.assertTrue(os.path.exists(download))
 
+    def test_more_than_nine_links_are_shown_nine_at_a_time(self):
+        urls = tuple('https://example.org/%d' % i for i in range(1, 12))
+        self.want(urls=urls)
+        download = self.copy()
+        terminal, got, passed, out = self.fetch(['down', '3', 'up', 'down', '1'], [None, download])
+        # 12 links: 1-9, then 10-12; the third of those is the doi.org link
+        self.assertIn('  9) https://example.org/9\n  links 1-9 of 12: Up and Down arrows show the others\n', out)
+        self.assertIn('  1) https://example.org/10\n  2) https://example.org/11\n  3) https://doi.org/%s\n'
+                      '  links 10-12 of 12' % PROXY_DOI, out)
+        self.assertNotIn('  10) ', out)
+        self.assertEqual(terminal.opened, ['https://doi.org/' + PROXY_DOI, 'https://example.org/10'])
+        self.assertEqual(len(got), 1)
+
+    def test_up_from_the_first_page_is_the_last(self):
+        self.want(urls=tuple('https://example.org/%d' % i for i in range(1, 12)))
+        terminal, _, _, out = self.fetch(['up', '3', ''], [None])
+        self.assertEqual(terminal.opened, ['https://doi.org/' + PROXY_DOI])
+        self.assertIn('Press a number from 1 to 3.', self.fetch(['down', '4', ''], [])[3])
+
+    def test_one_page_has_no_pages(self):
+        self.want()
+        terminal, _, _, out = self.fetch(['down', ''], [])
+        self.assertNotIn('links 1-', out)
+        self.assertEqual(out.count('  1) %s' % FREE), 2)
+
     def test_move_deletes_the_download(self):
         self.want()
         download = self.copy()
@@ -167,7 +194,7 @@ class FetchTests(WantTest):
         other = os.path.join(self.settings.download_dir, 'other.pdf')
         shutil.move(xpdf.simple_pdf(['Another paper altogether', 'by somebody else entirely'] * 20), other)
         terminal, got, passed, out = self.fetch(['z', '9', '1', '1', ''], [None, other])
-        self.assertIn('Give a number from 1 to 2.', out)
+        self.assertIn('Press a number from 1 to 2.', out)
         self.assertIn('other.pdf was not imported for it; choose a link again', out)
         self.assertEqual(terminal.opened, [FREE, FREE])
         self.assertEqual((got, passed), ([], [paper.filename]))
@@ -379,15 +406,14 @@ class UnwantTests(WantTest):
         self.want()
         self.want(OTHER_DOI, urls=(), note=None)
         first, second = xwanted.find()
-        test = self
 
         class Changer(FakeTerminal):
-            def read(inner, prompt=''):
+            def read_key(inner, prompt=''):
                 if not inner.answers:
                     raise AssertionError('asked again')
                 if len(inner.answers) == len(answers):
                     change(second)
-                return inner.answers.pop(0)
+                return inner.answers.pop(0) or 'enter'
         out = io.StringIO()
         got, passed = xwanted.fetch(terminal=Changer(answers, []), out=out)
         return first, second, passed, out.getvalue()
@@ -420,3 +446,68 @@ class UnwantTests(WantTest):
         code, out = self.run_script('unwant', source=[paper.filename])
         self.assertEqual(code, 0)
         self.assertTrue(self.settings.store.db.is_not_wanted(paper.id))
+
+
+class ReadKeyTests(unittest.TestCase):
+    """One key, read from a terminal without Enter"""
+    def read_key(self, fd):
+        """read_key(fd), failing rather than waiting for ever when the key is lost"""
+        import threading
+        import xlibris.interaction as xinteraction
+        found = []
+        reader = threading.Thread(target=lambda: found.append(xinteraction.read_key(fd)), daemon=True)
+        reader.start()
+        reader.join(2)
+        if not found:
+            self.fail('no key read')
+        return found[0]
+
+    def keys(self, typed):
+        import tty
+        main, side = os.openpty()
+        self.addCleanup(os.close, main)
+        self.addCleanup(os.close, side)
+        # Keys typed ahead reach a reader only in single-key mode
+        tty.setcbreak(side)
+        os.write(main, typed)
+        found = []
+        while select.select([side], [], [], 0.1)[0]:
+            found.append(self.read_key(side))
+        return found
+
+    def test_a_key_typed_ahead_is_kept(self):
+        main, side = os.openpty()
+        self.addCleanup(os.close, main)
+        self.addCleanup(os.close, side)
+        import tty
+        tty.setcbreak(side)
+        os.write(main, b'5')
+        self.assertEqual(self.read_key(side), '5')
+
+    def test_keys(self):
+        self.assertEqual(self.keys(b'3'), ['3'])
+        self.assertEqual(self.keys(b'\n'), ['enter'])
+        self.assertEqual(self.keys(b'X'), ['x'])
+        self.assertEqual(self.keys(b'\x1b[A'), ['up'])
+        self.assertEqual(self.keys(b'\x1bOB'), ['down'])
+        self.assertEqual(self.keys(b'\x1b'), ['escape'])
+        self.assertEqual(self.keys(b'2\x1b[B'), ['2', 'down'])
+
+    def test_the_terminal_is_left_as_it_was(self):
+        import termios
+        main, side = os.openpty()
+        self.addCleanup(os.close, main)
+        self.addCleanup(os.close, side)
+        import threading
+        before = termios.tcgetattr(side)
+        # Typed once the key is being waited for
+        threading.Timer(0.2, os.write, (main, b'1')).start()
+        self.assertEqual(self.read_key(side), '1')
+        self.assertEqual(termios.tcgetattr(side), before)
+
+    def test_a_line_when_not_a_terminal(self):
+        import xlibris.interaction as xinteraction
+        terminal = xinteraction.TerminalInteraction(out=io.StringIO(), err=io.StringIO())
+        for line, key in (('', 'enter'), ('  3 ', '3'), ('Down', 'down')):
+            with mock.patch('sys.stdin', io.StringIO(line + '\n')), mock.patch('builtins.input', return_value=line):
+                self.assertEqual(terminal.read_key('? '), key)
