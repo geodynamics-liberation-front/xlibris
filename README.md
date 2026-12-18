@@ -290,9 +290,11 @@ now removes its old file itself.
 
 Lint lists authors too (`--fix` never changes them): people who may be
 one person, each group with the `xlibris alias` command that would join
-them under the most fully written name, to run once you have checked
-they are one; and papers placed with one of several people of a name by
-a guess.  See below.
+them under the name of the one with an ORCID, if only one has, or else
+the most fully written name, to run once you have checked they are one;
+and papers placed with one of several people of a name by a guess.
+Surnames are compared ignoring case and accents, with umlauts written
+out or not: `Rüpke` may be `Ruepke` or `Rupke`.  See below.
 
 ### Authors, people and ORCIDs
 
@@ -332,8 +334,9 @@ with the paper's other authors; otherwise a guess, the one with most
 papers, which lint lists.  Two authors of one paper are always different
 people.  An author typed for an import without a DOI, whose name nobody
 in the library has exactly, is placed with the one person whose name it
-may be (the same surname, ignoring case and accents, and given names that
-agree, as `Quill, Dana` and `Quill, Dana Q.`), and the import says so;
+may be (the same surname, ignoring case and accents, with umlauts
+written out or not, and given names that agree, as `Quill, Dana` and
+`Quill, Dana Q.`), and the import says so;
 with several such people, or none, they are a new person.
 
 What you decide, each undone the same way:

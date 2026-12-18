@@ -57,6 +57,10 @@ def source_rank(source):
     return ORCID_SOURCES.index(source) if source in ORCID_SOURCES else len(ORCID_SOURCES)
 
 
+# Umlauts as German writes them out: Müller and Mueller are one name
+_SPELLED_OUT = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss'})
+
+
 def fold(text):
     """Lower case, without accents or anything but letters and spaces"""
     text = unicodedata.normalize('NFKD', text or '')
@@ -64,13 +68,23 @@ def fold(text):
     return re.sub(r'[^a-z ]+', ' ', text)
 
 
-def given_parts(given_name):
+def surname_keys(surname):
+    """
+    A surname as it is compared: folded (fold) and run together, with its
+    umlauts dropped to their letter (Rupke) and written out (Ruepke), so
+    that Rüpke is either, and Ruepke and Rupke aren't one
+    """
+    return {''.join(fold(surname).split()), ''.join(fold((surname or '').translate(_SPELLED_OUT)).split())}
+
+
+def given_parts(given_name, spelled_out=False):
     """
     A given name's parts, as words or initials: 'Dave A.' -> ['dave', 'a'].
     Capitals run together, as some records give initials ('PJ'), are
-    initials each.
+    initials each.  spelled_out: umlauts written out (Jörg as joerg).
     """
     parts = []
+    given_name = (given_name or '').translate(_SPELLED_OUT) if spelled_out else given_name
     text = unicodedata.normalize('NFKD', given_name or '')
     text = ''.join(c for c in text if not unicodedata.combining(c))
     for word in re.findall(r'[A-Za-z]+', text):
@@ -87,9 +101,13 @@ def given_names_agree(a, b):
     agrees with the other's in turn, a word with the same word, an initial
     with a word starting with it.  'Dave A.' and 'D. A.' agree, 'Paul J.'
     and 'P.' agree, 'Paul' and 'Peter' don't.  An empty given name agrees
-    with none, as it says too little.
+    with none, as it says too little.  Umlauts may be written out: Jörg and
+    Joerg agree.
     """
-    pa, pb = given_parts(a), given_parts(b)
+    return any(_parts_agree(given_parts(a, s), given_parts(b, s)) for s in (False, True))
+
+
+def _parts_agree(pa, pb):
     if not pa or not pb:
         return False
     for x, y in zip(pa, pb):
@@ -102,7 +120,7 @@ def given_names_agree(a, b):
 
 
 def same_surname(a, b):
-    return ''.join(fold(a).split()) == ''.join(fold(b).split())
+    return bool(surname_keys(a) & surname_keys(b))
 
 
 # The operator's decisions, and what they look at first.  Each takes the
@@ -334,7 +352,6 @@ def _quote(text):
 
 # Comparing a name an ORCID record gives with the library's
 
-_SPELLED_OUT = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss'})
 
 
 def _words(text, spelled_out):
@@ -407,9 +424,9 @@ def describe(store, person_id, out):
 
 
 def people_with_surname(store, surname):
-    key = ''.join(fold(surname).split())
+    keys = surname_keys(surname)
     return sorted({store.person_id(r['id']) for r in store.db.get_all_author()
-                   if ''.join(fold(r['surname']).split()) == key})
+                   if surname_keys(r['surname']) & keys})
 
 
 # What lint reports of authors
@@ -417,21 +434,26 @@ def people_with_surname(store, surname):
 def similar(store, ignore_affirmed=False):
     """
     Pairs of people who may be one: the same surname, ignoring case and
-    accents, and given names that agree (given_names_agree), in any of
-    their spellings.  Left out: pairs with different ORCIDs, authors of one
-    paper, and, unless ignore_affirmed, pairs affirmed different.  Returns
-    [(a, b, affirmed)].
+    accents, with umlauts written out or not (surname_keys), and given
+    names that agree (given_names_agree), in any of their spellings.  Left
+    out: pairs with different ORCIDs, authors of one paper, and, unless
+    ignore_affirmed, pairs affirmed different.  Returns [(a, b, affirmed)].
     """
     by_surname = {}
     for row in store.db.get_all_author():
         pid = row['id'] if row['alias_to'] in (None, '') else row['alias_to']
-        by_surname.setdefault(''.join(fold(row['surname']).split()), {}).setdefault(pid, set()).add(
-            row['given_name'] or '')
+        for key in surname_keys(row['surname']):
+            by_surname.setdefault(key, {}).setdefault(pid, set()).add(row['given_name'] or '')
     pairs = []
+    seen = set()
     for people in by_surname.values():
         ids = sorted(people)
         for i, a in enumerate(ids):
             for b in ids[i + 1:]:
+                # A pair may share both keys
+                if (a, b) in seen:
+                    continue
+                seen.add((a, b))
                 if not any(given_names_agree(x, y) for x in people[a] for y in people[b]):
                     continue
                 ra, rb = store.db.get_author(a), store.db.get_author(b)
@@ -450,16 +472,16 @@ def similar_person(store, given, surname, used=()):
     """
     The one person a typed name, such as an import without a DOI is given,
     may be, when nobody in the library has exactly that name: the same
-    surname, ignoring case and accents, and given names that agree
+    surname, ignoring case and accents (surname_keys), and given names that agree
     (given_names_agree) with one of their spellings.  None when there is no
     such person or several.  used: people already on the paper.
     """
     if not given or store.db.get_authors_by_name(given, surname):
         return None
-    key = ''.join(fold(surname).split())
+    keys = surname_keys(surname)
     found = set()
     for row in store.db.get_all_author():
-        if ''.join(fold(row['surname']).split()) == key and given_names_agree(given, row['given_name'] or ''):
+        if surname_keys(row['surname']) & keys and given_names_agree(given, row['given_name'] or ''):
             found.add(store.person_id(row['id']))
     found -= set(used)
     return found.pop() if len(found) == 1 else None
@@ -484,8 +506,9 @@ def mount_name(store, person_id):
 def alias_command(store, group):
     """
     The command that joins a group of people who may be one, under the
-    most fully written name, or None and why not, when two of them can't
-    be one person
+    name of the one with an ORCID, if only one has, or else the most fully
+    written name; or None and why not, when two of them can't be one
+    person
     """
     import shlex
     for i, a in enumerate(group):
@@ -493,7 +516,9 @@ def alias_command(store, group):
             why = why_different(store, a, b)
             if why:
                 return None, '%s and %s are not one person: %s' % (handle(store, a), handle(store, b), why)
-    dest = max(group, key=lambda p: _fullness(store, p))
+    # The one with an ORCID, whose record is their own word on their name
+    with_orcid = [p for p in group if store.db.get_author(p)['orcid']]
+    dest = with_orcid[0] if len(with_orcid) == 1 else max(group, key=lambda p: _fullness(store, p))
     names = [mount_name(store, p) for p in group if p != dest] + [mount_name(store, dest)]
     return 'xlibris alias ' + ' '.join(shlex.quote(n) for n in names), None
 

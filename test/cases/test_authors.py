@@ -46,7 +46,8 @@ class NameTests(unittest.TestCase):
     def test_given_names_agree(self):
         agree = [('Dana Q.', 'D. Q.'), ('Dana Q.', 'D.'), ('DQ', 'Dana Q.'), ('Dana Q', 'Dana Q.'),
                  ('Léa', 'Lea')]
-        differ = [('Dana', 'Dora'), ('D. Q.', 'D. R.'), ('', 'D.')]
+        agree += [('Jörg', 'Joerg'), ('Jörg', 'Jorg')]
+        differ = [('Dana', 'Dora'), ('D. Q.', 'D. R.'), ('', 'D.'), ('Joerg', 'Jorg')]
         for a, b in agree:
             self.assertTrue(xauthors.given_names_agree(a, b), (a, b))
         for a, b in differ:
@@ -275,6 +276,45 @@ class DecisionTests(StoreTest):
         self.assertEqual(names[-1], "O'Quill, Dana #%d" % self.people('Dana', "O'Quill")[0])
         xauthors.alias(self.store, names[:-1], names[-1])
         self.assertEqual(len(xauthors.people_with_surname(self.store, "O'Quill")), 1)
+
+    def test_the_alias_command_joins_under_the_orcid_holder(self):
+        self.paper(person('Lars', 'Ruepke', ORCID_A))
+        self.paper(person('Lars H.', 'Ruepke'))
+        holder, other = self.people('Lars', 'Ruepke')[0], self.people('Lars H.', 'Ruepke')[0]
+        command, _ = xauthors.alias_command(self.store, [holder, other])
+        self.assertEqual(command, "xlibris alias 'Ruepke, Lars H. #%d' 'Ruepke, Lars #%d'" % (other, holder))
+        # With two holders, they are two people; with none, the fullest name
+        self.paper(person('L.', 'Ruepke'))
+        d = self.people('L.', 'Ruepke')[0]
+        command, _ = xauthors.alias_command(self.store, [other, d])
+        self.assertTrue(command.endswith("'Ruepke, Lars H. #%d'" % other), command)
+
+    def test_umlauts_written_out_or_not(self):
+        self.paper(person('Lars H.', 'Rüpke'))
+        self.paper(person('L.', 'Ruepke'))
+        self.paper(person('Lars', 'Rupke'))
+        self.paper(person('Jörg', 'Weiß'))
+        self.paper(person('Joerg', 'Weiss'))
+        ruepke = self.people('Lars H.', 'Rüpke') + self.people('L.', 'Ruepke') + self.people('Lars', 'Rupke')
+        weiss = self.people('Jörg', 'Weiß') + self.people('Joerg', 'Weiss')
+        self.assertEqual(xauthors.groups(xauthors.similar(self.store)), [sorted(ruepke), sorted(weiss)])
+        # Ruepke and Rupke aren't one name, but each may be Rüpke
+        self.assertFalse(xauthors.same_surname('Ruepke', 'Rupke'))
+        self.assertTrue(xauthors.same_surname('Rüpke', 'Rupke') and xauthors.same_surname('Rüpke', 'Ruepke'))
+        self.assertEqual(sorted(xauthors.people_with_surname(self.store, 'Ruepke')), sorted(ruepke[:2]))
+        # Each pair once, though Köhl and Köhl share both forms
+        self.paper(person('Dana', 'Köhl'))
+        self.paper(person('D.', 'Köhl'))
+        pairs = [(a, b) for a, b, _ in xauthors.similar(self.store)]
+        # Rüpke with Ruepke and with Rupke, Weiß with Weiss, Köhl with Köhl
+        self.assertEqual(len(pairs), 2 + 1 + 1)
+        self.assertEqual(len(pairs), len(set(pairs)))
+
+    def test_a_typed_name_with_an_umlaut_written_out(self):
+        self.paper(person('Lars H.', 'Rüpke'))
+        [lars] = self.people('Lars H.', 'Rüpke')
+        self.assertEqual(xauthors.similar_person(self.store, 'Lars H.', 'Ruepke'), lars)
+        self.assertEqual(xauthors.similar_person(self.store, 'Jörg', 'Rüpke'), None)
 
     def test_no_alias_command_for_people_who_cant_all_be_one(self):
         # D. may be either, but Dana Q. and Dana R. wrote a paper together

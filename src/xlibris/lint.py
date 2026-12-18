@@ -117,7 +117,8 @@ def report(found, out):
     store = settings.settings.store
     if found['similar_authors']:
         out.write('People who may be one person, with their papers.  The command under each joins them '
-                  'under the most fully written name, once you have checked they are one; '
+                  'under the name of the one with an ORCID, or else the most fully written name, once '
+                  'you have checked they are one; '
                   'xlibris different A B affirms they are not:\n')
         for group in xauthors.groups(found['similar_authors']):
             out.write('  %s\n' % ';  '.join('%s (%d)' % (xauthors.handle(store, p), store.paper_count(p))
