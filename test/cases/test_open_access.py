@@ -16,6 +16,7 @@ from unittest import mock
 
 from . import fixtures
 from .test_import import LibraryTest
+import xlibris.scratch as scratch
 import xlibris
 import xlibris.browser as browser
 import xlibris.client as client
@@ -190,7 +191,16 @@ class ImportTests(LibraryTest):
         self.assertEqual(self.stored_pdf(), pdf_bytes('duplicate_issue.pdf'))
         # The publisher's page wasn't needed, and the download was tidied away
         self.assertEqual(self.publisher.requested, [])
-        self.assertEqual(os.listdir(self.settings.download_dir), [])
+        self.assertEqual(os.listdir(scratch.directory()), [])
+
+    def test_the_download_is_in_xlibris_private_folder(self):
+        self.http.add(unpaywall_url(JELLINEK), record(REPOSITORY_PDF))
+        self.http.add(REPOSITORY_PDF, pdf_bytes('duplicate_issue.pdf'))
+        given = []
+        real = cmd.import_article
+        with mock.patch.object(cmd, 'import_article', lambda article, pdf, *a, **k: (given.append(pdf), real(article, pdf, *a, **k))[1]):
+            cmd.import_doi(JELLINEK)
+        self.assertEqual([os.path.dirname(p) for p in given], [scratch.directory()])
 
     def test_falls_back_to_the_publisher_and_then_asks(self):
         self.http.add(unpaywall_url(JELLINEK), record(is_oa=False))

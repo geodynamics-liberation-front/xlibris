@@ -4,9 +4,6 @@ import xlibris.pdf as xpdf
 # The root XLibris directory
 xlibris_dir=os.path.expanduser('~/Documents/xlibris')
 
-# The directory where documents are saved when downloaded
-download_dir=os.path.join(xlibris_dir,'downloads')
-
 # The directory where the acutal documents are housed
 doc_dir=os.path.join(xlibris_dir,'.docs')
 

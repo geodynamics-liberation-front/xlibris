@@ -16,6 +16,7 @@ SRC_DIR = os.path.join(os.path.dirname(TEST_DIR), 'src')
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
+import xlibris.scratch as scratch
 import xlibris.command as cmd  # noqa: E402
 import xlibris.crossref as crossref  # noqa: E402
 import xlibris.default_settings as default_settings  # noqa: E402
@@ -256,6 +257,7 @@ def temporary_library():
         yield settings
     finally:
         xlsettings.settings, cmd._interaction = saved
+        scratch.remove()
         shutil.rmtree(root)
 
 

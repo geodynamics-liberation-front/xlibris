@@ -20,6 +20,7 @@ from . import settings
 import stat
 import traceback
 import urllib.parse
+from . import scratch
 from . import unpaywall
 from . import www
 import xlibris.tex as xtex
@@ -263,7 +264,7 @@ def open_access_pdf(article):
     progress=_interaction.event('Looking for an open-access PDF')
     progress.start()
     try:
-        return unpaywall.get_pdf(article.doi,settings.settings.download_dir)
+        return unpaywall.get_pdf(article.doi,scratch.directory())
     finally:
         progress.end()
 

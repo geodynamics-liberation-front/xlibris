@@ -4,9 +4,11 @@ answers from the captured XML and web pages from FakeWeb.
 """
 import os
 import unittest
+from unittest import mock
 
 from . import fixtures
 from .test_import import LibraryTest
+import xlibris.scratch as scratch
 import xlibris.client as client
 import xlibris.command as cmd
 import xlibris.doi as doi
@@ -73,7 +75,7 @@ class UrlImportTests(LibraryTest):
         return cmd._interaction.out.getvalue()
 
     def assertDownloadsCleanedUp(self):
-        self.assertEqual(os.listdir(self.settings.download_dir), [])
+        self.assertEqual(os.listdir(scratch.directory()), [])
 
     def test_doi_in_url_needs_no_page(self):
         # The publisher blocks scripts, but the DOI is in the URL
@@ -91,6 +93,15 @@ class UrlImportTests(LibraryTest):
         with open(NATURE_PDF, 'rb') as f:
             self.assertEqual(self.stored_pdf(), f.read())
         self.assertDownloadsCleanedUp()
+
+    def test_a_pdf_link_is_downloaded_into_xlibris_private_folder(self):
+        url = 'https://example.org/files/paper.pdf'
+        self.web.add_pdf(url, NATURE_PDF)
+        given = []
+        real = cmd.import_file
+        with mock.patch.object(cmd, 'import_file', lambda path, *a, **k: (given.append(path), real(path, *a, **k))[1]):
+            cmd.import_url(url)
+        self.assertEqual([os.path.dirname(p) for p in given], [scratch.directory()])
 
     def test_pdf_sent_as_a_download_is_recognised(self):
         url = 'https://example.org/download?id=123'

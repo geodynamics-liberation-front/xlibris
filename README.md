@@ -54,6 +54,13 @@ It is sent with each request to the services articles' details come from
 legal open-access PDFs and requires an email. Without it, nothing is sent
 and Unpaywall isn't used.
 
+xlibris keeps the PDFs it downloads itself, from Unpaywall or a link given
+to `import`, in a private folder in the system's temporary folder, and
+removes it when it exits; they never appear in your downloads, where
+`watch` and `fetch` would see them. The `download_dir` setting of older
+settings files is no longer used: its folder (`~/Documents/xlibris/downloads`
+by default) can be deleted once anything in it worth keeping is imported.
+
 Each request names xlibris, its version and this project's page, plus that
 email if it is set, as CrossRef's API etiquette asks:
 `xlibris/0.1.0 (https://github.com/geodynamics-liberation-front/xlibris;

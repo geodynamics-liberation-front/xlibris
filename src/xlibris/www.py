@@ -11,7 +11,7 @@ from io import BytesIO
 from . import LOG
 from . import client
 from . import doi
-from . import settings as xlsettings
+from . import scratch
 from .interaction import NullProgress
 
 BS4_PARSER="html.parser"
@@ -111,7 +111,7 @@ def _open_url(url,progress,user_agent):
         source=zlib.decompress(source,16+zlib.MAX_WBITS)
     content_type=response.headers.get_content_type()
     if content_type=='application/pdf' or source.startswith(b'%PDF-'):
-        f=tempfile.NamedTemporaryFile(suffix='.pdf',dir=xlsettings.settings.download_dir,delete=False)
+        f=tempfile.NamedTemporaryFile(suffix='.pdf',dir=scratch.directory(),delete=False)
         f.write(source)
         f.close()
         return ('pdf',f.name)
