@@ -45,6 +45,7 @@ _xlibris() {
 					extract\:Keep\ the\ text\ of\ papers\ for\ search \
 					page\:Print\ the\ kept\ text\ of\ a\ paper\'s\ pages \
 					scans\:List\ papers\ with\ no\ text\ to\ search \
+					ocr\:Give\ scanned\ papers\ a\ text\ layer \
 					search\:Search\ the\ text\ of\ the\ library\'s\ papers \
 					remove\:Remove\ file\ from\ library \
 					check\:Check\ the\ XLibris\ environment \

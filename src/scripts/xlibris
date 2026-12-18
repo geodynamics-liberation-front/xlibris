@@ -318,7 +318,30 @@ def extract(args):
 
 def scans(args):
     import xlibris.search as xsearch
+    if getattr(args,'ocr',False):
+        import xlibris.ocr as xocr
+        found=xocr.scanned_entries()
+        if not found:
+            sys.stdout.write('No scans: every paper has text.\n')
+            return
+        if xocr.run_ocr(found,sys.stdout):
+            sys.exit(1)
+        return
     xsearch.scans()
+
+def ocr(args):
+    import xlibris.ocr as xocr
+    import xlibris.settings as xsettings
+    store=xsettings.settings.store
+    articles=[]
+    for name in args.source:
+        article=store.get_article_by_filename(os.path.basename(name))
+        if article is None:
+            sys.stderr.write('No entry %s\n'%os.path.basename(name))
+            sys.exit(1)
+        articles.append(article)
+    if xocr.run_ocr(articles,sys.stdout,force=args.force):
+        sys.exit(1)
 
 def page(args):
     import xlibris.search as xsearch
@@ -692,7 +715,20 @@ if __name__ == "__main__":
     parser_scans = subparsers.add_parser('scans', help="List papers with no text to search",
         description="Lists the papers whose PDFs have no text, such as scans without OCR, "
                     "and any whose PDF could not be read or is missing.")
+    parser_scans.add_argument('--ocr',action='store_true',
+        help='Give each a text layer with OCRmyPDF, replacing its stored PDF (xlibris ocr)')
     parser_scans.set_defaults(cmd='scans',func=scans)
+
+    parser_ocr = subparsers.add_parser('ocr', help="Give scanned papers a text layer",
+        description="Runs OCRmyPDF (ocrmypdf --redo-ocr), which must be installed, on each entry's stored "
+                    "PDF, and replaces it with the result when it has the same pages and more text: the "
+                    "page images are kept as they are, with the text read from them under them.  The "
+                    "text is then kept for search.  xlibris scans --ocr does it for every paper without "
+                    "text.")
+    parser_ocr.add_argument('source',nargs='+',help='The entries, by their stored names')
+    parser_ocr.add_argument('--force',action='store_true',
+        help='Read the pages of a PDF that has text already, as when part of it is a scan')
+    parser_ocr.set_defaults(cmd='ocr',func=ocr)
 
     parser_page = subparsers.add_parser('page', help="Print the kept text of a paper's pages",
         description="Prints the text kept for search of the given pages of a paper, as found by "

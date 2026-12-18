@@ -10,6 +10,8 @@ Requirements
 - `pdftotext` from poppler-utils
 - FUSE 3 (the `fuse3` package on Debian/Ubuntu) or FUSE 2, to mount the
   library. Nothing is compiled: `mfusepy` loads libfuse directly.
+- Optionally, OCRmyPDF (`apt install ocrmypdf`, `brew install ocrmypdf`),
+  to give scans a text layer with `xlibris ocr`.
 
 Install
 -------
@@ -153,8 +155,21 @@ FILE PAGE` prints the kept text of a page.
 For papers imported before search existed, `xlibris extract` extracts
 what isn't kept yet, and can be stopped and run again; it also notices a
 PDF that changed. `xlibris scans` lists PDFs with no text, such as scans
-without OCR, which search can't find; once OCR'd and imported again they
-are searched like any other. A placeholder has no text and is never found.
+without OCR, which search can't find. A placeholder has no text and is
+never found.
+
+    xlibris ocr FILE...
+    xlibris scans --ocr
+
+give scans a text layer with OCRmyPDF, which must be installed, and keep
+their text for search. It runs `ocrmypdf --redo-ocr`, which reads each
+page's image even where a page has a line of text already, such as the
+one a publisher stamps on a download, and keeps the page images as they
+are. The stored PDF is replaced only when the result has the same pages
+and more text; it is then searchable and its text can be selected in any
+viewer. `xlibris ocr` reads a PDF that has text already only with
+`--force`. An import refused because its PDF is a scan says so, with the
+`ocrmypdf` command that gives it a text layer to import instead.
 
 Extracted text is imperfect: equations, tables and two-column layouts come
 out garbled, and OCR'd text has errors. A passage is a pointer to a page,

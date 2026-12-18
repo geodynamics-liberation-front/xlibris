@@ -79,3 +79,5 @@ from starting them, so a launchd version fits beside the systemd one.
 - `xlibris import`'s browser step uses `~/Downloads`, which is the same.
 - poppler's `pdftotext` and `pdfinfo` come from Homebrew
   (`brew install poppler`).
+- OCRmyPDF, optional for `xlibris ocr`, comes from Homebrew too
+  (`brew install ocrmypdf`, which brings Tesseract and Ghostscript).

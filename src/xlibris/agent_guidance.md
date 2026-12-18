@@ -241,7 +241,12 @@ the paper's `filename`, `doi`, `title`, `authors`, `year` and `type`
 (a preprint or manuscript is its own entry), the `page`, the passage's
 `text`, and `marks`, the [start, end) of each matched stretch in it.
 `unsearched_papers` counts papers in the search with no stored text,
-such as scans; `xlibris scans` lists them.
+such as scans; `xlibris scans` lists them.  `xlibris ocr` gives one a text
+layer by replacing its stored PDF, so run it only when the operator asks.
+
+An import refused because the PDF is a scan says so, with the `ocrmypdf`
+command that gives it a text layer.  Write its output to a temporary
+folder, never beside the original, and import that file.
 
 `xlibris page FILE PAGE` prints the stored text of a page, to read a
 passage in its place.

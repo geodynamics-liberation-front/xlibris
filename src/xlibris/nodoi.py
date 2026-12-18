@@ -180,6 +180,11 @@ def place_typed_authors(store, people):
     return said
 
 
+def _scan_note(f):
+    from . import ocr as xocr
+    return xocr.scan_note(f)
+
+
 def _pages(text):
     if not text:
         return None, None
@@ -276,7 +281,8 @@ def import_document(f, kind, title, authors, year, container=None, publisher=Non
     if not result.passed:
         out.error("%s was not imported: %s.  Check the details: the title as printed, and the "
                   "authors' surnames.  (Of its pages, %s.)%s\n" % (f, refusal(result), result.pages.describe(),
-                                                                  result.exact_title_note()))
+                                                                  result.exact_title_note()
+                                                                  + _scan_note(f)))
         return None
 
     for line in place_typed_authors(store, people):

@@ -115,6 +115,10 @@ def get_article(pdf):
             _interaction.write("The title of %s was not found on the first pages of %s; check it.\n"
                                %(' or '.join('doi:%s'%a.doi for a in unverified),pdf))
         if len(articles)==0:
+            from . import ocr as xocr
+            note=xocr.scan_note(pdf)
+            if note:
+                _interaction.error(note.strip()+'\n')
             article=_interaction.no_doi(pdf)
         elif len(articles)==1:
             article=_interaction.verify_doi(articles[0])
@@ -318,6 +322,10 @@ def retitled_preprint(article,result):
                    for a in article.authors)
     return all(m.score>=t for s,m,t in result.authors)
 
+def _scan_note(f):
+    from . import ocr as xocr
+    return xocr.scan_note(f)
+
 def doi_on_first_page(f,doi_number):
     """Whether the first page of a PDF prints exactly this DOI"""
     return doi_number.lower() in [d.lower() for d in doi.doi_from_string(xpdf.first_pages_text(f,pages=1))]
@@ -365,7 +373,7 @@ def _checked_article(f,doi_number,pdf_title=None,doi_printed=False):
                        "Check the DOI.  (Of its pages, %s.)%s\n"
                        %(f,article.doi,article.title,result.title.score,
                          ' on page %d'%result.title.page if result.title.page else '',
-                         result.title_threshold,result.pages.describe(),result.exact_title_note()))
+                         result.title_threshold,result.pages.describe(),result.exact_title_note()+_scan_note(f)))
     if doi_printed:
         _interaction.error("--doi-printed was given, but its first page does not print doi:%s.\n"%article.doi)
     elif printed:
