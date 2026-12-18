@@ -253,13 +253,14 @@ def unwant(names, out=None):
     out = out or command._interaction
     store = settings.settings.store
     changed = 0
+    from . import papers as xpapers
     for name in names:
-        article = store.get_article_by_filename(os.path.basename(name))
-        if article is None and DOI_PATTERN.search(name):
-            article = store.get_article_by_doi(parse_doi(name))
-        if article is None:
-            out.error('Unable to find article for %s' % name)
-        elif not xplaceholder.is_placeholder(article):
+        try:
+            article = xpapers.resolve(name, store)
+        except xpapers.NotResolved as e:
+            out.error(str(e))
+            continue
+        if not xplaceholder.is_placeholder(article):
             out.error('%s is held with its PDF, so it is not on the list' % article.filename)
         elif store.db.is_not_wanted(article.id):
             out.write('%s is off the list already\n' % article.filename)
@@ -273,9 +274,10 @@ def unwant(names, out=None):
 
 def _chosen(entries, names, tags):
     if names:
-        keys = {os.path.basename(n).lower() for n in names}
-        keys |= {parse_doi(n).lower() for n in names if DOI_PATTERN.search(n)}
-        entries = [a for a in entries if a.filename.lower() in keys or a.doi.lower() in keys]
+        from . import papers as xpapers
+        named, _ = xpapers.resolve_all(names)
+        ids = {a.id for a in named}
+        entries = [a for a in entries if a.id in ids]
     if tags:
         entries = [a for a in entries if {t.name for t in a.tags} & set(tags)]
     return entries

@@ -75,6 +75,35 @@ are (see below).
 `xlibris --version` gives the version, which follows semantic versioning
 (https://semver.org/).
 
+Naming a paper
+--------------
+
+Every command that takes a paper (`show`, `bibtex`, `tag`, `untag`,
+`edit`, `remove`, `page`, `ocr`, `merge`, `placeholder`, `unwant`,
+`fetch`, `assign`) accepts any of:
+
+    Abers,etal-NatGeo-2017-10.1038\ngeo2922.pdf     # its stored name
+    ~/Documents/xlibris/docs/tag/imp/Abers,...pdf    # a path to its file, in any view
+    10.1038/ngeo2922                                # a DOI, or doi:10.1038/ngeo2922,
+    https://doi.org/10.1038/ngeo2922                #   or a doi.org link, in any case
+    2001.03852                                      # an arXiv identifier, or arXiv:2001.03852v2
+    SAND92-1382                                     # an identifier given to import --id
+
+A DOI finds the paper and any versions filed under it: its preprint, an
+author's manuscript, a supplement. If it finds more than one, xlibris
+lists them and asks which; when it can't ask (not at a terminal), it lists
+their stored names and stops. When nothing matches, it says so, and for
+a DOI that `xlibris want DOI` would put the paper on the list of papers
+to download.
+
+    xlibris show 10.1038/ngeo2922            # its record: title, authors, year, DOI,
+                                             #   tags, stored name, PDF or placeholder
+    xlibris show --json 10.1038/ngeo2922     # the same as JSON
+    xlibris bibtex $(cat dois.txt) > refs.bib
+
+`show` exits with status 1 if a paper isn't in the library, so it also
+answers whether a paper is held.
+
 Importing
 ---------
 

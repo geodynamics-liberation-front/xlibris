@@ -287,8 +287,20 @@ passage in its place.
 - `xlibris search` finds papers by what they say: see "Searching the
   papers' text" above.  Cite what you use by DOI and page, and read the
   page before relying on a passage.
-- `xlibris bibtex FILE` prints a BibTeX entry for a stored paper; FILE is
-  its stored name.
+- Every command that takes a paper (`show`, `bibtex`, `tag`, `untag`,
+  `edit`, `page` and the rest) accepts its DOI (`10.1038/nature09828`,
+  `doi:...` or a `https://doi.org/...` link), an arXiv identifier
+  (`2001.03852` or `arXiv:2001.03852`), its stored name, or a path to its
+  file.  Use the DOI when you have it.
+- `xlibris show ID` prints a paper's record: title, authors, year, DOI,
+  tags, stored name, and whether the library holds its PDF or only a
+  placeholder.  `--json` gives it as JSON.  Exit status 1 means the paper
+  is not in the library.  Use it to check whether a paper is held before
+  importing it, and to find its tags.
+- When a DOI finds more than one entry (the paper and a manuscript or
+  supplement filed under it), xlibris lists their stored names and exits
+  with status 1: use the stored name of the one you mean.
+- `xlibris bibtex ID...` prints BibTeX entries for stored papers.
 - When the library is mounted, its folder has `tag/TAG/`, `author/`,
   `journal/` and `publication_year/` views of the papers, read only.
   Importing doesn't need the mount; only finding papers this way does.

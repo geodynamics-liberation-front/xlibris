@@ -196,9 +196,31 @@ def import_source(args,s):
                              "Use -t to search for it as a title, or see %s import --help\n"%(s,sys.argv[0]))
             LOG.debug("Unable to figure out what '%s' is, skipping",s,exc_info=True)
 
+def _papers(texts):
+    """The entries the identifiers name, each once, and whether all were found; says why for each that wasn't"""
+    import xlibris.papers as xpapers
+    return xpapers.resolve_all(texts)
+
+def _paper(text):
+    """The one entry an identifier names, or exit 1 saying why"""
+    found,ok=_papers([text])
+    if not ok:
+        sys.exit(1)
+    return found[0]
+
 def remove(args):
     LOG.debug("Remove documents")
-    cmd.remove([os.path.basename(pdf) for pdf in args.source])
+    found,ok=_papers(args.source)
+    cmd.remove([a.filename for a in found])
+    if not ok:
+        sys.exit(1)
+
+def show(args):
+    import xlibris.papers as xpapers
+    found,ok=_papers(args.source)
+    xpapers.show(found,sys.stdout,as_json=args.json)
+    if not ok:
+        sys.exit(1)
 
 def _author_command(do):
     import xlibris.authors as xauthors
@@ -237,10 +259,13 @@ def different(args):
         _author_command(lambda xa,store: xa.different(store,args.names,when))
 
 def assign(args):
+    import xlibris.papers as xpapers
+    try:
+        article=xpapers.resolve(args.file)
+    except xpapers.NotResolved as e:
+        sys.stderr.write('%s\n'%e)
+        sys.exit(1)
     def do(xa,store):
-        article=store.get_article_by_filename(os.path.basename(args.file))
-        if article is None:
-            raise xa.AuthorError('no entry %s'%args.file)
         return xa.assign(store,article,args.name,args.person)
     _author_command(do)
 
@@ -299,35 +324,35 @@ def agent_guidance(args):
 
 def bibtex(args):
     LOG.debug("Generate BibTeX")
-    bibtexkey=settings.bibtex_key
-    if args.bibtexkey:
-        bibtexkey=args.bibtexkey
-    b=cmd.bibtex([os.path.basename(pdf) for pdf in args.source],bibtexkey)
-    sys.stdout.write(b)
-    sys.stdout.write('\n')
+    bibtexkey=args.bibtexkey or settings.bibtex_key
+    found,ok=_papers(args.source)
+    if found:
+        sys.stdout.write(cmd.bibtex([a.filename for a in found],bibtexkey))
+        sys.stdout.write('\n')
+    if not ok:
+        sys.exit(1)
+
+def _tagging(args):
+    """The papers and tags tag and untag are given: the first is a paper, and so is any file after it"""
+    sources=[args.source]+[t for t in args.tag if os.path.isfile(t)]
+    tags=[t for t in args.tag if not os.path.isfile(t)]
+    found,ok=_papers(sources)
+    return [a.filename for a in found],tags,ok
 
 def tag(args):
-    filenames=[os.path.basename(args.source)]
-    tags=[]
-    for tag in args.tag:
-        if os.path.isfile(tag):
-            filenames.append(os.path.basename(tag))
-        else:
-            tags.append(tag)
+    filenames,tags,ok=_tagging(args)
     cmd.tag(filenames,tags)
+    if not ok:
+        sys.exit(1)
 
 def untag(args):
-    filenames=[os.path.basename(args.source)]
-    tags=[]
-    for tag in args.tag:
-        if os.path.isfile(tag):
-            filenames.append(os.path.basename(tag))
-        else:
-            tags.append(tag)
+    filenames,tags,ok=_tagging(args)
     cmd.untag(filenames,tags)
+    if not ok:
+        sys.exit(1)
 
 def edit(args):
-    if not cmd.edit(os.path.basename(args.source),args.fields):
+    if not cmd.edit(_paper(args.source).filename,args.fields):
         sys.exit(1)
 
 def search(args):
@@ -367,21 +392,15 @@ def scans(args):
 
 def ocr(args):
     import xlibris.ocr as xocr
-    import xlibris.settings as xsettings
-    store=xsettings.settings.store
-    articles=[]
-    for name in args.source:
-        article=store.get_article_by_filename(os.path.basename(name))
-        if article is None:
-            sys.stderr.write('No entry %s\n'%os.path.basename(name))
-            sys.exit(1)
-        articles.append(article)
+    articles,ok=_papers(args.source)
+    if not ok:
+        sys.exit(1)
     if xocr.run_ocr(articles,sys.stdout,force=args.force):
         sys.exit(1)
 
 def page(args):
     import xlibris.search as xsearch
-    if not xsearch.page_text(os.path.basename(args.source),args.pages):
+    if not xsearch.page_text(_paper(args.source).filename,args.pages):
         sys.exit(1)
 
 def nodoi_report(args):
@@ -396,11 +415,14 @@ def nodoi_report(args):
 
 def no_doi_expected(args):
     import xlibris.nodoi as xnodoi
-    xnodoi.mark_doi_expected(args.source,expected=args.undo)
+    found,ok=_papers(args.source)
+    xnodoi.mark_doi_expected([a.filename for a in found],expected=args.undo)
+    if not ok:
+        sys.exit(1)
 
 def set_doi(args):
     import xlibris.nodoi as xnodoi
-    if xnodoi.set_doi(os.path.basename(args.source),args.doi) is None:
+    if xnodoi.set_doi(_paper(args.source).filename,args.doi) is None:
         sys.exit(1)
 
 def find_doi(args):
@@ -505,12 +527,7 @@ def overrides(args):
                      %(len(rows),'y' if len(rows)==1 else 'ies'))
 
 def _entry(source):
-    import xlibris.settings as xsettings
-    article=xsettings.settings.store.get_article_by_filename(os.path.basename(source))
-    if article is None:
-        sys.stderr.write('There is no entry %s\n'%os.path.basename(source))
-        sys.exit(1)
-    return article
+    return _paper(source)
 
 def merge(args):
     import xlibris.duplicates as xdup
@@ -589,6 +606,9 @@ def print_setting_exception(e):
         sys.stderr.write('\n')
     sys.stderr.write("Please correct the problems or run:\n\t%s setup\nto start with the default settings\n"%sys.argv[0])
     sys.exit(2)
+
+# What a command that takes a paper accepts
+PAPER='a stored name, a path to its file (also in the mount\'s views), a DOI, or an arXiv identifier'
 
 def build_parser():
     """xlibris's command line: its commands, their options and arguments"""
@@ -741,27 +761,36 @@ def build_parser():
 
     parser_bibtex = subparsers.add_parser('bibtex', help='Generate bibTeX')
     parser_bibtex.add_argument('-k',dest='bibtexkey',required=False,default=None,help='Format string used to generate bibTex key')
-    parser_bibtex.add_argument('source',help='Document(s) to generate BibTex for', nargs='+')
+    parser_bibtex.add_argument('source',help='The papers: each %s' % PAPER, nargs='+')
     parser_bibtex.set_defaults(cmd='bibtex',func=bibtex)
 
+    parser_show = subparsers.add_parser('show', help="Print a paper's record",
+        description="Prints each paper's record: its title, authors, year, journal, type, DOI, the versions "
+                    "filed under it, its tags and stored name, and whether the library holds its PDF or a "
+                    "placeholder (with the links and note, for a paper on the list of papers to download).  "
+                    "Exit status 1 if any isn't found.")
+    parser_show.add_argument('source',nargs='+',help='The papers: each %s' % PAPER)
+    parser_show.add_argument('--json',action='store_true',help='Print the records as JSON')
+    parser_show.set_defaults(cmd='show',func=show)
+
     parser_remove = subparsers.add_parser('remove', help='Remove an article')
-    parser_remove.add_argument('source',help='Document(s) to remove', nargs='+')
+    parser_remove.add_argument('source',help='The papers: each %s' % PAPER, nargs='+')
     parser_remove.set_defaults(cmd='remove',func=remove)
 
     parser_tag = subparsers.add_parser('tag', help='Tag an article')
-    parser_tag.add_argument('source',help='Document to tag')
+    parser_tag.add_argument('source',help='The paper: %s' % PAPER)
     parser_tag.add_argument('tag',help='Tag to apply to the document',nargs='+')
     parser_tag.set_defaults(cmd='tag',func=tag)
 
     parser_untag = subparsers.add_parser('untag', help='Untag an article')
-    parser_untag.add_argument('source',help='Document to untag')
+    parser_untag.add_argument('source',help='The paper: %s' % PAPER)
     parser_untag.add_argument('tag',help='Tag to remove or no tag removes all tags',nargs='*')
     parser_untag.set_defaults(cmd='untag',func=untag)
 
     parser_edit = subparsers.add_parser('edit', help="Edit an article's fields",
         description="Edit an article's title, authors, year, journal and other fields. "
                     "With no FIELD=VALUE, opens $EDITOR on a form of all the fields.")
-    parser_edit.add_argument('source',help='Document to edit')
+    parser_edit.add_argument('source',help='The paper: %s' % PAPER)
     parser_edit.add_argument('fields',nargs='*',metavar='FIELD=VALUE',
         help="Fields to change, such as 'title=A better title' or 'authors=King, Scott D.'")
     parser_edit.set_defaults(cmd='edit',func=edit)
@@ -815,7 +844,7 @@ def build_parser():
                     "page images are kept as they are, with the text read from them under them.  The "
                     "text is then kept for search.  xlibris scans --ocr does it for every paper without "
                     "text.")
-    parser_ocr.add_argument('source',nargs='+',help='The entries, by their stored names')
+    parser_ocr.add_argument('source',nargs='+',help='The papers: each %s' % PAPER)
     parser_ocr.add_argument('--force',action='store_true',
         help='Read the pages of a PDF that has text already, as when part of it is a scan')
     parser_ocr.set_defaults(cmd='ocr',func=ocr)
@@ -823,7 +852,7 @@ def build_parser():
     parser_page = subparsers.add_parser('page', help="Print the kept text of a paper's pages",
         description="Prints the text kept for search of the given pages of a paper, as found by "
                     "xlibris search.  It is extracted text, not the page as printed.")
-    parser_page.add_argument('source',help='The paper, by its file name')
+    parser_page.add_argument('source',help='The paper: %s' % PAPER)
     parser_page.add_argument('pages',nargs='+',type=int,metavar='PAGE',help='Page numbers, from 1')
     parser_page.set_defaults(cmd='page',func=page)
 
@@ -843,14 +872,14 @@ def build_parser():
         description="Marks entries without a DOI, such as lecture notes or a workshop's abstracts, as not "
                     "expected to have one, so that xlibris nodoi --search leaves them out.  --undo takes "
                     "the mark off.")
-    parser_no_doi_expected.add_argument('source',nargs='+',help='The entries, by their stored names')
+    parser_no_doi_expected.add_argument('source',nargs='+',help='The entries: each a stored name or a path to its file')
     parser_no_doi_expected.add_argument('--undo',action='store_true',help='Take the mark off')
     parser_no_doi_expected.set_defaults(cmd='no-doi-expected',func=no_doi_expected)
 
     parser_set_doi = subparsers.add_parser('set-doi', help='Give an entry without a DOI the DOI found for it',
         description="Turns an entry without a DOI into an ordinary entry for DOI, keeping its tags and "
                     "identifiers.  Refused when the DOI's record does not match the PDF, as for an import.")
-    parser_set_doi.add_argument('source',help='The entry, by its stored name')
+    parser_set_doi.add_argument('source',help='The entry: a stored name or a path to its file')
     parser_set_doi.add_argument('doi',help='Its DOI')
     parser_set_doi.set_defaults(cmd='set-doi',func=set_doi)
 
@@ -904,7 +933,7 @@ def build_parser():
         description="Takes papers held only as a placeholder off the list of those to download: xlibris "
                     "wanted and fetch leave them out.  Their entries and placeholders are kept; xlibris want "
                     "DOI puts one back, and xlibris remove FILE removes an entry altogether.")
-    parser_unwant.add_argument('source',nargs='+',help='The papers, by stored name or DOI')
+    parser_unwant.add_argument('source',nargs='+',help='The papers: each %s' % PAPER)
     parser_unwant.set_defaults(cmd='unwant',func=unwant)
 
     parser_fetch = subparsers.add_parser('fetch', help='Download the wanted papers one by one',
@@ -913,7 +942,7 @@ def build_parser():
                     "that link in your browser, and the PDF downloaded from it is imported in place of the "
                     "placeholder.  Enter goes on to the next paper, x takes it off the list (as xlibris unwant), q stops.  A paper imported "
                     "meanwhile, as by xlibris watch, is passed over.")
-    parser_fetch.add_argument('source',nargs='*',help='Only these papers, by stored name or DOI')
+    parser_fetch.add_argument('source',nargs='*',help='Only these papers: each %s' % PAPER)
     parser_fetch.add_argument('--tag',dest='tags',action='append',metavar='TAG',
         help='Only papers with this tag; may be given more than once')
     parser_fetch.add_argument('--move',action='store_true',help='Delete each downloaded PDF once it is imported')
@@ -952,7 +981,7 @@ def build_parser():
     parser_placeholder = subparsers.add_parser('placeholder', help="Replace a published paper's PDF with a placeholder",
         description="Stands xlibris's placeholder PDF in for a published paper's stored PDF, as when "
                     "the PDF is not the published paper.  Its name, details and tags are kept.")
-    parser_placeholder.add_argument('source',nargs='+',help='The entries, by their stored names')
+    parser_placeholder.add_argument('source',nargs='+',help='The papers: each %s' % PAPER)
     parser_placeholder.set_defaults(cmd='placeholder',func=placeholder)
 
     parser_downgrade = subparsers.add_parser('downgrade', help="Take the database back for an older xlibris",

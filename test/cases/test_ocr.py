@@ -165,7 +165,7 @@ class CommandTests(OcrTest):
         self.assertIn('Not done: ocrmypdf found no more text', out)
         code, out = self.run_script('ocr', source=['nowhere.pdf'], force=False)
         self.assertEqual(code, 1)
-        self.assertIn('No entry nowhere.pdf', out)
+        self.assertIn("No paper in the library matches 'nowhere.pdf'", out)
         with self.ocrmypdf():
             code, out = self.run_script('ocr', source=[entry.filename], force=False)
         self.assertEqual(code, 0, out)

@@ -380,7 +380,7 @@ class UnwantTests(WantTest):
         cmd.import_file(self.copy(), PROXY_DOI)
         self.assertEqual(xwanted.unwant([PROXY_DOI, 'nothing.pdf']), 0)
         self.assertIn('is held with its PDF, so it is not on the list', cmd._interaction.err.getvalue())
-        self.assertIn('Unable to find article for nothing.pdf', cmd._interaction.err.getvalue())
+        self.assertIn("No paper in the library matches 'nothing.pdf'", cmd._interaction.err.getvalue())
 
     def test_importing_its_pdf_or_removing_it_drops_the_mark(self):
         paper = self.want()
