@@ -112,6 +112,21 @@ class EditTests(LibraryTest):
         self.edit(JELLINEK, 'pages=e78')
         self.assertEqual((self.article(JELLINEK).first_page, self.article(JELLINEK).last_page), ('e78', None))
 
+    def test_the_venue_and_its_old_name(self):
+        self.assertEqual(xedit.parse_assignments(['venue=AGU Fall Meeting 2015', 'Journal=X']), {'venue': 'X'})
+        self.assertEqual(xedit.parse_form('venue: A\n'), {'venue': 'A'})
+        self.assertEqual(xedit.parse_form('journal: B\n'), {'venue': 'B'})
+        self.assertIn('venue: ', xedit.form(self.article(JELLINEK)))
+        self.assertNotIn('journal: ', xedit.form(self.article(JELLINEK)))
+
+    def test_a_venue_change_is_said(self):
+        self.edit(JELLINEK, 'venue=Nature Geoscience')
+        self.assertIn("Changed the venue 'Nature Geoscience' for all its entries", cmd._interaction.out.getvalue())
+        self.assertEqual(self.article(JELLINEK).issue.journal.title, 'Nature Geoscience')
+        with self.assertRaises(xedit.EditError) as e:
+            xedit.changes(self.article(JELLINEK), {'venue': ''})
+        self.assertIn('the venue cannot be empty', str(e.exception))
+
     def test_abbreviation_renames_every_article_in_the_journal(self):
         self.edit(JELLINEK, 'abbreviation=Nat')
         self.assertEqual(self.stored_files(), sorted(

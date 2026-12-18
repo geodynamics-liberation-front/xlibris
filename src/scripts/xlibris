@@ -771,7 +771,7 @@ def build_parser():
     parser_bibtex.set_defaults(cmd='bibtex',func=bibtex)
 
     parser_show = subparsers.add_parser('show', help="Print a paper's record",
-        description="Prints each paper's record: its title, authors, year, journal, type, DOI, the versions "
+        description="Prints each paper's record: its title, authors, year, venue (journal, meeting, university...), type, DOI, the versions "
                     "filed under it, its tags and stored name, and whether the library holds its PDF or a "
                     "placeholder (with the links and note, for a paper on the list of papers to download).  "
                     "A DOI names the entry whose own DOI it is, and its preprint, manuscript or supplement "
@@ -800,7 +800,7 @@ def build_parser():
     parser_untag.set_defaults(cmd='untag',func=untag)
 
     parser_edit = subparsers.add_parser('edit', help="Edit an article's fields",
-        description="Edit an article's title, authors, year, journal and other fields. "
+        description="Edit an article's title, authors, year, venue and other fields. "
                     "With no FIELD=VALUE, opens $EDITOR on a form of all the fields.")
     parser_edit.add_argument('source',help='The paper: %s' % PAPER)
     parser_edit.add_argument('fields',nargs='*',metavar='FIELD=VALUE',
@@ -823,8 +823,9 @@ def build_parser():
         help='Only papers with this tag; give it more than once for papers with all of them')
     parser_search.add_argument('--author',dest='authors',action='append',metavar='SURNAME',
         help='Only papers by an author with this surname')
-    parser_search.add_argument('--journal',dest='journals',action='append',metavar='NAME',
-        help='Only papers whose journal or book title, or its abbreviation, contains NAME')
+    parser_search.add_argument('--venue','--journal',dest='journals',action='append',metavar='NAME',
+        help='Only papers whose venue (journal, meeting, book series, university...) or book title, '
+             'or its abbreviation, contains NAME')
     parser_search.add_argument('--year',metavar='YEAR',help='Only papers from YEAR, or a range such as 2005-2011')
     parser_search.add_argument('-n','--limit',type=int,default=20,help='At most this many passages (20); 0 for all')
     parser_search.add_argument('--per-paper',type=int,default=3,dest='per_paper',

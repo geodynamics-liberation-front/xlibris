@@ -7,8 +7,9 @@ Fields are written as 'name: value' lines for an editor, or given as
 applied.
 
 What a change touches:
-  - journal and abbreviation belong to the journal, so they change it for
-    every article in it;
+  - venue (where it appeared: the journal, meeting, book series, a
+    thesis's university) and abbreviation belong to the venue, so they
+    change it for every entry in it; journal= is taken for venue=;
   - volume, issue and book_title identify the issue (or book), so changing
     one moves this article to the issue with those values, creating it if
     needed, and leaves the others where they are;
@@ -37,8 +38,9 @@ FIELDS = [
     ('editors', 'as authors'),
     ('year', ''),
     ('pages', "'first-last', or one page or article number"),
-    ('journal', "the journal, book series, or a thesis's university: changes it for all its articles"),
-    ('abbreviation', "the journal's: changes it for all its articles"),
+    ('venue', "where it appeared: the journal, meeting, book series, or a thesis's university; "
+              "changes it for all its entries"),
+    ('abbreviation', "the venue's: changes it for all its entries"),
     ('volume', ''),
     ('issue', ''),
     ('book_title', 'for chapters, books and conference papers'),
@@ -52,7 +54,9 @@ FIELDS = [
     ('pdf_title', 'the title printed on the stored PDF, when it differs from the title above'),
 ]
 NAMES = [name for name, _ in FIELDS]
-JOURNAL_FIELDS = ('journal', 'abbreviation')
+JOURNAL_FIELDS = ('venue', 'abbreviation')
+# Older names of fields
+SYNONYMS = {'journal': 'venue'}
 ISSUE_KEY_FIELDS = ('volume', 'issue', 'book_title')
 ISSUE_FIELDS = ('publisher', 'isbn', 'conference', 'conference_location', 'conference_date')
 # Fields format_filename may use
@@ -110,7 +114,7 @@ def article_fields(article):
         'editors': format_people(article.editors),
         'year': str(article.get_publication_year() or ''),
         'pages': format_pages(article.first_page, article.last_page),
-        'journal': journal.title or '',
+        'venue': journal.title or '',
         'abbreviation': journal.abbreviation or '',
         'volume': issue.volume or '',
         'issue': issue.issue or '',
@@ -147,6 +151,7 @@ def form(article):
 
 def _field(name):
     name = name.strip().lower().replace(' ', '_')
+    name = SYNONYMS.get(name, name)
     if name not in NAMES:
         raise EditError("'%s' is not a field; the fields are %s" % (name, ', '.join(NAMES)))
     return name
@@ -192,8 +197,8 @@ def changes(article, values):
                         % article.type)
     if 'type' in changed and changed['type'] not in TYPES:
         raise EditError("type '%s' is not one of %s" % (changed['type'], ', '.join(TYPES)))
-    if 'journal' in changed and changed['journal'] == '':
-        raise EditError('the journal cannot be empty')
+    if 'venue' in changed and changed['venue'] == '':
+        raise EditError('the venue cannot be empty')
     for name in ('authors', 'editors'):
         if name in changed:
             parse_people(changed[name])
@@ -247,10 +252,10 @@ def _store_changes(store, article, changed, messages):
     old_issue = article.issue
     journal = old_issue.journal
     if any(f in changed for f in JOURNAL_FIELDS):
-        journal.title = changed.get('journal', journal.title)
+        journal.title = changed.get('venue', journal.title)
         journal.abbreviation = changed.get('abbreviation', journal.abbreviation)
         store.store_journal(journal)
-        messages.append("Changed the journal '%s' for all its articles" % journal.title)
+        messages.append("Changed the venue '%s' for all its entries" % journal.title)
     if any(f in changed for f in ISSUE_KEY_FIELDS):
         article.issue = moved_issue(old_issue, changed)
     elif any(f in changed for f in ISSUE_FIELDS):

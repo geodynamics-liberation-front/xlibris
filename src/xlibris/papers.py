@@ -5,7 +5,7 @@ Every command that takes a paper accepts:
 
 - its stored name, such as Abers,etal-NatGeo-2017-10.1038\\ngeo2922.pdf;
 - a path to its file, in the library or any of the mount's views
-  (all/, tag/, author/, journal/, publication_year/);
+  (all/, tag/, author/, venue/, publication_year/);
 - a DOI: 10.1038/ngeo2922, doi:10.1038/ngeo2922, or a doi.org link, in
   any case, or with '\\' for '/' as in stored names;
 - an arXiv identifier: 2101.00001, arXiv:2101.00001v2, hep-th/9901001,
@@ -332,7 +332,7 @@ def record(article, store=None):
         'title': article.title,
         'authors': ['%s, %s' % (a.surname, a.given_name) if a.given_name else a.surname for a in article.authors],
         'year': xwanted._year(article),
-        'journal': journal or None,
+        'venue': journal or None,
         'volume': (issue.volume or None) if issue else None,
         'pages': _pages(article),
         'type': article.type,
@@ -394,6 +394,18 @@ def show(texts, out=None, err=None, as_json=False, store=None, interaction=None,
     return status(failures, version_only)
 
 
+# What show calls an entry's venue, by its type
+VENUE_LABELS = {'journal-article': 'Journal', 'manuscript': 'Journal', 'preprint': 'Server',
+                'abstract': 'Meeting', 'poster': 'Meeting', 'slides': 'Meeting',
+                'phd-thesis': 'University', 'masters-thesis': 'University',
+                'report': 'Institution', 'manual': 'Institution', 'lecture-notes': 'Course'}
+
+
+def venue_label(entry_type):
+    """'Journal', 'Meeting', 'University' and so on for an entry's type, or 'Venue'"""
+    return VENUE_LABELS.get(entry_type, 'Venue')
+
+
 def _print(records, out):
     for n, r in enumerate(records):
         if n:
@@ -402,7 +414,7 @@ def _print(records, out):
         lines = [('Title', r['title']),
                  ('Authors', '; '.join(r['authors'])),
                  ('Year', r['year']),
-                 ('Journal', ', '.join(str(p) for p in (r['journal'], r['volume'], r['pages']) if p)),
+                 (venue_label(r['type']), ', '.join(str(p) for p in (r['venue'], r['volume'], r['pages']) if p)),
                  ('Type', r['type']),
                  ('DOI', r['doi']),
                  ('Version of', 'doi:%s' % r['version_of'] if r['version_of'] else None),

@@ -6,7 +6,7 @@ small: on Tab they run `xlibris _complete`, which reads the command line
 being typed against xlibris's own argument parser, so completion always
 matches the xlibris installed.  It offers the commands and options, the
 choices of options that have them, and from the library: tags, the stored
-names of entries, people, and journals.  Where a PDF, file or folder is
+names of entries, people, and venues.  Where a PDF, file or folder is
 wanted, it tells the shell to complete one.
 
 What each argument completes to is in ARGUMENTS, by command and

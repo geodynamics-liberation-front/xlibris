@@ -252,7 +252,7 @@ without a DOI, and list every file you did not import with the reason.
 finds passages in the library's papers.  Every word must be in a passage,
 and words in double quotes match as a phrase; case, word endings, ligatures
 and words hyphenated across lines do not matter.  `--tag` (more than once
-for papers with all the tags), `--author SURNAME`, `--journal NAME` and
+for papers with all the tags), `--author SURNAME`, `--venue NAME` and
 `--year 2005-2011` narrow the search; `-n` and `--per-paper` limit the
 results.  Exit status 1 means nothing was found.  Each JSON result gives
 the paper's `filename`, `doi`, `title`, `authors`, `year` and `type`
@@ -317,6 +317,6 @@ stored name.
   the versions filed under it that it left alone.
 - `xlibris bibtex ID...` prints BibTeX entries for stored papers.
 - When the library is mounted, its folder has `tag/TAG/`, `author/`,
-  `journal/` and `publication_year/` views of the papers, read only.
+  `venue/` and `publication_year/` views of the papers, read only.
   Importing doesn't need the mount; only finding papers this way does.
   The end of this guidance says whether it is mounted.

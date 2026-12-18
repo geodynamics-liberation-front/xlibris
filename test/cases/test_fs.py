@@ -121,7 +121,7 @@ class FSTests(LibraryTest):
     def test_journal_and_year(self):
         article = self.article(JELLINEK)
         journal = article.issue.journal.title
-        self.assertIn(self.filenames[JELLINEK], self.listing('/journal/' + journal))
+        self.assertIn(self.filenames[JELLINEK], self.listing('/venue/' + journal))
         year = str(article.get_publication_year())
         self.assertIn(year, self.listing('/publication_year'))
         self.assertIn(self.filenames[JELLINEK], self.listing('/publication_year/' + year))
@@ -139,8 +139,8 @@ class FSTests(LibraryTest):
         article = self.article(JELLINEK)
         article.issue.journal.title = 'Nature/Physics'
         self.settings.store.store_journal(article.issue.journal)
-        self.assertIn('Nature\\Physics', self.listing('/journal'))
-        self.assertIn(self.filenames[JELLINEK], self.listing('/journal/Nature\\Physics'))
+        self.assertIn('Nature\\Physics', self.listing('/venue'))
+        self.assertIn(self.filenames[JELLINEK], self.listing('/venue/Nature\\Physics'))
 
     def test_author_with_no_given_name(self):
         article = self.article(OTHER_ISSUE)
@@ -164,7 +164,7 @@ class FSTests(LibraryTest):
         self.assertNotIn('empty', self.listing('/tag'))
 
     def test_only_tags_can_be_made(self):
-        for path in ('/new', '/author/Someone', '/tag/a/b', '/journal/J'):
+        for path in ('/new', '/author/Someone', '/tag/a/b', '/venue/J'):
             self.assertEqual(self.errno_of(self.fs.mkdir, path, 0o755), errno.EROFS)
 
     def test_missing_paths(self):

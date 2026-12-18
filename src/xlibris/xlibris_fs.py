@@ -3,7 +3,7 @@ The xlibris filesystem: a read-only view of the library, mounted with FUSE.
 
     all/                         every PDF
     author/Surname, Given/       the PDFs an author wrote or edited
-    journal/Title/               a journal's, book series' or book's PDFs
+    venue/Title/                 the PDFs of a venue: a journal, meeting, book series or book, a university
     tag/name/                    a tag's PDFs; mkdir and rmdir here add and
                                  remove (empty) tags
     publication_year/1998/       PDFs by year of publication
@@ -32,7 +32,7 @@ SLASH = '\\'
 
 ALL = 'all'
 AUTHOR = 'author'
-JOURNAL = 'journal'
+JOURNAL = 'venue'
 TAG = 'tag'
 YEAR = 'publication_year'
 CATEGORIES = (ALL, AUTHOR, JOURNAL, TAG, YEAR)

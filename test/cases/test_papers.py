@@ -388,6 +388,19 @@ class ShowTests(PapersTest):
         code, out, _ = self.run_script('show', source=[OTHER_DOI], json=False)
         self.assertIn('  Held:        a placeholder: taken off the list of papers to download', out)
 
+    def test_the_venue_is_labelled_by_kind(self):
+        paper = self.paper()
+        code, out, _ = self.run_script('show', source=[PROXY_DOI], json=False)
+        self.assertIn('  Journal:     Nature, 470', out)
+        code, out, _ = self.run_script('show', source=[PROXY_DOI], json=True)
+        self.assertEqual(json.loads(out)[0]['venue'], 'Nature')
+        self.assertNotIn('journal', json.loads(out)[0])
+        self.sql("UPDATE article SET type='abstract' WHERE id=?", (paper.id,))
+        self.assertIn('  Meeting:     Nature', self.run_script('show', source=[PROXY_DOI], json=False)[1])
+        for kind, label in (('phd-thesis', 'University'), ('preprint', 'Server'), ('report', 'Institution'),
+                            ('lecture-notes', 'Course'), ('book-chapter', 'Venue'), ('poster', 'Meeting')):
+            self.assertEqual(xpapers.venue_label(kind), label)
+
     def test_no_tags_is_said(self):
         self.paper()
         self.assertIn('  Tags:        (none)', self.run_script('show', source=[PROXY_DOI], json=False)[1])

@@ -23,7 +23,7 @@ Install
 
 Tab completes xlibris's commands and options, the choices of options that
 have them, and from the library: tags, entries' stored names, people,
-journals, and `edit`'s fields and types. Where a PDF, file or folder is
+venues, and `edit`'s fields and types. Where a PDF, file or folder is
 wanted it completes those. The candidates come from the xlibris
 installed, so the scripts need no update when xlibris changes; a Tab runs
 xlibris once, in about a tenth of a second, and reads the database without
@@ -249,7 +249,7 @@ as a phrase, best first, each with its paper's stored name, DOI and page.
 Case, accents, ligatures (and the `ti` PowerPoint's PDFs lose, as in
 `Convec=on`), word endings (weaken, weakening) and words
 hyphenated across lines don't matter. `--tag` (more than once, for papers
-with all the tags), `--author SURNAME`, `--journal NAME` and `--year
+with all the tags), `--author SURNAME`, `--venue NAME` and `--year
 2005-2011` narrow it; `-n` limits the passages, 20 by default, and
 `--per-paper` those from one paper, 3. `--json` prints them for programs,
 in a format described in [docs/search.md](docs/search.md). `xlibris page
@@ -573,11 +573,17 @@ name. To fix one:
     xlibris edit paper.pdf                         # opens $EDITOR on a form
     xlibris edit paper.pdf 'title=A Better Title' 'authors=King, Scott D.'
 
-The fields are title, authors, editors, year, pages, journal, abbreviation,
-volume, issue, book_title, publisher, isbn, type and url. A journal's title
-and abbreviation change it for all its articles; changing the volume, issue
-or book title moves just this article. The PDF is renamed when its name
-changes.
+The fields are title, authors, editors, year, pages, venue, abbreviation,
+volume, issue, book_title, publisher, isbn, type and url. The venue is
+where an entry appeared, the word bibliographic tools use for it: the
+journal, the meeting of an abstract or poster, a chapter's book series, a
+thesis's university, a preprint's server. `journal=` is taken for
+`venue=`. A venue's title and abbreviation change it for all its entries;
+changing the volume, issue or book title moves just this article. The PDF
+is renamed when its name changes.
+
+`xlibris show` labels the venue by the kind of entry: Journal, Meeting,
+University, Institution, Course, Server, or Venue for the rest.
 
 The filesystem
 --------------
@@ -590,13 +596,13 @@ The library appears as read-only folders of PDFs:
 
     all/                          every PDF
     author/Surname, Given/        PDFs an author wrote or edited
-    journal/Title/                a journal's, book series' or book's PDFs
+    venue/Title/                  a venue's PDFs: a journal, meeting, book series, university...
     tag/name/                     a tag's PDFs
     publication_year/1998/        PDFs by year
 
 Imports, edits and tags show up without remounting. `mkdir tag/name`
 creates a tag and `rmdir` removes an empty one; nothing else can be
-changed through the mount. A '/' in a journal or author name is shown
+changed through the mount. A '/' in a venue or author name is shown
 as '\'.
 
 `xlibris mount` does nothing if the library is already mounted, and if
