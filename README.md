@@ -109,9 +109,12 @@ DOI` would put the paper on the list of papers to download.
     xlibris bibtex $(cat dois.txt) > refs.bib
 
 `show` exits with status 1 if a paper isn't in the library, so it also
-answers whether a paper is held. With `--json` it gives one element for
-each identifier, in order, each with its `query`: the record, or `error`,
-`not_found` or `ambiguous` (with its `candidates`).
+answers whether a paper is held, and with 4 when a DOI's paper isn't held
+but a version filed under it is (a supplement, say: its record is printed,
+with a line saying so). With `--json` it gives one element for each
+identifier, in order, each with its `query`: the record and its `match`
+(`own`, `version`, `name` or `identifier`), or `error`, `not_found` or
+`ambiguous` (with its `candidates`).
 
 Importing
 ---------

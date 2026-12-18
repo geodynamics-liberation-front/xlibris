@@ -776,9 +776,11 @@ def build_parser():
                     "placeholder (with the links and note, for a paper on the list of papers to download).  "
                     "A DOI names the entry whose own DOI it is, and its preprint, manuscript or supplement "
                     "is listed under Versions.  Exit status 1 if a paper isn't in the library; 3 if an "
-                    "identifier finds several entries and none owns it (the stored names are listed).  "
+                    "identifier finds several entries and none owns it (the stored names are listed); 4 if "
+                    "a DOI's paper isn't held but a version filed under it is (its record is printed).  "
                     "With --json, one element for each identifier given, in order, with its query: the "
-                    "record, or an error (not_found, or ambiguous with its candidates).")
+                    "record and match (own, version, name or identifier), or an error (not_found, or "
+                    "ambiguous with its candidates).")
     parser_show.add_argument('source',nargs='+',help='The papers: each %s' % PAPER)
     parser_show.add_argument('--json',action='store_true',help='Print the records as JSON')
     parser_show.set_defaults(cmd='show',func=show)

@@ -302,10 +302,14 @@ stored name.
   paper is held before importing it, and to find its tags.  Exit status:
   0, every paper is in the library; 1, one is not; 3, an identifier finds
   several entries and none of them owns it (their stored names are listed:
-  use the stored name of the one you mean).
+  use the stored name of the one you mean); 4, a DOI's paper is not held,
+  but a preprint, manuscript or supplement filed under it is, and its
+  record is printed.  Treat 4 as "not held" before importing the paper.
 - `xlibris show --json ID...` gives one element for each identifier, in
   the order given, each with `query`, the identifier as given.  A paper
-  in the library has its record; otherwise `error` is `not_found`, or
+  in the library has its record, with `match`: `own` (the DOI is its
+  own), `version` (the DOI's paper is not held; this is a version filed
+  under it), `name` or `identifier`; otherwise `error` is `not_found`, or
   `ambiguous` with `candidates` (each with `filename`, `type`, `doi` and
   `held`).
 - A command that changes a paper named by its DOI (`tag`, `untag`,

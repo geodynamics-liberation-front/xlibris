@@ -42,6 +42,8 @@ KIND = {'manuscript': "author's manuscript", 'preprint': 'preprint', 'supplement
 # Exit statuses of commands that take papers
 NOT_FOUND = 1
 SEVERAL = 3
+# show: a DOI found only a version filed under it, not the paper
+VERSION_ONLY = 4
 
 
 class NotResolved(LookupError):
@@ -259,6 +261,9 @@ def resolve_all(texts, store=None, interaction=None, ask=None, err=None, changin
             err.write('%s\n' % e)
             failures.append(e)
             continue
+        note = version_note(text, article)
+        if note:
+            err.write(note + '\n')
         if changing:
             left = versions_left(text, article, store)
             if left:
@@ -271,11 +276,41 @@ def resolve_all(texts, store=None, interaction=None, ask=None, err=None, changin
     return found, status(failures)
 
 
-def status(failures):
-    """The exit status for the identifiers that weren't resolved"""
-    if not failures:
-        return 0
-    return min(e.status() for e in failures)
+def status(failures, version_only=0):
+    """
+    The exit status for the identifiers that weren't resolved: 1 if any
+    isn't in the library, else 3 if any finds several entries, else 4 if
+    any DOI found only a version (version_only of them), else 0
+    """
+    codes = [e.status() for e in failures] + [VERSION_ONLY] * version_only
+    return min(codes) if codes else 0
+
+
+def match(text, article):
+    """
+    How an identifier found an entry: 'name' (its stored name or a path),
+    'own' (its own DOI or arXiv identifier), 'version' (the DOI of the
+    paper it is a version of, which the library doesn't hold), or
+    'identifier' (one given to import --id)
+    """
+    name = os.path.basename(text.strip())
+    stem = article.filename[:-4] if article.filename.lower().endswith('.pdf') else article.filename
+    if name in (article.filename, stem):
+        return 'name'
+    doi = doi_in(text)
+    if doi and article.doi and article.doi.lower() == doi.lower():
+        return 'own'
+    if doi and article.version_of and article.version_of.lower() == doi.lower():
+        return 'version'
+    return 'identifier'
+
+
+def version_note(text, article):
+    """A line saying the paper a DOI names is not held, only this version of it; or None"""
+    if match(text, article) != 'version':
+        return None
+    return ('The paper doi:%s itself is not in the library; %s is its %s.'
+            % (article.version_of, article.filename, KIND.get(article.type, article.type)))
 
 
 # xlibris show
@@ -327,12 +362,13 @@ def _pages(article):
 def show(texts, out=None, err=None, as_json=False, store=None, interaction=None, ask=None):
     """
     Prints the record of each paper named, in order; returns the exit
-    status, as resolve_all's.  With as_json, one element for each
-    identifier, with its 'query': the record, or 'error' and why.
+    status (see status).  With as_json, one element for each identifier,
+    with its 'query': the record and how it matched ('match'), or 'error'
+    and why.
     """
     out = out or sys.stdout
     err = err or sys.stderr
-    elements, failures = [], []
+    elements, failures, version_only = [], [], 0
     for text in texts:
         try:
             article = resolve(text, store, interaction, ask)
@@ -344,13 +380,18 @@ def show(texts, out=None, err=None, as_json=False, store=None, interaction=None,
                 err.write('%s\n' % e)
             continue
         found = record(article, store)
-        elements.append(dict({'query': text}, **found) if as_json else found)
+        how = match(text, article)
+        if how == 'version':
+            version_only += 1
+            if not as_json:
+                err.write(version_note(text, article) + '\n')
+        elements.append(dict({'query': text, 'match': how}, **found) if as_json else found)
     if as_json:
         json.dump(elements, out, ensure_ascii=False, indent=1)
         out.write('\n')
     else:
         _print(elements, out)
-    return status(failures)
+    return status(failures, version_only)
 
 
 def _print(records, out):

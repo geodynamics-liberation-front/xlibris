@@ -199,10 +199,11 @@ class ResolveTests(PapersTest):
         paper, manuscript = self.with_manuscript()
         cmd.remove([paper.filename])
         self.assertEqual(xpapers.resolve(PROXY_DOI, ask=False).id, manuscript.id)
-        # Changed, it is not said to be left alone
+        # Changed, it is said to be a version, not to be left alone
         err = io.StringIO()
-        self.assertEqual(len(xpapers.resolve_all([PROXY_DOI], err=err, changing=True)[0]), 1)
-        self.assertEqual(err.getvalue(), '')
+        self.assertEqual(xpapers.resolve_all([PROXY_DOI], err=err, changing=True)[1], 0)
+        self.assertEqual(err.getvalue(), "The paper doi:%s itself is not in the library; %s is its "
+                         "author's manuscript.\n" % (PROXY_DOI, manuscript.filename))
 
     def test_at_a_terminal_the_user_chooses(self):
         preprint, manuscript = self.unowned()
@@ -422,6 +423,40 @@ class ShowTests(PapersTest):
                          [{'filename': manuscript.filename, 'type': 'manuscript', 'doi': PROXY_DOI, 'held': 'pdf'},
                           {'filename': preprint.filename, 'type': 'preprint', 'doi': PROXY_DOI,
                            'held': 'pdf'}])
+
+    def test_a_doi_whose_paper_is_not_held_but_a_version_is(self):
+        paper, manuscript = self.with_manuscript()
+        cmd.remove([paper.filename])
+        code, out, err = self.run_script('show', source=[PROXY_DOI], json=False)
+        self.assertEqual(code, 4)
+        self.assertTrue(out.startswith(manuscript.filename))
+        self.assertEqual(err, "The paper doi:%s itself is not in the library; %s is its author's manuscript.\n"
+                         % (PROXY_DOI, manuscript.filename))
+        code, out, err = self.run_script('show', source=[PROXY_DOI], json=True)
+        self.assertEqual((code, err), (4, ''))
+        [found] = json.loads(out)
+        self.assertEqual((found['match'], found['filename']), ('version', manuscript.filename))
+        # By its stored name it is simply found
+        code, out, _ = self.run_script('show', source=[manuscript.filename], json=True)
+        self.assertEqual((code, json.loads(out)[0]['match']), (0, 'name'))
+        # 1 and 3 come before 4
+        self.assertEqual(self.run_script('show', source=[PROXY_DOI, 'nope'], json=True)[0], 1)
+
+    def test_how_each_matched(self):
+        paper = self.paper()
+        self.sql("INSERT INTO identifier VALUES (?, 'report', 'SAND92-1382', 'SAND921382')", (paper.id,))
+        code, out, _ = self.run_script('show', json=True,
+                                       source=[PROXY_DOI, paper.filename, paper.filename[:-4], 'SAND92-1382'])
+        self.assertEqual(code, 0)
+        self.assertEqual([e['match'] for e in json.loads(out)], ['own', 'name', 'name', 'identifier'])
+
+    def test_other_commands_say_so_and_go_on(self):
+        paper, manuscript = self.with_manuscript()
+        cmd.remove([paper.filename])
+        code, out, err = self.run_script('bibtex', source=[PROXY_DOI], bibtexkey='{article.title}')
+        self.assertEqual(code, 0)
+        self.assertIn('@', out)
+        self.assertIn('itself is not in the library', err)
 
     def test_a_doi_with_versions_shows_the_paper_and_its_versions(self):
         paper, manuscript = self.with_manuscript()
