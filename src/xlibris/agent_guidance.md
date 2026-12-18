@@ -266,8 +266,9 @@ An import refused because the PDF is a scan says so, with the `ocrmypdf`
 command that gives it a text layer.  Write its output to a temporary
 folder, never beside the original, and import that file.
 
-`xlibris page FILE PAGE` prints the stored text of a page, to read a
-passage in its place.
+`xlibris page ID PAGE` prints the stored text of a page, to read a
+passage in its place; ID is the paper's DOI, as search gives it, or its
+stored name.
 
 - Cite every passage you use by its DOI and page number, such as
   doi:10.1038/nature09828, p. 2.  For a manuscript, which has no DOI,
