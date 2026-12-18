@@ -63,6 +63,33 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(xorcid.from_answer(ORCID_A, '<html>')[0], xorcid.ERROR)
 
 
+class RecordNameTests(unittest.TestCase):
+    # Made-up names, written the ways the records of real people were
+    def test_names_that_may_be_the_persons(self):
+        import xlibris.authors as xa
+        cases = [
+            (('Dana', 'Quill Ashdown'), [('D. Quill', 'Ashdown')]),   # a compound surname split elsewhere
+            (('Ezra', 'Birch'), [('E.', 'Birch Lowe')]),             # one surname part
+            (('Fern', 'Koehl'), [('F.', 'Köhl')]),                   # an umlaut written out
+            (('Fern', 'Weiss-Koehl'), [('F.', 'Weiß-Köhl')]),
+            (('Gus', 'Hale'), [('Gus W.', 'Hale III')]),             # a suffix
+            (('Hale', 'Gus'), [('G.', 'Hale')]),                     # fields swapped
+            (('Ivy', 'Lowe'), [('I.', 'Marsh-Lowe')]),               # a changed name
+            (('Ivy', 'Lowe'), [('I.', 'Marsh'), ('Ivy', 'Lowe')]),   # one of their spellings
+        ]
+        for (given, family), spellings in cases:
+            self.assertTrue(xa.record_names_person(given, family, spellings), (given, family, spellings))
+        self.assertFalse(xa.record_names_person('Ezra', 'Birch', [('Ezra', 'Ashdown')]))
+        self.assertFalse(xa.record_names_person('Dana', 'Lowe', [('Dana', 'Lowell')]))
+
+    def test_fields_the_wrong_way_round_are_read_the_right_way(self):
+        import xlibris.authors as xa
+        self.assertEqual(xa.record_name('HALE', 'Gus', [('G.', 'Hale')]), ('Gus', 'HALE'))
+        self.assertEqual(xa.record_name('Gus', 'Hale', [('G.', 'Hale')]), ('Gus', 'Hale'))
+        # Not when the family name is the person's too
+        self.assertEqual(xa.record_name('Hale', 'Hale', [('G.', 'Hale')]), ('Hale', 'Hale'))
+
+
 class LookupTests(unittest.TestCase):
     setUp = test_client.RequestTests.setUp
     urlopen = test_client.RequestTests.urlopen
@@ -131,19 +158,48 @@ class CheckTests(StoreTest):
     def test_another_name(self):
         self.paper(person('Dana', 'Quill', ORCID_A), person('Ezra', 'Ashdown', ORCID_B))
         self.paper(person('Fern', 'Birch', ORCID_C))
-        found, _, _ = self.check({ORCID_A: (xorcid.OK, ('Dana Q.', 'Quíll')),
+        found, _, _ = self.check({ORCID_A: (xorcid.OK, ('Dana', 'Quíll')),
                                   ORCID_B: (xorcid.OK, ('Ezra', 'Birch')),
                                   ORCID_C: (xorcid.OK, (None, None))})
-        [line] = found
-        self.assertIn('Ashdown, Ezra: the record %s is Birch, Ezra' % ORCID_B, line)
+        # Quíll is Quill's name as the record has it; Birch is nobody's
+        self.assertEqual(len(found), 2)
+        self.assertIn('Quill, Dana: their ORCID record names them Quíll, Dana (--fix names them so)', found[0])
+        self.assertIn("Ashdown, Ezra: the record %s is Birch, Ezra: not this person's name" % ORCID_B, found[1])
+
+    def test_the_same_name_is_not_reported(self):
+        self.paper(person('Dana', 'Quill', ORCID_A))
+        found, _, asked = self.check({ORCID_A: (xorcid.OK, ('Dana', 'Quill'))})
+        self.assertEqual((found, asked), ([], [ORCID_A]))
 
     def test_a_spelling_of_the_person_is_their_name(self):
         import xlibris.authors as xauthors
         self.paper(person('Dana', 'Quill', ORCID_A))
         self.paper(person('Dana', 'Quill-Ashdown'))
         xauthors.alias(self.store, ['Quill-Ashdown, Dana'], 'Quill, Dana')
-        found, _, asked = self.check({ORCID_A: (xorcid.OK, ('Dana', 'Quill-Ashdown'))})
-        self.assertEqual((found, asked), ([], [ORCID_A]))
+        found, _, _ = self.check({ORCID_A: (xorcid.OK, ('Dana', 'Quill-Ashdown'))})
+        [line] = found
+        self.assertIn('names them Quill-Ashdown, Dana', line)
+
+    def test_fix_gives_the_record_name_and_papers_keep_theirs(self):
+        first = self.paper(person('D. Q.', 'Ashdown', ORCID_A))
+        found, fixed, _ = self.check({ORCID_A: (xorcid.OK, ('Dana', 'Quill Ashdown'))}, fix=True)
+        self.assertEqual(fixed, 1)
+        self.assertIn('is now Quill Ashdown, Dana, as their ORCID record names them', found[0])
+        pid = self.links(first)[0][0]
+        row = self.store.db.get_author(pid)
+        self.assertEqual((row['surname'], row['given_name'], row['orcid']), ('Quill Ashdown', 'Dana', ORCID_A))
+        [printed] = self.store.get_printed_people(self.store.get_article(first.id))
+        self.assertEqual((printed.surname, printed.given_name), ('Ashdown', 'D. Q.'))
+        # Nothing more to say
+        found, fixed, _ = self.check({ORCID_A: (xorcid.OK, ('Dana', 'Quill Ashdown'))}, fix=True)
+        self.assertEqual((found, fixed), ([], 0))
+
+    def test_fields_put_the_wrong_way_round(self):
+        self.paper(person('D.', 'Quill', ORCID_A))
+        found, _, _ = self.check({ORCID_A: (xorcid.OK, ('QUILL', 'Dana'))})
+        [line] = found
+        # Read the other way, and the capitals left as the owner wrote them
+        self.assertIn('names them QUILL, Dana', line)
 
     def test_missing_deactivated_and_not_checked(self):
         self.paper(person('Dana', 'Quill', ORCID_A), person('Ezra', 'Ashdown', ORCID_B),

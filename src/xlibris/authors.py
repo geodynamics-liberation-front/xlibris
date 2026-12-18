@@ -294,6 +294,98 @@ def assign(store, article, name, target):
     return ['%s of %s is now %s (was %s)' % (link['role'], article.filename, handle(store, person), before)]
 
 
+def rename(store, name, new_name):
+    """
+    Names a person new_name, 'Surname, Given'.  Their papers keep the name
+    they printed: those linked to the person's own row move to a spelling
+    of the old name, and a spelling of the new name, if there is one,
+    becomes the person's own row again.  Renaming back undoes it.
+    Returns what was done, as lines.
+    """
+    pid = one_person(store, name)
+    surname, _, given = (new_name or '').partition(',')
+    surname, given = surname.strip(), given.strip()
+    if not surname:
+        raise AuthorError("%r has no surname: give it as 'Surname, Given'" % new_name)
+    row = store.db.get_author(pid)
+    old = (row['given_name'] or '', row['surname'] or '')
+    if (given, surname) == old:
+        return ['%s is already named so' % handle(store, pid)]
+    was = handle(store, pid)
+    spellings = store.db.get_spellings(pid)
+    named = lambda g, s: [r for r in spellings if ((r['given_name'] or ''), (r['surname'] or '')) == (g, s)]
+    if store.db.count_author_articles(pid):
+        keep = named(*old)
+        keep_id = keep[0]['id'] if keep else store.db.add_author(old[0], old[1], alias_to=pid)
+        store.db.move_author_links(pid, keep_id)
+    store.db.set_author_name(pid, given, surname)
+    for r in named(given, surname):
+        store.db.move_author_links(r['id'], pid)
+        store.db.del_author(r['id'])
+    back = '%s, %s' % (old[1], old[0]) if old[0] else old[1]
+    return ['%s is now %s; their papers keep the names they printed (xlibris rename #%d %s '
+            'names them back)' % (was, handle(store, pid), pid, _quote(back))]
+
+
+def _quote(text):
+    import shlex
+    return shlex.quote(text)
+
+
+# Comparing a name an ORCID record gives with the library's
+
+_SUFFIXES = {'jr', 'sr', 'ii', 'iii', 'iv'}
+_SPELLED_OUT = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss'})
+
+
+def _words(text, spelled_out):
+    """A name's words, folded, without Jr or III; umlauts written out (ü as ue) if spelled_out"""
+    text = (text or '').translate(_SPELLED_OUT) if spelled_out else text
+    return {w for w in fold(text).split() if w not in _SUFFIXES}
+
+
+def _surname_like(a, b):
+    """Whether two surnames' words may be one: one has all the other's"""
+    return bool(a) and bool(b) and (a <= b or b <= a)
+
+
+def record_name(given, family, spellings):
+    """
+    How an ORCID record names a person, (given, family), with the two
+    read the other way round when its owner put them in each other's
+    fields: its given name is one of the person's surnames, and its
+    family name is none of them.  spellings: [(given, surname)].
+    """
+    for spelled_out in (False, True):
+        surnames = [_words(s, spelled_out) for _, s in spellings]
+        f = _words(family, spelled_out)
+        if any(_surname_like(f, s) for s in surnames):
+            return given, family
+    for spelled_out in (False, True):
+        surnames = [_words(s, spelled_out) for _, s in spellings]
+        if any(_surname_like(_words(given, spelled_out), s) for s in surnames):
+            return family, given
+    return given, family
+
+
+def record_names_person(given, family, spellings):
+    """
+    Whether an ORCID record's name may be the person's, of their
+    spellings [(given, surname)]: one surname has all the other's words
+    (Godoy Rubio and Rubio, Head III and Head), ignoring case, accents and
+    umlauts written out (Mueller and Müller); or the person's surname is
+    in the record's whole name, as when the record's fields are swapped.
+    """
+    for spelled_out in (False, True):
+        f = _words(family, spelled_out)
+        whole = f | _words(given, spelled_out)
+        for sg, ss in spellings:
+            s = _words(ss, spelled_out)
+            if _surname_like(f, s) or (s and s <= whole) or (f and f <= s | _words(sg, spelled_out)):
+                return True
+    return False
+
+
 def describe(store, person_id, out):
     """Writes what xlibris knows of a person: spellings, ORCID, papers, affirmations"""
     row = store.db.get_author(person_id)

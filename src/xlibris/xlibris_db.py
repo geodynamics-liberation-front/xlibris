@@ -500,6 +500,11 @@ class XLibrisDB(Database):
         self._update('author',{'alias_to':dest_author_id},{'id':src_author_id})
         # Spellings of the row are spellings of the person now
         self._update('author',{'alias_to':dest_author_id},{'alias_to':src_author_id})
+    def set_author_name(self,id,given_name,surname):
+        self._update('author',{'given_name':given_name,'surname':surname},{'id':id})
+    def move_author_links(self,from_id,to_id):
+        """Links the papers of one author row to another"""
+        self._update('author_article',{'author_id':to_id},{'author_id':from_id})
     def unalias_author(self,id):
         self._update('author',{'alias_to':None},{'id':id})
     def get_spellings(self,id):

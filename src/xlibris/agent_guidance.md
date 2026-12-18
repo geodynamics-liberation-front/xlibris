@@ -107,7 +107,7 @@ preprint's or manuscript's PDF.
   It also lists people who may be one person, and papers placed with one
   of several people of a name by a guess: report those too.  Never run
   `xlibris alias`, `different` or `assign`: who is who is the operator's
-  decision.  `xlibris authors NAME` shows what the library knows of a
+  decision; so is `xlibris rename`.  `xlibris authors NAME` shows what the library knows of a
   person, and `xlibris orcid --backfill` and `xlibris orcid --check` make
   hundreds of requests, so run them only when the operator asks.
 - A placeholder stands in for a paper whose PDF the library doesn't

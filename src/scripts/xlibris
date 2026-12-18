@@ -189,6 +189,9 @@ def alias(args):
         sys.exit(2)
     _author_command(lambda xa,store: xa.alias(store,args.names[:-1],args.names[-1]))
 
+def rename(args):
+    _author_command(lambda xa,store: xa.rename(store,args.person,args.new_name))
+
 def different(args):
     if len(args.names)<2:
         sys.stderr.write('Give two or more people.\n')
@@ -609,6 +612,14 @@ if __name__ == "__main__":
     parser_alias.add_argument('names',nargs='+',metavar='NAME',help='SPELLING... PERSON, or with --undo, SPELLING...')
     parser_alias.add_argument('--undo',action='store_true',help='Make each spelling its own person again')
     parser_alias.set_defaults(cmd='alias',func=alias)
+
+    parser_rename = subparsers.add_parser('rename', help="Change a person's name",
+        description="Names PERSON NAME, given as \"Surname, Given\": in the mount, xlibris authors and "
+                    "search.  Each paper keeps the name it printed, which BibTeX cites, so renaming back "
+                    "undoes it.  "+names_help)
+    parser_rename.add_argument('person',metavar='PERSON')
+    parser_rename.add_argument('new_name',metavar='NAME',help='The new name, as "Surname, Given"')
+    parser_rename.set_defaults(cmd='rename',func=rename)
 
     parser_different = subparsers.add_parser('different', help='Affirm that people are different',
         description='Records that the people named are different, so lint no longer lists them as '

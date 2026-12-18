@@ -323,7 +323,8 @@ record or deactivated, and a record whose family name is none of the
 person's spellings: a mistake in a paper's record, or a changed name.
 `--check --fix` replaces each deprecated ORCID with the one orcid.org gives,
 recorded as from orcid.org, which no paper's record replaces; one another
-person already has is only reported, as they may be one person.
+person already has is only reported, as they may be one person.  It also
+gives people the names their records give (below).
 
 Each paper's author is placed with a person by, in order: their ORCID;
 being the only person of the name; of several, the one who has published
@@ -349,6 +350,26 @@ What you decide, each undone the same way:
 - `xlibris assign FILE NAME PERSON` moves one of a paper's authors to
   another person, `#id`, or `new` for a new person of the same name.
   Nothing xlibris does later undoes it; assign back to undo.
+- `xlibris rename PERSON "Surname, Given"` changes a person's name.
+  Renaming back undoes it.
+
+A person's name is the one the mount, `xlibris authors` and search by
+author use: the name of the person you join spellings to, or one given
+with `rename`. Each paper keeps the name it printed, and BibTeX cites
+that, so its author field and its key never change when a person is
+joined to another spelling or renamed.
+
+Someone's ORCID record is their own word on their name. `xlibris orcid
+--check` lists each person whose record names them otherwise than the
+library, and `--check --fix` gives them that name, as it is written there:
+`Mueller` stays `Mueller`, and a family name in capitals stays in
+capitals. When the record's owner put their names in each other's fields,
+its given name being their surname, the two are read the other way round.
+A record whose name can't be the person's at all is only reported, as an
+ORCID a paper's record gave the wrong author: names are compared ignoring
+case and accents, with umlauts written out (`ü` and `ue`), without `Jr`
+or `III`, and with one surname holding all the other's words (`Godoy
+Rubio` and `Rubio`).
 
 ### What the library holds twice
 

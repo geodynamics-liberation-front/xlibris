@@ -79,14 +79,21 @@ def lookup(orcid):
     return from_answer(orcid, body, final_url)
 
 
+def _name(given, family):
+    return '%s, %s' % (family, given) if given else family
+
+
 def check(store, out, lookup=None, fix=False):
     """
     Asks orcid.org about each person's ORCID.  Reported: an ORCID
     deprecated in favour of another, one with no record or a deactivated
-    one, and a record whose family name is none of the person's spellings'
-    surnames.  With fix, a deprecated ORCID is replaced by the one it was
-    deprecated for, unless another person has that one.  Returns the
-    findings, as lines, and how many were fixed.
+    one, a record whose name can't be the person's (authors.
+    record_names_person), and a record that names the person otherwise
+    than the library does.  With fix, a deprecated ORCID is replaced by the
+    one it was deprecated for, unless another person has that one, and a
+    person is given the name their record gives (authors.rename): the
+    record is theirs.  Returns the findings, as lines, and how many were
+    fixed.
     """
     lookup = lookup or globals()['lookup']
     people = [r for r in store.db.get_all_author() if r['orcid'] and r['alias_to'] in (None, '')]
@@ -118,10 +125,23 @@ def check(store, out, lookup=None, fix=False):
             given, family = detail
             if family is None:
                 continue
-            surnames = [store.db.get_author(r)['surname'] for r in store.person_rows(pid)]
-            if not any(xauthors.same_surname(family, s) for s in surnames):
-                found.append('%s: the record %s is %s%s: a mistake in a paper\'s record, or a '
-                             'changed name' % (who, orcid, '%s, ' % family if given else family,
-                                                given or ''))
+            spellings = [(store.db.get_author(r)['given_name'] or '', store.db.get_author(r)['surname'] or '')
+                         for r in store.person_rows(pid)]
+            if not xauthors.record_names_person(given, family, spellings):
+                found.append('%s: the record %s is %s: not this person\'s name, so a mistake in a '
+                             'paper\'s record, or a changed name' % (who, orcid, _name(given, family)))
+                continue
+            given, family = xauthors.record_name(given, family, spellings)
+            if not given or (given, family) == spellings[0]:
+                continue
+            if fix:
+                # Each person renamed as one change
+                with store.db.transaction():
+                    xauthors.rename(store, '#%d' % pid, _name(given, family))
+                fixed += 1
+                found.append('%s is now %s, as their ORCID record names them' % (who, _name(given, family)))
+            else:
+                found.append('%s: their ORCID record names them %s (--fix names them so)'
+                             % (who, _name(given, family)))
     out.write('\n')
     return found, fixed

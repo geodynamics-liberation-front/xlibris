@@ -29,6 +29,7 @@ _xlibris() {
 					assign\:Move\ a\ paper\'s\ author\ to\ another\ person \
 					authors\:Show\ authors,\ their\ spellings\ and\ ORCIDs \
 					different\:Affirm\ that\ people\ are\ different \
+					rename\:Change\ a\ person\'s\ name \
 					orcid\:Find\ ORCIDs\ for\ the\ library\'s\ authors \
 					bibtex\:Create\ BibTeX\ reference\ file \
 					edit\:Edit\ a\ document\'s\ fields \

@@ -67,6 +67,7 @@ class StoreTest(unittest.TestCase):
                                   'paper-%d.pdf' % self.n, 1, 2)
         article.issue = xlstore.Issue('1', '2')
         article.issue.journal = xlstore.Journal('A Journal', 'AJ')
+        article.add_publication(xlstore.Publication('print', 2001, '', ''))
         for p in people:
             article.authors.append(p)
         self.store.store_article(article)
@@ -285,6 +286,64 @@ class DecisionTests(StoreTest):
         self.assertIsNone(command)
         self.assertIn('authors of the same paper', why)
 
+    def test_rename_keeps_each_papers_printed_name_and_is_undone(self):
+        one = self.paper(person('D. Q.', 'Quill'), person('Ezra', 'Ashdown'))
+        two = self.paper(person('Dana', 'Quill'))
+        xauthors.alias(self.store, ['Quill, Dana'], 'Quill, D. Q.')
+        pid = self.links(one)[0][0]
+        printed = lambda a: [(p.surname, p.given_name) for p in self.store.get_printed_people(self.store.get_article(a.id))]
+        before = {r['id']: (r['given_name'], r['surname'], r['alias_to']) for r in self.store.db.get_all_author()}
+        [line] = xauthors.rename(self.store, 'Quill, D. Q.', 'Quill Birch, Dana')
+        self.assertIn("is now #%d Quill Birch, Dana" % pid, line)
+        self.assertIn("xlibris rename #%d 'Quill, D. Q.' names them back" % pid, line)
+        self.assertEqual(self.links(one)[0][0], pid)
+        self.assertEqual(self.store.get_author(pid).surname, 'Quill Birch')
+        self.assertEqual(printed(one), [('Quill', 'D. Q.'), ('Ashdown', 'Ezra')])
+        self.assertEqual(printed(two), [('Quill', 'Dana')])
+        # Back: the same names, on the same rows for the person and the papers' spellings
+        xauthors.rename(self.store, '#%d' % pid, 'Quill, D. Q.')
+        after = {r['id']: (r['given_name'], r['surname'], r['alias_to']) for r in self.store.db.get_all_author()}
+        self.assertEqual(after, before)
+        self.assertEqual(printed(one), [('Quill', 'D. Q.'), ('Ashdown', 'Ezra')])
+
+    def test_rename_to_a_spelling_makes_it_the_persons_own(self):
+        self.paper(person('D. Q.', 'Quill'))
+        two = self.paper(person('Dana', 'Quill'))
+        xauthors.alias(self.store, ['Quill, Dana'], 'Quill, D. Q.')
+        [pid] = self.people('D. Q.', 'Quill')
+        xauthors.rename(self.store, '#%d' % pid, 'Quill, Dana')
+        self.assertEqual(len(self.store.db.get_spellings(pid)), 1)
+        self.assertEqual(self.store.db.get_article_links(two.id)[0]['author_id'], pid)
+        self.assertEqual(self.people('Dana', 'Quill'), [pid])
+
+    def test_rename_refusals(self):
+        self.paper(person('Dana', 'Quill'))
+        with self.assertRaisesRegex(xauthors.AuthorError, 'no surname'):
+            xauthors.rename(self.store, 'Quill, Dana', ', Dana')
+        self.assertIn('already named so', xauthors.rename(self.store, 'Quill, Dana', 'Quill, Dana')[0])
+
+    def test_a_person_without_papers_of_their_own_is_renamed_in_place(self):
+        first = self.paper(person('Dana', 'Quill'))
+        [pid] = self.people('Dana', 'Quill')
+        self.paper(person('D.', 'Quill'))
+        xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana')
+        self.store.remove_article(self.store.get_article(first.id))
+        xauthors.rename(self.store, '#%d' % pid, 'Quill, Dana Q.')
+        self.assertEqual([(r['given_name'], r['surname']) for r in self.store.db.get_spellings(pid)], [('D.', 'Quill')])
+
+    def test_bibtex_cites_the_name_each_paper_printed(self):
+        import xlibris.tex as xtex
+        self.paper(person('Dana Q.', 'Quill'))
+        two = self.paper(person('D.', 'Quill'), person('Ezra', 'Ashdown'))
+        xauthors.alias(self.store, ['Quill, D.'], 'Quill, Dana Q.')
+        xauthors.rename(self.store, 'Quill, Dana Q.', 'Birch, Dana')
+        article = self.store.get_article(two.id)
+        # The person is Birch now, but the paper printed Quill
+        self.assertEqual(article.authors[0].surname, 'Birch')
+        [(key, entry)] = xtex.article_to_bibtex([article]).items()
+        self.assertTrue(key.startswith('quill'), key)
+        self.assertIn('author={Quill, D. and Ashdown, Ezra}', entry)
+
     def test_a_shared_name_is_refused_with_the_candidates(self):
         self.paper(person('Dana', 'Quill'), person('Dana', 'Quill'))
         with self.assertRaisesRegex(xauthors.AuthorError, r'is 2 people: #\d+ Quill, Dana .*#\d+ Quill, Dana'):
@@ -474,6 +533,12 @@ class ScriptTests(AgentTest):
         self.assertIn('Not changed', out)
         code, out = self.run_script('authors', query='Quill')
         self.assertRegex(out, r'different from #\d+ Quill, D\. \(affirmed 20')
+        code, out = self.run_script('rename', person='Quill, Dana Q.', new_name='Birch, Dana')
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r'is now #\d+ Birch, Dana')
+        code, out = self.run_script('rename', person='Quill, Nobody', new_name='Birch, Dana')
+        self.assertEqual(code, 1)
+        self.assertIn('Not changed: no author Quill, Nobody', out)
 
 
 if __name__ == '__main__':

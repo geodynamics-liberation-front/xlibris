@@ -641,6 +641,14 @@ class XLibrisStore(object):
         return set([self.author_from_row(r) for r in self.db.search_author(given_name,surname)])
     def get_author_from_article(self,article,role=AUTHOR):
         return LazyList(self.get_author,[r['id'] for r in self.db.get_author_from_article(article.id,role)])
+    def get_printed_people(self,article,role=AUTHOR):
+        """
+        A paper's authors or editors as it printed them: the name of the row
+        each is linked to, a spelling or the person, where article.authors
+        gives each person's own name
+        """
+        return [Author(r['given_name'],r['surname'],id=r['id'])
+                for r in self.db.get_author_from_article(article.id,role)]
     def get_author_by_name(self,given_name,surname):
         return self.author_from_row(self.db.get_author_by_name(given_name,surname))
     def alias_author(self,source,dest):

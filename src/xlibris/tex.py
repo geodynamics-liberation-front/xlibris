@@ -178,6 +178,23 @@ def conference_fields(issue,article):
             ('address',issue.conference_location),
             ('eventdate',issue.conference_date if ISO_DATES.match(issue.conference_date or '') else '')]
 
+class AsPrinted(object):
+    """
+    An article whose authors and editors are named as it printed them, so
+    that a citation, and its key, don't change when a person is renamed
+    or joined to another spelling.  Everything else is the article's.
+    """
+    def __init__(self,article):
+        self._article=article
+        store=getattr(article,'_store',None)
+        if store is not None and getattr(article,'id',None) is not None:
+            self.authors=store.get_printed_people(article,xlstore.AUTHOR)
+            self.editors=store.get_printed_people(article,xlstore.EDITOR)
+        else:
+            self.authors,self.editors=article.authors,article.editors
+    def __getattr__(self,name):
+        return getattr(self._article,name)
+
 def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
     try:
         iterator = iter(articles)
@@ -185,6 +202,7 @@ def article_to_bibtex(articles,bibtex_key=BIBTEX_KEY):
         iterator = iter([articles])
     references={}
     for article in iterator:
+        article=AsPrinted(article)
         LOG.debug('Adding entry for article %s',article.title)
         bibtexKey=bibkey(article,bibtex_key)
         i=ord('a')-1    
