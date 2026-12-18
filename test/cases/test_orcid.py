@@ -86,8 +86,10 @@ class RecordNameTests(unittest.TestCase):
         import xlibris.authors as xa
         self.assertEqual(xa.record_name('HALE', 'Gus', [('G.', 'Hale')]), ('Gus', 'HALE'))
         self.assertEqual(xa.record_name('Gus', 'Hale', [('G.', 'Hale')]), ('Gus', 'Hale'))
-        # Not when the family name is the person's too
-        self.assertEqual(xa.record_name('Hale', 'Hale', [('G.', 'Hale')]), ('Hale', 'Hale'))
+        # Not when the family name is the person's too, though the given name is another of theirs
+        self.assertEqual(xa.record_name('Lowe', 'Marsh', [('I.', 'Marsh'), ('I.', 'Lowe')]), ('Lowe', 'Marsh'))
+        # A compound surname put in the given name's field
+        self.assertEqual(xa.record_name('Quill Ashdown', 'Dana', [('D. Q.', 'Ashdown')]), ('Dana', 'Quill Ashdown'))
 
 
 class LookupTests(unittest.TestCase):

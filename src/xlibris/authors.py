@@ -334,14 +334,13 @@ def _quote(text):
 
 # Comparing a name an ORCID record gives with the library's
 
-_SUFFIXES = {'jr', 'sr', 'ii', 'iii', 'iv'}
 _SPELLED_OUT = str.maketrans({'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss'})
 
 
 def _words(text, spelled_out):
-    """A name's words, folded, without Jr or III; umlauts written out (ü as ue) if spelled_out"""
+    """A name's words, folded; umlauts written out (ü as ue) if spelled_out"""
     text = (text or '').translate(_SPELLED_OUT) if spelled_out else text
-    return {w for w in fold(text).split() if w not in _SUFFIXES}
+    return set(fold(text).split())
 
 
 def _surname_like(a, b):
@@ -372,7 +371,8 @@ def record_names_person(given, family, spellings):
     """
     Whether an ORCID record's name may be the person's, of their
     spellings [(given, surname)]: one surname has all the other's words
-    (Godoy Rubio and Rubio, Head III and Head), ignoring case, accents and
+    (Godoy Rubio and Rubio, Head III and Head, so Jr and III need nothing
+    of their own), ignoring case, accents and
     umlauts written out (Mueller and Müller); or the person's surname is
     in the record's whole name, as when the record's fields are swapped.
     """

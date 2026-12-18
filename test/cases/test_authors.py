@@ -316,6 +316,19 @@ class DecisionTests(StoreTest):
         self.assertEqual(self.store.db.get_article_links(two.id)[0]['author_id'], pid)
         self.assertEqual(self.people('Dana', 'Quill'), [pid])
 
+    def test_rename_reuses_a_spelling_of_the_old_name(self):
+        # Two people named Dana Quill, joined: the person has a spelling of their own name
+        first = self.paper(person('Dana', 'Quill'), person('Ezra', 'Ashdown'))
+        second = self.paper(person('Dana', 'Quill'), person('Fern', 'Birch'))
+        dana = self.links(first)[0][0]
+        xauthors.assign(self.store, second, 'Quill, Dana', 'new')
+        other = self.links(second)[0][0]
+        xauthors.alias(self.store, ['#%d' % other], '#%d' % dana)
+        xauthors.rename(self.store, '#%d' % dana, 'Birch, Dana')
+        [spelling] = self.store.db.get_spellings(dana)
+        self.assertEqual((spelling['id'], spelling['surname']), (other, 'Quill'))
+        self.assertEqual(self.store.db.get_article_links(first.id)[0]['author_id'], other)
+
     def test_rename_refusals(self):
         self.paper(person('Dana', 'Quill'))
         with self.assertRaisesRegex(xauthors.AuthorError, 'no surname'):

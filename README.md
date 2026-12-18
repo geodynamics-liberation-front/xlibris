@@ -367,9 +367,9 @@ capitals. When the record's owner put their names in each other's fields,
 its given name being their surname, the two are read the other way round.
 A record whose name can't be the person's at all is only reported, as an
 ORCID a paper's record gave the wrong author: names are compared ignoring
-case and accents, with umlauts written out (`ü` and `ue`), without `Jr`
-or `III`, and with one surname holding all the other's words (`Godoy
-Rubio` and `Rubio`).
+case and accents, with umlauts written out (`ü` and `ue`), and with one
+surname holding all the other's words (`Godoy Rubio` and `Rubio`, `Head
+III` and `Head`).
 
 ### What the library holds twice
 
