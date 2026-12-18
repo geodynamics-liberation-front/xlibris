@@ -39,8 +39,35 @@ _ARXIV = re.compile(r'^(?:arxiv:\s*|(?:https?://)?(?:www\.|export\.)?arxiv\.org/
 KIND = {'manuscript': "author's manuscript", 'preprint': 'preprint', 'supplement': 'supplement'}
 
 
+# Exit statuses of commands that take papers
+NOT_FOUND = 1
+SEVERAL = 3
+
+
 class NotResolved(LookupError):
-    """An identifier that finds no paper, or more than one when no one can be asked which"""
+    """
+    An identifier that names no single entry.  kind is 'not_found' (nothing
+    in the library, or a path outside it) or 'ambiguous' (several entries,
+    and none chosen); candidates are the entries, for 'ambiguous'.
+    """
+    def __init__(self, message, query, kind, candidates=()):
+        super().__init__(message)
+        self.query = query
+        self.kind = kind
+        self.candidates = list(candidates)
+
+    def status(self):
+        return SEVERAL if self.kind == 'ambiguous' else NOT_FOUND
+
+    def as_json(self):
+        found = {'query': self.query, 'error': self.kind, 'message': str(self)}
+        if self.kind == 'ambiguous':
+            found['candidates'] = [{'filename': a.filename, 'type': a.type, 'doi': a.doi or a.version_of,
+                                    'held': held(a)} for a in self.candidates]
+        else:
+            # A paper on the list of papers to download is an entry, and is found
+            found['wanted'] = False
+        return found
 
 
 def doi_in(text):
@@ -67,23 +94,72 @@ def _normalized(text):
     return re.sub(r'[^A-Z0-9]', '', text.upper())
 
 
+def library_folders():
+    """The folders a path to a library file is in: the stored PDFs', the library's, and the mount's"""
+    from . import command
+    s = settings.settings
+    found = [getattr(s, k, None) for k in ('doc_dir', 'xlibris_dir', 'mountpoint_dir')]
+    try:
+        found.append(command.mounted_at())
+    except Exception:
+        pass
+    return [os.path.abspath(os.path.expanduser(f)) for f in found if f]
+
+
+def in_library(path):
+    """Whether a path is inside the library's folder or its mount"""
+    path = os.path.abspath(os.path.expanduser(path))
+    return any(path == f or path.startswith(f.rstrip(os.sep) + os.sep) for f in library_folders())
+
+
+def _by_name(store, name):
+    """The entry stored under a name, with or without its .pdf"""
+    for n in (name, name + '.pdf') if not name.lower().endswith('.pdf') else (name,):
+        article = store.get_article_by_filename(n)
+        if article is not None:
+            return article
+    return None
+
+
+def _by_doi(store, doi):
+    """(the entries whose own DOI it is, the versions filed under it)"""
+    def entries(sql):
+        rows = store.db._select(sql, ['filename'], (doi,))
+        return [store.get_article_by_filename(r['filename']) for r in rows if r['filename']]
+    owners = entries('SELECT filename FROM article WHERE lower(doi)=lower(?) ORDER BY filename')
+    versions = entries('SELECT filename FROM article WHERE lower(version_of)=lower(?) ORDER BY filename')
+    return owners, versions
+
+
 def matches(text, store=None):
-    """Every entry an identifier finds, the paper itself first"""
+    """
+    The entries an identifier finds, the one it names first: a list of one
+    when it names one, as a DOI does the entry whose own DOI it is.
+    Raises NotResolved for a path outside the library.
+    """
     store = store or settings.settings.store
     text = text.strip()
-    name = os.path.basename(text)
-    if name:
-        article = store.get_article_by_filename(name)
+    folder, name = os.path.split(text)
+    if name and not folder:
+        article = _by_name(store, name)
         if article is not None:
             return [article]
     doi = doi_in(text)
     if doi:
-        rows = store.db._select('SELECT filename FROM article WHERE lower(doi)=lower(?) '
-                                'OR lower(version_of)=lower(?) ORDER BY version_of IS NOT NULL, filename',
-                                ['filename'], (doi, doi))
-        found = [store.get_article_by_filename(r['filename']) for r in rows if r['filename']]
-        if found:
-            return found
+        owners, versions = _by_doi(store, doi)
+        if len(owners) == 1:
+            return owners
+        if owners or versions:
+            return owners + versions
+    if name and folder:
+        if in_library(text):
+            article = _by_name(store, name)
+            if article is not None:
+                return [article]
+        elif not doi:
+            raise NotResolved("%s is not in the library's folder or its mount, so it isn't taken for the "
+                              "library's %s: a file elsewhere may share a stored name and be another paper."
+                              % (text, name), text, 'not_found')
     key = _normalized(text)
     if key:
         rows = store.db._select('SELECT a.filename FROM identifier i JOIN article a ON a.id=i.article_id '
@@ -92,11 +168,24 @@ def matches(text, store=None):
     return []
 
 
+def versions_left(text, article, store=None):
+    """The versions filed under the DOI an identifier gives, when it named the entry that owns it"""
+    doi = doi_in(text)
+    if not doi or not article.doi or article.doi.lower() != doi.lower():
+        return []
+    return _by_doi(store or settings.settings.store, doi)[1]
+
+
+def held(article):
+    """'pdf', or 'placeholder' for a paper whose PDF the library doesn't have"""
+    return 'placeholder' if article.doi and xplaceholder.is_placeholder(article) else 'pdf'
+
+
 def kind(article):
     """What an entry is, in words: 'published paper', 'preprint', 'placeholder for ...'"""
     if article.version_of:
         return '%s of doi:%s' % (KIND.get(article.type, article.type), article.version_of)
-    if article.doi and xplaceholder.is_placeholder(article):
+    if held(article) == 'placeholder':
         return 'placeholder (the PDF is not held)'
     if article.doi:
         return 'published paper'
@@ -133,44 +222,60 @@ def not_found_message(text):
 
 def resolve(text, store=None, interaction=None, ask=None):
     """
-    The entry an identifier names.  More than one is listed and, at a
-    terminal (or with ask), the user chooses.  Raises NotResolved, with
-    the message to show, when none is found or chosen.
+    The entry an identifier names.  Several are listed and, at a terminal
+    (or with ask), the user chooses.  Raises NotResolved, with the message
+    to show, when none is found or chosen.
     """
     from . import command
     interaction = interaction or command._interaction
     found = matches(text, store)
     if not found:
-        raise NotResolved(not_found_message(text))
+        raise NotResolved(not_found_message(text), text, 'not_found')
     if len(found) == 1:
         return found[0]
     if ask if ask is not None else _at_terminal():
         chosen = _ask(text, found, interaction)
         if chosen is not None:
             return chosen
-        raise NotResolved("None of the entries '%s' finds was chosen." % text)
+        raise NotResolved("None of the entries '%s' finds was chosen." % text, text, 'ambiguous', found)
     raise NotResolved("'%s' finds %d entries; give the stored name of the one meant:\n%s"
-                      % (text, len(found), '\n'.join('  %s  (%s)' % (a.filename, kind(a)) for a in found)))
+                      % (text, len(found), '\n'.join('  %s  (%s)' % (a.filename, kind(a)) for a in found)),
+                      text, 'ambiguous', found)
 
 
-def resolve_all(texts, store=None, interaction=None, ask=None, err=None):
+def resolve_all(texts, store=None, interaction=None, ask=None, err=None, changing=False):
     """
-    The entries the identifiers name, in order, each once; and whether all
-    were found.  Says why for each that wasn't.
+    The entries the identifiers name, in order, each once; and the exit
+    status: 0 when all were found, else 1 (NOT_FOUND) if any wasn't, else
+    3 (SEVERAL).  Says why for each that wasn't found.  For a command that
+    changes entries (changing), says which versions a DOI left alone.
     """
     err = err or sys.stderr
-    found, ok, seen = [], True, set()
+    found, failures, seen = [], [], set()
     for text in texts:
         try:
             article = resolve(text, store, interaction, ask)
         except NotResolved as e:
             err.write('%s\n' % e)
-            ok = False
+            failures.append(e)
             continue
+        if changing:
+            left = versions_left(text, article, store)
+            if left:
+                err.write('Only %s; not the %s filed under doi:%s: %s.\n'
+                          % (article.filename, 'version' if len(left) == 1 else 'versions', article.doi,
+                             ', '.join(a.filename for a in left)))
         if article.id not in seen:
             seen.add(article.id)
             found.append(article)
-    return found, ok
+    return found, status(failures)
+
+
+def status(failures):
+    """The exit status for the identifiers that weren't resolved"""
+    if not failures:
+        return 0
+    return min(e.status() for e in failures)
 
 
 # xlibris show
@@ -219,13 +324,36 @@ def _pages(article):
     return '%s-%s' % (first, last) if last not in (None, '') and last != first else str(first)
 
 
-def show(articles, out=None, as_json=False):
+def show(texts, out=None, err=None, as_json=False, store=None, interaction=None, ask=None):
+    """
+    Prints the record of each paper named, in order; returns the exit
+    status, as resolve_all's.  With as_json, one element for each
+    identifier, with its 'query': the record, or 'error' and why.
+    """
     out = out or sys.stdout
-    records = [record(a) for a in articles]
+    err = err or sys.stderr
+    elements, failures = [], []
+    for text in texts:
+        try:
+            article = resolve(text, store, interaction, ask)
+        except NotResolved as e:
+            failures.append(e)
+            if as_json:
+                elements.append(e.as_json())
+            else:
+                err.write('%s\n' % e)
+            continue
+        found = record(article, store)
+        elements.append(dict({'query': text}, **found) if as_json else found)
     if as_json:
-        json.dump(records, out, ensure_ascii=False, indent=1)
+        json.dump(elements, out, ensure_ascii=False, indent=1)
         out.write('\n')
-        return
+    else:
+        _print(elements, out)
+    return status(failures)
+
+
+def _print(records, out):
     for n, r in enumerate(records):
         if n:
             out.write('\n')

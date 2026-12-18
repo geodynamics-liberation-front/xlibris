@@ -89,12 +89,19 @@ Every command that takes a paper (`show`, `bibtex`, `tag`, `untag`,
     2001.03852                                      # an arXiv identifier, or arXiv:2001.03852v2
     SAND92-1382                                     # an identifier given to import --id
 
-A DOI finds the paper and any versions filed under it: its preprint, an
-author's manuscript, a supplement. If it finds more than one, xlibris
-lists them and asks which; when it can't ask (not at a terminal), it lists
-their stored names and stops. When nothing matches, it says so, and for
-a DOI that `xlibris want DOI` would put the paper on the list of papers
-to download.
+A stored name may be given without `.pdf`. A path is taken for a library
+paper only inside the library's folder or its mount: a copy elsewhere
+that shares a stored name may be another paper.
+
+A DOI names the entry whose own DOI it is; the versions filed under it (a
+preprint, an author's manuscript, a supplement) are shown by `show` and
+reached by their own DOI or stored name. A command that changes a paper
+named by DOI names the versions it left alone. When no entry owns a DOI
+and several are filed under it, or more than one owns it, xlibris lists
+them and asks which; when it can't ask (not at a terminal), it lists
+their stored names and exits with status 3. When nothing matches, it
+says so and exits with status 1, and for a DOI says that `xlibris want
+DOI` would put the paper on the list of papers to download.
 
     xlibris show 10.1038/ngeo2922            # its record: title, authors, year, DOI,
                                              #   tags, stored name, PDF or placeholder
@@ -102,7 +109,9 @@ to download.
     xlibris bibtex $(cat dois.txt) > refs.bib
 
 `show` exits with status 1 if a paper isn't in the library, so it also
-answers whether a paper is held.
+answers whether a paper is held. With `--json` it gives one element for
+each identifier, in order, each with its `query`: the record, or `error`,
+`not_found` or `ambiguous` (with its `candidates`).
 
 Importing
 ---------

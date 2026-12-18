@@ -2,6 +2,7 @@
 import argparse
 import io
 import json
+import os
 import sqlite3
 from unittest import mock
 
@@ -42,10 +43,19 @@ class PapersTest(DuplicateTest):
         return self.entry(PROXY_DOI), self.manuscript()
 
     def set_doi(self, article, doi):
+        self.sql('UPDATE article SET doi=? WHERE id=?', (doi, article.id))
+
+    def sql(self, statement, values=()):
         db = sqlite3.connect(self.settings.db_file)
-        db.execute('UPDATE article SET doi=? WHERE id=?', (doi, article.id))
+        db.execute(statement, values)
         db.commit()
         db.close()
+
+    def unowned(self):
+        """Two versions filed under PROXY_DOI, and no entry whose own DOI it is: (preprint, manuscript)"""
+        paper, manuscript = self.with_manuscript()
+        self.sql("UPDATE article SET version_of=doi, doi=NULL, type='preprint' WHERE id=?", (paper.id,))
+        return self.entry(filename=paper.filename), manuscript
 
     def run_script(self, func, **kw):
         out, err = io.StringIO(), io.StringIO()
@@ -82,9 +92,36 @@ class IdentifierTests(PapersTest):
 class ResolveTests(PapersTest):
     def test_by_stored_name_and_path(self):
         paper = self.paper()
-        for text in (paper.filename, self.stored(paper), '/mnt/xlibris/tag/imp/' + paper.filename,
-                     '/mnt/xlibris/author/Jellinek, A. Mark/' + paper.filename):
-            self.assertEqual(xpapers.resolve(text).id, paper.id, text)
+        with mock.patch.object(cmd, 'mounted_at', lambda: '/mnt/xlibris'):
+            for text in (paper.filename, self.stored(paper), '/mnt/xlibris/tag/imp/' + paper.filename,
+                         '/mnt/xlibris/author/Jellinek, A. Mark/' + paper.filename):
+                self.assertEqual(xpapers.resolve(text).id, paper.id, text)
+
+    def test_a_stored_name_without_its_pdf(self):
+        paper = self.paper()
+        self.assertEqual(xpapers.resolve(paper.filename[:-4]).id, paper.id)
+        with mock.patch.object(cmd, 'mounted_at', lambda: '/mnt/xlibris'):
+            self.assertEqual(xpapers.resolve('/mnt/xlibris/all/' + paper.filename[:-4]).id, paper.id)
+
+    def test_a_path_outside_the_library_is_not_taken_by_its_name(self):
+        paper = self.paper()
+        with mock.patch.object(cmd, 'mounted_at', lambda: '/mnt/xlibris'):
+            for text in ('/nonexistent/dir/' + paper.filename, './' + paper.filename,
+                         os.path.join(os.path.dirname(self.settings.xlibris_dir), 'elsewhere', paper.filename)):
+                with self.assertRaises(xpapers.NotResolved) as found:
+                    xpapers.resolve(text, ask=False)
+                self.assertEqual(found.exception.kind, 'not_found')
+                self.assertIn("is not in the library's folder or its mount", str(found.exception))
+            # A folder beside the mount's isn't in it
+            with self.assertRaises(xpapers.NotResolved):
+                xpapers.resolve('/mnt/xlibris-old/' + paper.filename, ask=False)
+
+    def test_a_relative_path_inside_the_mount(self):
+        paper = self.paper()
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(self.settings.doc_dir)
+        self.assertEqual(xpapers.resolve('./' + paper.filename).id, paper.id)
 
     def test_by_doi_in_any_form_and_case(self):
         paper = self.paper()
@@ -125,47 +162,98 @@ class ResolveTests(PapersTest):
         xwanted.want(OTHER_DOI, ())
         self.assertEqual(xpapers.resolve(OTHER_DOI).doi, OTHER_DOI)
 
-    def test_a_doi_with_versions_lists_them_without_a_terminal(self):
+    def test_a_doi_names_the_entry_that_owns_it(self):
         paper, manuscript = self.with_manuscript()
-        with self.assertRaises(xpapers.NotResolved) as found:
-            xpapers.resolve(PROXY_DOI, ask=False)
-        message = str(found.exception)
-        self.assertIn("'%s' finds 2 entries; give the stored name of the one meant:" % PROXY_DOI, message)
-        self.assertIn('  %s  (placeholder (the PDF is not held))' % paper.filename, message)
-        self.assertIn("  %s  (author's manuscript of doi:%s)" % (manuscript.filename, PROXY_DOI), message)
-        # The paper first
-        self.assertLess(message.index(paper.filename), message.index(manuscript.filename))
-        # Its stored name finds one
+        self.assertEqual(xpapers.resolve(PROXY_DOI, ask=False).id, paper.id)
+        # Its stored name finds the manuscript
         self.assertEqual(xpapers.resolve(manuscript.filename, ask=False).id, manuscript.id)
 
-    def test_at_a_terminal_the_user_chooses(self):
+    def test_a_preprint_with_its_own_doi(self):
         paper, manuscript = self.with_manuscript()
+        self.sql("UPDATE article SET doi='10.31223/X51K5G', type='preprint' WHERE id=?", (manuscript.id,))
+        self.assertEqual(xpapers.resolve(PROXY_DOI, ask=False).id, paper.id)
+        self.assertEqual(xpapers.resolve('10.31223/x51k5g', ask=False).id, manuscript.id)
+        self.assertEqual([a.id for a in xpapers.versions_left(PROXY_DOI, paper)], [manuscript.id])
+        self.assertEqual(xpapers.versions_left('10.31223/X51K5G', self.entry(filename=manuscript.filename)), [])
+
+    def test_versions_no_entry_owns_are_listed_without_a_terminal(self):
+        preprint, manuscript = self.unowned()
+        with self.assertRaises(xpapers.NotResolved) as found:
+            xpapers.resolve(PROXY_DOI, ask=False)
+        e = found.exception
+        self.assertEqual((e.kind, e.status(), e.query), ('ambiguous', 3, PROXY_DOI))
+        message = str(e)
+        self.assertIn("'%s' finds 2 entries; give the stored name of the one meant:" % PROXY_DOI, message)
+        self.assertIn("  %s  (author's manuscript of doi:%s)" % (manuscript.filename, PROXY_DOI), message)
+        self.assertIn('  %s  (preprint of doi:%s)' % (preprint.filename, PROXY_DOI), message)
+
+    def test_a_doi_two_entries_own_is_undecided(self):
+        paper = self.paper()
+        other = self.other()
+        self.set_doi(other, PROXY_DOI.upper())
+        with self.assertRaises(xpapers.NotResolved) as found:
+            xpapers.resolve(PROXY_DOI, ask=False)
+        self.assertEqual({a.id for a in found.exception.candidates}, {paper.id, other.id})
+
+    def test_one_version_no_entry_owns_is_found(self):
+        paper, manuscript = self.with_manuscript()
+        cmd.remove([paper.filename])
+        self.assertEqual(xpapers.resolve(PROXY_DOI, ask=False).id, manuscript.id)
+        # Changed, it is not said to be left alone
+        err = io.StringIO()
+        self.assertEqual(len(xpapers.resolve_all([PROXY_DOI], err=err, changing=True)[0]), 1)
+        self.assertEqual(err.getvalue(), '')
+
+    def test_at_a_terminal_the_user_chooses(self):
+        preprint, manuscript = self.unowned()
         asked = Answers(['x', '3', '2'])
-        self.assertEqual(xpapers.resolve(PROXY_DOI, interaction=asked, ask=True).id, manuscript.id)
-        self.assertIn('  1) %s' % paper.filename, asked.said.getvalue())
+        chosen = xpapers.resolve(PROXY_DOI, interaction=asked, ask=True)
+        self.assertIn('  1) %s' % preprint.filename, asked.said.getvalue())
+        self.assertEqual(chosen.id, manuscript.id)
         self.assertEqual(asked.said.getvalue().count('Which?'), 3)
-        with self.assertRaises(xpapers.NotResolved):
+        with self.assertRaises(xpapers.NotResolved) as found:
             xpapers.resolve(PROXY_DOI, interaction=Answers(['']), ask=True)
+        self.assertEqual(found.exception.status(), 3)
 
     def test_asks_only_at_a_terminal(self):
-        self.with_manuscript()
+        self.unowned()
         with mock.patch('sys.stdin', io.StringIO('1\n')):
             with self.assertRaises(xpapers.NotResolved):
                 xpapers.resolve(PROXY_DOI, interaction=Answers(['1']))
         tty = mock.Mock()
         tty.isatty.return_value = True
         with mock.patch('sys.stdin', tty):
-            self.assertEqual(xpapers.resolve(PROXY_DOI, interaction=Answers(['1'])).doi, PROXY_DOI)
+            self.assertEqual(xpapers.resolve(PROXY_DOI, interaction=Answers(['1'])).version_of, PROXY_DOI)
 
     def test_resolve_all_keeps_order_once_each_and_says_why(self):
         paper = self.paper()
         other = self.other()
         err = io.StringIO()
-        found, ok = xpapers.resolve_all([OTHER_DOI, 'nope.pdf', paper.filename, 'doi:' + OTHER_DOI], err=err)
+        found, status = xpapers.resolve_all([OTHER_DOI, 'nope.pdf', paper.filename, 'doi:' + OTHER_DOI], err=err)
         self.assertEqual([a.id for a in found], [other.id, paper.id])
-        self.assertFalse(ok)
+        self.assertEqual(status, 1)
         self.assertEqual(err.getvalue().count('No paper in the library matches'), 1)
-        self.assertEqual(xpapers.resolve_all([PROXY_DOI])[1], True)
+        self.assertEqual(xpapers.resolve_all([PROXY_DOI])[1], 0)
+
+    def test_the_status_is_1_if_any_is_missing_else_3(self):
+        self.unowned()
+        err = io.StringIO()
+        self.assertEqual(xpapers.resolve_all([PROXY_DOI], err=err, ask=False)[1], 3)
+        self.assertEqual(xpapers.resolve_all([PROXY_DOI, 'nope'], err=err, ask=False)[1], 1)
+        self.assertEqual(xpapers.resolve_all(['nope', PROXY_DOI], err=err, ask=False)[1], 1)
+
+    def test_a_change_by_doi_says_which_versions_it_left(self):
+        paper, manuscript = self.with_manuscript()
+        err = io.StringIO()
+        found, status = xpapers.resolve_all([PROXY_DOI], err=err, changing=True)
+        self.assertEqual(([a.id for a in found], status), ([paper.id], 0))
+        self.assertEqual(err.getvalue(), 'Only %s; not the version filed under doi:%s: %s.\n'
+                         % (paper.filename, PROXY_DOI, manuscript.filename))
+        # Not when reading, nor when named by stored name
+        err = io.StringIO()
+        xpapers.resolve_all([PROXY_DOI], err=err)
+        xpapers.resolve_all([paper.filename], err=err, changing=True)
+        self.assertEqual(err.getvalue(), '')
 
 
 class CommandTests(PapersTest):
@@ -217,6 +305,41 @@ class CommandTests(PapersTest):
         code, _, err = self.run_script('remove', source=[PROXY_DOI, 'gone.pdf'])
         self.assertEqual(code, 1)
         self.assertIsNone(self.entry(PROXY_DOI))
+
+    def test_several_entries_exit_3(self):
+        self.unowned()
+        for func, kw in (('bibtex', {'source': [PROXY_DOI], 'bibtexkey': '{article.doi}'}),
+                         ('tag', {'source': PROXY_DOI, 'tag': ['imp']}),
+                         ('show', {'source': [PROXY_DOI], 'json': False})):
+            code, out, err = self.run_script(func, **kw)
+            self.assertEqual(code, 3, func)
+            self.assertIn('finds 2 entries', err)
+
+    def test_a_change_by_doi_names_the_versions_it_left(self):
+        paper, manuscript = self.with_manuscript()
+        code, _, err = self.run_script('tag', source=PROXY_DOI, tag=['cold_nose'])
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.tag_names(paper), ['cold_nose'])
+        self.assertEqual(self.tag_names(manuscript), [])
+        self.assertIn('not the version filed under doi:%s: %s' % (PROXY_DOI, manuscript.filename), err)
+        # Reading doesn't say so
+        self.assertEqual(self.run_script('bibtex', source=[PROXY_DOI], bibtexkey='{article.doi}')[2], '')
+
+    def test_bibtex_with_a_key_format_that_names_no_field(self):
+        self.paper()
+        for key in ('{author}{year}', '{article.nosuch}', '{article.title:04d}'):
+            code, out, err = self.run_script('bibtex', source=[PROXY_DOI], bibtexkey=key)
+            self.assertEqual((code, out), (2, ''), key)
+            self.assertEqual(err.count('\n'), 1, err)
+            self.assertIn("the key format %r" % key, err)
+            self.assertIn("the default is '{article.authors[0].surname}", err)
+
+    def test_a_key_detail_a_paper_lacks_falls_back(self):
+        import types
+        import xlibris.tex as xtex
+        book = types.SimpleNamespace(issue=None, authors=[types.SimpleNamespace(surname='Gerya')], title='Numerical',
+                                     get_earliest_publication=lambda: types.SimpleNamespace(year=2009))
+        self.assertEqual(xtex.bibkey(book, '{article.issue.volume}{iter}'), 'gerya2009')
 
     def test_unwant_and_fetch_by_any_identifier(self):
         xwanted.want(OTHER_DOI, ())
@@ -270,10 +393,42 @@ class ShowTests(PapersTest):
 
     def test_one_missing(self):
         paper = self.paper()
-        code, out, err = self.run_script('show', source=[PROXY_DOI, 'nope'], json=True)
+        code, out, err = self.run_script('show', source=[PROXY_DOI, 'nope'], json=False)
         self.assertEqual(code, 1)
-        self.assertEqual([r['filename'] for r in json.loads(out)], [paper.filename])
+        self.assertTrue(out.startswith(paper.filename))
         self.assertIn("No paper in the library matches 'nope'", err)
+
+    def test_json_has_an_element_for_each_identifier_in_order(self):
+        paper = self.paper()
+        code, out, err = self.run_script('show', source=['nope', PROXY_DOI, '10.1000/x', PROXY_DOI], json=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(err, '')
+        found = json.loads(out)
+        self.assertEqual([e['query'] for e in found], ['nope', PROXY_DOI, '10.1000/x', PROXY_DOI])
+        self.assertEqual((found[0]['error'], found[0]['wanted']), ('not_found', False))
+        self.assertNotIn('filename', found[0])
+        self.assertIn("No paper in the library matches 'nope'", found[0]['message'])
+        self.assertEqual((found[1]['filename'], found[3]['filename']), (paper.filename, paper.filename))
+        self.assertNotIn('error', found[1])
+        self.assertEqual(found[2]['error'], 'not_found')
+
+    def test_json_of_several_entries(self):
+        preprint, manuscript = self.unowned()
+        code, out, _ = self.run_script('show', source=[PROXY_DOI], json=True)
+        self.assertEqual(code, 3)
+        [found] = json.loads(out)
+        self.assertEqual((found['query'], found['error']), (PROXY_DOI, 'ambiguous'))
+        self.assertEqual(sorted(found['candidates'], key=lambda c: c['type']),
+                         [{'filename': manuscript.filename, 'type': 'manuscript', 'doi': PROXY_DOI, 'held': 'pdf'},
+                          {'filename': preprint.filename, 'type': 'preprint', 'doi': PROXY_DOI,
+                           'held': 'pdf'}])
+
+    def test_a_doi_with_versions_shows_the_paper_and_its_versions(self):
+        paper, manuscript = self.with_manuscript()
+        code, out, err = self.run_script('show', source=[PROXY_DOI], json=False)
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out.startswith(paper.filename + '\n'))
+        self.assertIn('  Versions:    %s' % manuscript.filename, out)
 
     def test_the_command_line(self):
         from .test_agent_import import CommandLineTests

@@ -10,9 +10,24 @@ U_T_L=str.maketrans(json.loads(resources.files(__package__).joinpath("utl.json")
 MONTHS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
 
 BIBTEX_KEY='{article.authors[0].surname}{article.earliest_publication.year:04d}{iter}'
+
+class BibKeyError(ValueError):
+    """A key format that names something no article has: why, in words"""
+
 def bibkey(article,bibtex_key=BIBTEX_KEY,iter=''):
     try:
         key=bibtex_key.format(article=article,iter=iter)
+    except KeyError as e:
+        raise BibKeyError('names %s, which is not a field: use {article.FIELD} or {iter}'%e)
+    except ValueError as e:
+        raise BibKeyError('is not a format xlibris can use (%s)'%e)
+    except AttributeError as e:
+        if "'NoneType'" not in str(e):
+            raise BibKeyError('names something an article has not: %s'%e)
+        # A detail this article lacks, such as a book's journal
+        name=(article.authors[0].surname if article.authors else
+              (re.findall(r'\w+',unidecode(article.title or '')) or ['anonymous'])[0])
+        key='%s%s%s'%(name,article.get_earliest_publication().year,iter)
     except IndexError:
         # No authors: use the first editor, or the first word of the title
         if article.editors:

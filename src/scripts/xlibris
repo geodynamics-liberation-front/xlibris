@@ -196,31 +196,34 @@ def import_source(args,s):
                              "Use -t to search for it as a title, or see %s import --help\n"%(s,sys.argv[0]))
             LOG.debug("Unable to figure out what '%s' is, skipping",s,exc_info=True)
 
-def _papers(texts):
-    """The entries the identifiers name, each once, and whether all were found; says why for each that wasn't"""
+def _papers(texts,changing=False):
+    """
+    The entries the identifiers name, each once, and the exit status: 0, 1
+    if any isn't in the library, or 3 if any finds several entries.  Says
+    why for each that isn't found; changing, which versions a DOI left alone.
+    """
     import xlibris.papers as xpapers
-    return xpapers.resolve_all(texts)
+    return xpapers.resolve_all(texts,changing=changing)
 
-def _paper(text):
-    """The one entry an identifier names, or exit 1 saying why"""
-    found,ok=_papers([text])
-    if not ok:
-        sys.exit(1)
+def _paper(text,changing=False):
+    """The one entry an identifier names, or exit 1 or 3 saying why"""
+    found,status=_papers([text],changing)
+    if status:
+        sys.exit(status)
     return found[0]
 
 def remove(args):
     LOG.debug("Remove documents")
-    found,ok=_papers(args.source)
+    found,status=_papers(args.source,changing=True)
     cmd.remove([a.filename for a in found])
-    if not ok:
-        sys.exit(1)
+    if status:
+        sys.exit(status)
 
 def show(args):
     import xlibris.papers as xpapers
-    found,ok=_papers(args.source)
-    xpapers.show(found,sys.stdout,as_json=args.json)
-    if not ok:
-        sys.exit(1)
+    status=xpapers.show(args.source,sys.stdout,as_json=args.json)
+    if status:
+        sys.exit(status)
 
 def _author_command(do):
     import xlibris.authors as xauthors
@@ -259,12 +262,7 @@ def different(args):
         _author_command(lambda xa,store: xa.different(store,args.names,when))
 
 def assign(args):
-    import xlibris.papers as xpapers
-    try:
-        article=xpapers.resolve(args.file)
-    except xpapers.NotResolved as e:
-        sys.stderr.write('%s\n'%e)
-        sys.exit(1)
+    article=_paper(args.file,changing=True)
     def do(xa,store):
         return xa.assign(store,article,args.name,args.person)
     _author_command(do)
@@ -325,34 +323,42 @@ def agent_guidance(args):
 def bibtex(args):
     LOG.debug("Generate BibTeX")
     bibtexkey=args.bibtexkey or settings.bibtex_key
-    found,ok=_papers(args.source)
+    import xlibris.tex as xtex
+    found,status=_papers(args.source)
     if found:
-        sys.stdout.write(cmd.bibtex([a.filename for a in found],bibtexkey))
+        try:
+            text=cmd.bibtex([a.filename for a in found],bibtexkey)
+        except xtex.BibKeyError as e:
+            import xlibris.default_settings as xdefaults
+            sys.stderr.write("xlibris bibtex: the key format %r %s; the default is %r.\n"
+                             %(bibtexkey,e,getattr(xdefaults,'bibtex_key',xtex.BIBTEX_KEY)))
+            sys.exit(2)
+        sys.stdout.write(text)
         sys.stdout.write('\n')
-    if not ok:
-        sys.exit(1)
+    if status:
+        sys.exit(status)
 
 def _tagging(args):
     """The papers and tags tag and untag are given: the first is a paper, and so is any file after it"""
     sources=[args.source]+[t for t in args.tag if os.path.isfile(t)]
     tags=[t for t in args.tag if not os.path.isfile(t)]
-    found,ok=_papers(sources)
-    return [a.filename for a in found],tags,ok
+    found,status=_papers(sources,changing=True)
+    return [a.filename for a in found],tags,status
 
 def tag(args):
-    filenames,tags,ok=_tagging(args)
+    filenames,tags,status=_tagging(args)
     cmd.tag(filenames,tags)
-    if not ok:
-        sys.exit(1)
+    if status:
+        sys.exit(status)
 
 def untag(args):
-    filenames,tags,ok=_tagging(args)
+    filenames,tags,status=_tagging(args)
     cmd.untag(filenames,tags)
-    if not ok:
-        sys.exit(1)
+    if status:
+        sys.exit(status)
 
 def edit(args):
-    if not cmd.edit(_paper(args.source).filename,args.fields):
+    if not cmd.edit(_paper(args.source,changing=True).filename,args.fields):
         sys.exit(1)
 
 def search(args):
@@ -392,9 +398,9 @@ def scans(args):
 
 def ocr(args):
     import xlibris.ocr as xocr
-    articles,ok=_papers(args.source)
-    if not ok:
-        sys.exit(1)
+    articles,status=_papers(args.source)
+    if status:
+        sys.exit(status)
     if xocr.run_ocr(articles,sys.stdout,force=args.force):
         sys.exit(1)
 
@@ -415,14 +421,14 @@ def nodoi_report(args):
 
 def no_doi_expected(args):
     import xlibris.nodoi as xnodoi
-    found,ok=_papers(args.source)
+    found,status=_papers(args.source,changing=True)
     xnodoi.mark_doi_expected([a.filename for a in found],expected=args.undo)
-    if not ok:
-        sys.exit(1)
+    if status:
+        sys.exit(status)
 
 def set_doi(args):
     import xlibris.nodoi as xnodoi
-    if xnodoi.set_doi(_paper(args.source).filename,args.doi) is None:
+    if xnodoi.set_doi(_paper(args.source,changing=True).filename,args.doi) is None:
         sys.exit(1)
 
 def find_doi(args):
@@ -527,7 +533,7 @@ def overrides(args):
                      %(len(rows),'y' if len(rows)==1 else 'ies'))
 
 def _entry(source):
-    return _paper(source)
+    return _paper(source,changing=True)
 
 def merge(args):
     import xlibris.duplicates as xdup
@@ -768,7 +774,11 @@ def build_parser():
         description="Prints each paper's record: its title, authors, year, journal, type, DOI, the versions "
                     "filed under it, its tags and stored name, and whether the library holds its PDF or a "
                     "placeholder (with the links and note, for a paper on the list of papers to download).  "
-                    "Exit status 1 if any isn't found.")
+                    "A DOI names the entry whose own DOI it is, and its preprint, manuscript or supplement "
+                    "is listed under Versions.  Exit status 1 if a paper isn't in the library; 3 if an "
+                    "identifier finds several entries and none owns it (the stored names are listed).  "
+                    "With --json, one element for each identifier given, in order, with its query: the "
+                    "record, or an error (not_found, or ambiguous with its candidates).")
     parser_show.add_argument('source',nargs='+',help='The papers: each %s' % PAPER)
     parser_show.add_argument('--json',action='store_true',help='Print the records as JSON')
     parser_show.set_defaults(cmd='show',func=show)

@@ -291,16 +291,26 @@ stored name.
 - Every command that takes a paper (`show`, `bibtex`, `tag`, `untag`,
   `edit`, `page` and the rest) accepts its DOI (`10.1038/nature09828`,
   `doi:...` or a `https://doi.org/...` link), an arXiv identifier
-  (`2001.03852` or `arXiv:2001.03852`), its stored name, or a path to its
-  file.  Use the DOI when you have it.
-- `xlibris show ID` prints a paper's record: title, authors, year, DOI,
-  tags, stored name, and whether the library holds its PDF or only a
-  placeholder.  `--json` gives it as JSON.  Exit status 1 means the paper
-  is not in the library.  Use it to check whether a paper is held before
-  importing it, and to find its tags.
-- When a DOI finds more than one entry (the paper and a manuscript or
-  supplement filed under it), xlibris lists their stored names and exits
-  with status 1: use the stored name of the one you mean.
+  (`2001.03852` or `arXiv:2001.03852`), its stored name (with or without
+  `.pdf`), or a path to its file in the library's folder or its mount.
+  Use the DOI when you have it.  A DOI names the entry whose own DOI it
+  is; a preprint, manuscript or supplement filed under it is reached by
+  its own DOI or stored name.
+- `xlibris show ID...` prints each paper's record: title, authors, year,
+  DOI, tags, stored name, the versions filed under it, and whether the
+  library holds its PDF or only a placeholder.  Use it to check whether a
+  paper is held before importing it, and to find its tags.  Exit status:
+  0, every paper is in the library; 1, one is not; 3, an identifier finds
+  several entries and none of them owns it (their stored names are listed:
+  use the stored name of the one you mean).
+- `xlibris show --json ID...` gives one element for each identifier, in
+  the order given, each with `query`, the identifier as given.  A paper
+  in the library has its record; otherwise `error` is `not_found`, or
+  `ambiguous` with `candidates` (each with `filename`, `type`, `doi` and
+  `held`).
+- A command that changes a paper named by its DOI (`tag`, `untag`,
+  `edit`, `remove`) changes only the entry that owns the DOI, and names
+  the versions filed under it that it left alone.
 - `xlibris bibtex ID...` prints BibTeX entries for stored papers.
 - When the library is mounted, its folder has `tag/TAG/`, `author/`,
   `journal/` and `publication_year/` views of the papers, read only.
