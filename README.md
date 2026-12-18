@@ -92,13 +92,18 @@ define `abbreviate_journal(title)` to use its own rule.
     cd ~/Downloads
     xlibris watch --tag research                   # or xlibris watch ~/Downloads
 
+`xlibris import --move` deletes each PDF given once the library holds it,
+whether imported now or already there; a PDF that is not imported is
+kept.
+
 `xlibris watch` imports each PDF that arrives in a folder (the current
 one if none is given) while it runs in a terminal, asking what `xlibris
 import paper.pdf` asks. A PDF is taken once it has stopped growing, so a
 browser's unfinished download (`.crdownload`, `.part`) never is, and PDFs
 that arrive during an import wait their turn, in order. Files already in
 the folder when it starts are left alone, and the PDFs imported stay
-there, as with `import`. `--tag` tags each paper imported. Ctrl-C stops
+there, as with `import`. `--tag` tags each paper imported, and `--move` deletes each PDF once the
+library holds it (as `import --move` does). Ctrl-C stops
 it and lists the PDFs that were not imported, and any still waiting. It
 looks at the folder every second, which works the same on Linux and
 macOS.
@@ -228,10 +233,39 @@ version of its paper is imported or removed.
     xlibris wanted [--open-access]
 
 lists the papers held only as a placeholder, each with its title, year,
-doi.org link, and the version its placeholder shows. Download one, then
-`xlibris import FILE` puts it in place of the placeholder. `--open-access`
-asks Unpaywall for a legal copy of each (one request a paper, and only
-with `user_email` set); `--json` prints the list for programs.
+note, links and doi.org link, and the version its placeholder shows.
+Download one, then `xlibris import FILE` puts it in place of the
+placeholder. `--open-access` asks Unpaywall for a legal copy of each (one
+request a paper, and only with `user_email` set); `--json` prints the
+list for programs.
+
+The list is also where papers to download go:
+
+    xlibris want 10.1016/j.pepi.2017.05.008 --url https://hal.science/hal-01623155 \
+        --note "The interplate domain" --tag imp --tag cold_nose
+
+imports the paper's record with a placeholder, and keeps the links it may
+be downloaded from, in the order given, with its doi.org link always
+last. Wanting it again adds links and tags, and replaces the note; a
+paper already held with its PDF is only tagged. Its links and note go
+when its PDF is imported, or the entry is removed (`xlibris remove FILE`
+takes a paper off the list).
+
+    xlibris fetch [--tag TAG] [--move] [FILE or DOI ...]
+
+goes through the list, or the papers tagged or named:
+
+    [1/12] Arcay-PEPI-2017-10.1016\j.pepi.2017.05.008.pdf
+        Modelling the interplate domain in thermo-mechanical simulations of subduction (2017)
+        The interplate domain
+      1) https://hal.science/hal-01623155
+      2) https://doi.org/10.1016/j.pepi.2017.05.008
+    Number to open in your browser, [Enter] for the next paper, q to stop:
+
+A number opens that link in your browser, and the PDF you download there,
+once it arrives in your downloads folder, is imported in place of the
+placeholder, if it is the paper. If it isn't, or none arrives, the links
+are shown again. `--move` deletes each download once it is imported.
 
 A preprint server keeps one DOI for all of a preprint's versions, so its
 record takes the newest title while an older PDF still prints the old one,

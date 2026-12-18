@@ -633,7 +633,7 @@ class SchemaTests(unittest.TestCase):
         # Opened by this xlibris again, it is upgraded, the rows unchanged
         xldb.XLibrisDB(self.db)
         self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
-        new = ('identifier', 'check_setting', 'author', 'doi_not_expected')
+        new = ('identifier', 'check_setting', 'author', 'doi_not_expected', 'wanted_')
         self.assertEqual([l for l in self.dump() if not any(n in l for n in new)],
                          [l for l in version_3 if 'author' not in l])
         self.assertEqual([(r['given_name'], r['surname']) for r in xldb.XLibrisDB(self.db).get_all_author()],
@@ -659,7 +659,7 @@ class SchemaTests(unittest.TestCase):
         self.assertIsNone(xldb.downgrade(self.db, 6))
         # And up again, with no marks
         self.assertFalse(xldb.XLibrisDB(self.db).is_doi_not_expected(1))
-        self.assertEqual(xldb.schema_version(self.db), 7)
+        self.assertEqual(xldb.schema_version(self.db), xldb.SCHEMA_VERSION)
 
     def test_refused_with_entries_without_a_doi(self):
         db = xldb.XLibrisDB(self.db)

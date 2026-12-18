@@ -551,6 +551,7 @@ class XLibrisStore(object):
         self.db.del_identifiers(article.id)
         self.db.del_check_settings(article.id)
         self.db.del_doi_not_expected(article.id)
+        self.db.del_wanted(article.id)
         # delete article publications
         self.db.del_article_publication_from_article(article.id)
         # Unlink the authors from the article

@@ -116,6 +116,17 @@ preprint's or manuscript's PDF.
   say so when you quote from one.  `xlibris wanted` lists the papers held
   only as a placeholder; `--open-access` makes a request a paper, so run
   it only when the operator asks.
+- A paper you need but cannot download, because it is paywalled or the
+  site refuses you, goes on the operator's list of papers to download,
+  not in a file of your own:
+
+      xlibris want DOI --url FREE_COPY_URL --note "WHY IT IS WANTED" --tag PROJECT --tag SUBJECT
+
+  Give each link you found to a copy, such as a repository's or an
+  author's, with `--url`, best first; its doi.org link is added last.
+  Check the DOI's title first, as for an import, and use approved tags.
+  The operator downloads them with `xlibris fetch`; never run `fetch`,
+  `watch`, or `import --move`.
 
 ### A retitled preprint
 
@@ -225,8 +236,6 @@ you propose; with the operator's approval, `--no-doi-expected` marks it,
 and `xlibris nodoi --search` then leaves it out.  Run `xlibris nodoi
 --search` only when the operator asks: it sends several requests for
 each entry.
-
-`xlibris watch` is for the operator, in their own terminal: never run it.
 
 Never import the operator's own working files this way: drafts, page
 proofs, cover letters, reviews and correspondence about their papers.

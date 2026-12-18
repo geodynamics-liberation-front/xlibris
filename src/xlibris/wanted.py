@@ -1,18 +1,26 @@
 """
 The papers the library holds only as a placeholder, to download.
 
-Each is listed with its title, year and doi.org link, and the version its
-placeholder shows, if any.  With open_access, Unpaywall is asked for a
-legal copy of each (one request a paper, and only with the user_email
-setting).  A PDF downloaded for one is imported as any other:
-`xlibris import FILE` finds its DOI and puts it in place of the
-placeholder.
+`xlibris want DOI` puts a paper on the list: its record, with a placeholder
+PDF, and the links it may be downloaded from (a free copy first, say) and
+a note on why it is wanted.  Each is listed with its title, year, links
+and doi.org link, and the version its placeholder shows, if any.  With
+open_access, Unpaywall is asked for a legal copy of each (one request a
+paper, and only with the user_email setting).
+
+A PDF downloaded for one is imported as any other: `xlibris import FILE`
+finds its DOI and puts it in place of the placeholder, and its links are
+dropped.  `xlibris fetch` goes through the list, opening the link chosen
+in the browser and importing the PDF that arrives.
 """
 import json
 import os
+import re
+import sys
 
 from . import placeholder as xplaceholder
 from . import settings
+from . import xlibris_store as xlstore
 
 
 def find():
@@ -32,10 +40,24 @@ def _year(article):
         return None
 
 
+def doi_url(doi):
+    return 'https://doi.org/' + doi
+
+
+def links(article):
+    """The links to download a wanted paper from: those given, then its doi.org link"""
+    found = settings.settings.store.db.get_wanted_urls(article.id) if article.id else []
+    url = doi_url(article.doi)
+    return found + ([url] if url not in found else [])
+
+
 def describe(article, open_access_url=None):
     shown, _ = xplaceholder.version_to_show(article)
+    db = settings.settings.store.db
     entry = {'filename': article.filename, 'doi': article.doi, 'title': article.title,
-             'year': _year(article), 'url': 'https://doi.org/' + article.doi,
+             'year': _year(article), 'url': doi_url(article.doi),
+             'links': links(article), 'note': db.get_wanted_note(article.id),
+             'tags': sorted(t.name for t in article.tags),
              'shows': shown.filename if shown else None,
              'shows_kind': xplaceholder.KIND.get(shown.type, shown.type) if shown else None}
     if open_access_url is not None:
@@ -65,14 +87,147 @@ def report(out, open_access=False, as_json=False, oa_lookup=open_access_url):
     if not entries:
         out.write('No placeholders: the library has a PDF of every paper with a DOI.\n')
         return 0
-    out.write('Papers held only as a placeholder (%d).  Download one, then xlibris import FILE puts it '
-              'in place of the placeholder:\n' % len(entries))
+    out.write('Papers held only as a placeholder (%d).  xlibris fetch opens their links one by one; '
+              'or download one, then xlibris import FILE puts it in place of the placeholder:\n' % len(entries))
     for e in entries:
-        out.write('  %s\n    %s%s\n    %s\n' % (e['filename'], e['title'],
-                                              ' (%s)' % e['year'] if e['year'] else '', e['url']))
+        out.write('  %s\n    %s%s\n' % (e['filename'], e['title'], ' (%s)' % e['year'] if e['year'] else ''))
+        if e['note']:
+            out.write('    %s\n' % e['note'])
+        for url in e['links']:
+            out.write('    %s\n' % url)
         if e['shows']:
             out.write('    shows its %s %s\n' % (e['shows_kind'], e['shows']))
         if open_access:
             out.write('    %s\n' % ('open access: %s' % e['open_access'] if e['open_access']
                                     else 'no open-access copy known to Unpaywall'))
     return len(entries)
+
+
+class WantError(ValueError):
+    """Details that can't be used, before anything is looked up"""
+
+
+DOI_PATTERN = re.compile(r'10\.\d{4,9}/\S+')
+
+
+def parse_doi(text):
+    """The DOI in a DOI, doi:DOI or doi.org link"""
+    found = DOI_PATTERN.search(text or '')
+    if not found:
+        raise WantError('%r is not a DOI' % text)
+    return found.group(0).rstrip('.,;')
+
+
+def want(doi_text, urls=(), note=None, out=None):
+    """
+    Puts a paper on the list of those to download: imported with a
+    placeholder PDF if the library doesn't have it, tagged with the import
+    tags, with urls to download it from and a note.  A paper the library
+    holds a PDF of is only tagged.  Returns the entry, or None when its
+    DOI's record could not be read.
+    """
+    from . import command, registry
+    out = out or command._interaction
+    doi = parse_doi(doi_text)
+    for url in urls:
+        if not re.match(r'https?://', url):
+            raise WantError('a link starts with http:// or https://, not %r' % url)
+    store = settings.settings.store
+    article = store.get_article_by_doi(doi)
+    if article is None:
+        record = registry.get_article_from_doi(doi)
+        if record is None:
+            out.error('Unable to get metadata for DOI: %s' % doi)
+            return None
+        pdf = xplaceholder.make(record)
+        try:
+            article = command.import_article(record, pdf, import_published=False)
+        finally:
+            if os.path.exists(pdf):
+                os.unlink(pdf)
+        if article is None:
+            return None
+    else:
+        for name in command.import_tags:
+            store.tag_article(article, xlstore.Tag(name))
+        if not xplaceholder.is_placeholder(article):
+            out.write('%s is in the library already, with its PDF: %s%s\n'
+                      % (doi, article.filename, ', tagged %s' % ', '.join(command.import_tags)
+                         if command.import_tags else ''))
+            return article
+    for url in urls:
+        store.db.add_wanted_url(article.id, url)
+    if note is not None:
+        store.db.set_wanted_note(article.id, note.strip())
+    out.write('Wanted: %s, %s\n' % (article.filename, ', '.join(links(article))))
+    return article
+
+
+def _chosen(entries, names, tags):
+    if names:
+        keys = {os.path.basename(n).lower() for n in names}
+        keys |= {parse_doi(n).lower() for n in names if DOI_PATTERN.search(n)}
+        entries = [a for a in entries if a.filename.lower() in keys or a.doi.lower() in keys]
+    if tags:
+        entries = [a for a in entries if {t.name for t in a.tags} & set(tags)]
+    return entries
+
+
+def fetch(names=(), tags=(), move=False, terminal=None, out=None):
+    """
+    Goes through the wanted papers, or those named or tagged: shows each
+    one's links, numbered; opens the one chosen in the browser and imports
+    the PDF that arrives in the downloads folder in place of the
+    placeholder (removing the download, with move).  Returns ([imported],
+    [passed over]), by stored name.
+    """
+    from . import command
+    terminal = terminal or command._interaction
+    out = out or sys.stdout
+    entries = _chosen(find(), names, tags)
+    if not entries:
+        out.write('No wanted papers%s.\n' % (' of those named or tagged' if names or tags else ''))
+        return [], []
+    got, passed = [], []
+    for n, article in enumerate(entries, 1):
+        options = links(article)
+        note = settings.settings.store.db.get_wanted_note(article.id)
+        done = False
+        while not done:
+            out.write('\n[%d/%d] %s\n    %s%s\n' % (n, len(entries), article.filename, article.title,
+                                                   ' (%s)' % _year(article) if _year(article) else ''))
+            if note:
+                out.write('    %s\n' % note)
+            for i, url in enumerate(options, 1):
+                out.write('  %d) %s\n' % (i, url))
+            out.flush()
+            answer = terminal.read('Number to open in your browser, [Enter] for the next paper, q to stop: ').strip()
+            if answer.lower() == 'q':
+                passed.extend(a.filename for a in entries[n - 1:])
+                return _summary(out, got, passed)
+            if answer == '':
+                passed.append(article.filename)
+                break
+            if not answer.isdigit() or not 1 <= int(answer) <= len(options):
+                out.write('Give a number from 1 to %d.\n' % len(options))
+                continue
+            pdf = terminal.download_in_browser(options[int(answer) - 1])
+            if pdf is None:
+                continue
+            before = len(command.imported)
+            command.import_file(pdf, article.doi)
+            if len(command.imported) > before:
+                if move and os.path.exists(pdf):
+                    os.remove(pdf)
+                got.append(article.filename)
+                done = True
+            else:
+                out.write('%s was not imported for it; choose a link again, or [Enter] for the next paper.\n'
+                          % os.path.basename(pdf))
+    return _summary(out, got, passed)
+
+
+def _summary(out, got, passed):
+    out.write('\nImported %d.%s\n' % (len(got), '  Still wanted: %d (xlibris wanted lists them).' % len(passed)
+                                       if passed else ''))
+    return got, passed

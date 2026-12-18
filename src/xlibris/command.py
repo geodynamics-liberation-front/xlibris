@@ -514,6 +514,10 @@ def import_article(article,f,check_duplicate=True,import_published=True):
     record_check(article)
     # The paper's placeholder, if it has one, now shows this version
     xplaceholder.refresh_for(article,_interaction)
+    # A wanted paper, now held, is wanted no longer
+    if (store.db.get_wanted_urls(article.id) or store.db.get_wanted_note(article.id)) \
+            and not xplaceholder.is_placeholder(article):
+        store.db.del_wanted(article.id)
     for name in import_tags:
         store.tag_article(article,xlstore.Tag(name))
     imported.append(filename)

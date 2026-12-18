@@ -133,7 +133,7 @@ class WatchTests(unittest.TestCase):
 
 
 class CommandTests(AgentTest):
-    def run_watch(self, directory, arrivals):
+    def run_watch(self, directory, arrivals, move=False):
         """Runs xlibris watch on directory, as each path in arrivals arrives, until they are done"""
         script = load_script()
         results = []
@@ -141,7 +141,7 @@ class CommandTests(AgentTest):
         def fake_watch(folder, import_one):
             results.append(folder)
             results.extend(import_one(p) for p in arrivals)
-        args = mock.Mock(directory=directory, tags=['research'])
+        args = mock.Mock(directory=directory, tags=['research'], move=move)
         with mock.patch.object(xwatch, 'watch', side_effect=fake_watch):
             script.watch(args)
         return results
@@ -157,11 +157,20 @@ class CommandTests(AgentTest):
         # The download is left where it is
         self.assertTrue(os.path.exists(copy))
 
+    def test_move_deletes_each_pdf_once_held(self):
+        copy = os.path.join(self.settings.download_dir, 'paper.pdf')
+        shutil.copy(pdf(PROXY_PDF), copy)
+        with mock.patch.object(cmd, 'get_article', side_effect=lambda f: fixtures.parse_fixture(PROXY_DOI)), \
+                mock.patch('sys.stdout', io.StringIO()):
+            self.assertEqual(self.run_watch(self.settings.download_dir, [copy], move=True)[1:], [True])
+        self.assertFalse(os.path.exists(copy))
+
     def test_a_paper_not_imported(self):
         copy = os.path.join(self.settings.download_dir, 'paper.pdf')
         shutil.copy(pdf(PROXY_PDF), copy)
         with mock.patch.object(cmd, 'get_article', return_value=None):
-            self.assertEqual(self.run_watch(self.settings.download_dir, [copy])[1:], [False])
+            self.assertEqual(self.run_watch(self.settings.download_dir, [copy], move=True)[1:], [False])
+        self.assertTrue(os.path.exists(copy))
 
     def test_the_current_folder_and_a_missing_one(self):
         cwd = os.getcwd()

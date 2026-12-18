@@ -71,6 +71,18 @@ def import_nodoi(args):
         sys.exit(2)
     if stored is None:
         sys.exit(1)
+    remove_source(args,args.source[0])
+
+def remove_source(args,s):
+    """With --move, deletes a PDF the library now holds, unless it is the library's own"""
+    if not getattr(args,'move',False) or not os.path.isfile(s):
+        return
+    import xlibris.settings as xsettings
+    doc_dir=os.path.realpath(xsettings.settings.doc_dir)
+    if os.path.realpath(s).startswith(doc_dir+os.sep):
+        return
+    os.remove(s)
+    sys.stdout.write('Deleted %s\n'%s)
 
 def set_check_options(args):
     """The thresholds and pages read of the check against the PDF, for this import"""
@@ -119,6 +131,8 @@ def import_document(args):
         import_source(args,s)
         if len(cmd.imported)==done:
             skipped.append(s)
+        else:
+            remove_source(args,s)
     if len(args.source)>1 or skipped:
         sys.stdout.write("Imported %d of %d.\n"%(len(args.source)-len(skipped),len(args.source)))
     if skipped:
@@ -136,7 +150,10 @@ def watch(args):
         # Imported, or already in the library and tagged
         done=len(cmd.imported)
         cmd.import_file(path)
-        return len(cmd.imported)>done
+        if len(cmd.imported)>done:
+            remove_source(args,path)
+            return True
+        return False
     xwatch.watch(directory,import_one)
 
 def import_source(args,s):
@@ -403,6 +420,34 @@ def duplicates(args):
         n=xdup.repair(found,sys.stdout)
         sys.stdout.write('%d published paper%s now a placeholder.\n'%(n,' is' if n==1 else 's are'))
 
+def want(args):
+    import xlibris.wanted as xwanted
+    if args.urls and len(args.doi)!=1:
+        sys.stderr.write('xlibris want: --url is for a single DOI.\n')
+        sys.exit(2)
+    if args.note is not None and len(args.doi)!=1:
+        sys.stderr.write('xlibris want: --note is for a single DOI.\n')
+        sys.exit(2)
+    cmd.import_tags=tuple(args.tags or ())
+    failed=0
+    for doi in args.doi:
+        try:
+            if xwanted.want(doi,args.urls or (),args.note) is None:
+                failed+=1
+        except xwanted.WantError as e:
+            sys.stderr.write('xlibris want: %s\n'%e)
+            sys.exit(2)
+    if failed:
+        sys.exit(1)
+
+def fetch(args):
+    import xlibris.wanted as xwanted
+    cmd.import_tags=()
+    try:
+        xwanted.fetch(args.source,args.tags or (),move=args.move)
+    except KeyboardInterrupt:
+        sys.stdout.write('\nStopped.\n')
+
 def wanted(args):
     import xlibris.wanted as xwanted
     xwanted.report(sys.stdout,open_access=args.open_access,as_json=args.json)
@@ -563,6 +608,8 @@ if __name__ == "__main__":
     import_group.add_argument('-t',help='Search for source as a title',dest='method',action='store_const',const='title')
     parser_import.add_argument('--tag',dest='tags',action='append',metavar='TAG',
                                help='Tag each article imported; may be given more than once')
+    parser_import.add_argument('--move',action='store_true',
+                               help='Delete each PDF given once the library holds it')
     parser_import.add_argument('--doi',metavar='DOI',
                                help="The DOI of a PDF file, instead of looking for one in it.  "
                                     "It is checked against the PDF's first pages")
@@ -834,10 +881,38 @@ if __name__ == "__main__":
         help='List people affirmed different too, when they may be one, to check what was affirmed')
     parser_lint.set_defaults(cmd='lint',func=lint)
 
+    parser_want = subparsers.add_parser('want', help='Put a paper on the list of those to download',
+        description="Puts a paper on the list of those to download: its record is imported with a "
+                    "placeholder PDF, as when its PDF can't be downloaded, with the links it may be "
+                    "downloaded from and a note.  xlibris wanted lists them, and xlibris fetch opens their "
+                    "links one by one.  A paper already held with its PDF is only tagged; one held as a "
+                    "placeholder gets the links and note given.  Exit status 1 when a DOI's record could "
+                    "not be read, 2 for a detail that can't be used.")
+    parser_want.add_argument('doi',nargs='+',help='The DOI, as 10.xxx/..., doi:... or a doi.org link')
+    parser_want.add_argument('--url',dest='urls',action='append',metavar='URL',
+        help='A link to download it from, such as a free copy; may be given more than once, in the '
+             'order they are to be offered.  Its doi.org link is always offered last')
+    parser_want.add_argument('--note',help='Why it is wanted')
+    parser_want.add_argument('--tag',dest='tags',action='append',metavar='TAG',
+        help='Tag it; may be given more than once')
+    parser_want.set_defaults(cmd='want',func=want)
+
+    parser_fetch = subparsers.add_parser('fetch', help='Download the wanted papers one by one',
+        description="Goes through the papers held only as a placeholder: shows each one's links, "
+                    "numbered; type a number to open that link in your browser, and the PDF downloaded "
+                    "from it is imported in place of the placeholder.  [Enter] goes on to the next "
+                    "paper, q stops.")
+    parser_fetch.add_argument('source',nargs='*',help='Only these papers, by stored name or DOI')
+    parser_fetch.add_argument('--tag',dest='tags',action='append',metavar='TAG',
+        help='Only papers with this tag; may be given more than once')
+    parser_fetch.add_argument('--move',action='store_true',help='Delete each downloaded PDF once it is imported')
+    parser_fetch.set_defaults(cmd='fetch',func=fetch)
+
     parser_wanted = subparsers.add_parser('wanted', help="List the papers held only as a placeholder",
         description="Lists the papers whose PDF the library doesn't have, held as a placeholder: each "
-                    "with its title, year, doi.org link, and the preprint or manuscript its placeholder "
-                    "shows.  Download one, then xlibris import FILE puts it in place of the placeholder.")
+                    "with its title, year, note, links (from xlibris want) and doi.org link, and the "
+                    "preprint or manuscript its placeholder shows.  xlibris fetch opens their links one by "
+                    "one; or download one, then xlibris import FILE puts it in place of the placeholder.")
     parser_wanted.add_argument('--open-access',dest='open_access',action='store_true',
         help="Ask Unpaywall for a legal open-access copy of each: one request a paper, and only with "
              "the user_email setting")
@@ -906,6 +981,7 @@ if __name__ == "__main__":
     parser_watch.add_argument('directory',nargs='?',help='The folder to watch; the current folder if none')
     parser_watch.add_argument('--tag',dest='tags',action='append',metavar='TAG',
         help='Tag each paper imported; may be given more than once')
+    parser_watch.add_argument('--move',action='store_true',help='Delete each PDF once the library holds it')
     parser_watch.set_defaults(cmd='watch',func=watch)
 
     parser_setup = subparsers.add_parser('setup', help='Sets up the settings and directory structure')

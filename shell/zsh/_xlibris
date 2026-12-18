@@ -59,6 +59,8 @@ _xlibris() {
 					tag\:Tag\ a\ document \
 					untag\:Untag\ a\ document \
 					watch\:Import\ each\ PDF\ that\ arrives\ in\ a\ folder \
+					want\:Put\ a\ paper\ on\ the\ list\ of\ those\ to\ download \
+					fetch\:Download\ the\ wanted\ papers\ one\ by\ one \
 					))"  \
 			&& return 0
 		;;
@@ -67,6 +69,7 @@ _xlibris() {
 				(import)
 					_arguments -s \
 					"*--tag[tag each article imported]:tag:" \
+					"--move[delete each PDF once the library holds it]" \
 					"--doi[the DOI of a PDF file]:DOI:" \
 					"--doi-printed[with --doi, the first page prints this DOI as its own]" \
 					"--pdf-title[with --doi, the title a retitled preprint prints]:title:" \
@@ -103,8 +106,24 @@ _xlibris() {
 					"*:words to find:" \
 					&& return 0
 				;;
+				(want)
+					_arguments -s \
+					"*--url[a link to download it from]:URL:" \
+					"--note[why it is wanted]:note:" \
+					"*--tag[tag it]:tag:" \
+					"*:DOI:" \
+					&& return 0
+				;;
+				(fetch)
+					_arguments -s \
+					"*--tag[only papers with this tag]:tag:" \
+					"--move[delete each download once imported]" \
+					"*:PDF file:_files -g '*.pdf'" \
+					&& return 0
+				;;
 				(watch)
 					_arguments -s \
+					"--move[delete each PDF once the library holds it]" \
 					"*--tag[tag each paper imported]:tag:" \
 					"1:folder:_files -/" \
 					&& return 0

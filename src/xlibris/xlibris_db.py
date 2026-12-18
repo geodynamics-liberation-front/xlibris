@@ -42,7 +42,8 @@ Database Diagram : http://yuml.me/edit/f64b6ce7
 # 6: author.orcid, author_article.placed_by, the author_distinct table, and
 #    authors who share a name (see downgrade)
 # 7: the doi_not_expected table
-SCHEMA_VERSION=7
+# 8: the wanted_url and wanted_note tables
+SCHEMA_VERSION=8
 # The kinds of entry that only schema 4 has: documents without a DOI
 SCHEMA_4_TYPES=('phd-thesis','masters-thesis','abstract','report','lecture-notes','supplement',
                 'poster','slides','manual','other')
@@ -107,7 +108,8 @@ def _to_5(conn):
 def downgrade(db,to_version=3):
     """
     Takes a database back to an older schema version, for an older xlibris:
-    to 6, from before entries were marked as expected to have no DOI: the
+    to 7, from before the links and notes of wanted papers: they are
+    dropped; to 6, from before entries were marked as expected to have no DOI: the
     marks are dropped; to 5, from before ORCIDs and people who share a name (see _to_5); to 4,
     from before check settings were recorded: drops the check_setting table
     too; or to 3, from before entries without a DOI: drops the identifier
@@ -116,13 +118,13 @@ def downgrade(db,to_version=3):
     <db>.<time>.bak.  Returns the backup, or None when it is at that
     version already.
     """
-    if to_version not in (3,4,5,6):
-        raise DowngradeError('Only a downgrade to schema version 3, 4, 5 or 6 is possible')
+    if to_version not in (3,4,5,6,7):
+        raise DowngradeError('Only a downgrade to schema version 3, 4, 5, 6 or 7 is possible')
     found=schema_version(db)
     if found<=to_version:
         return None
-    if found not in (4,5,6,7):
-        raise DowngradeError('%s is at schema version %d, not 4, 5, 6 or 7'%(db,found))
+    if found not in (4,5,6,7,8):
+        raise DowngradeError('%s is at schema version %d, not 4, 5, 6, 7 or 8'%(db,found))
     conn=sqlite3.connect(db)
     try:
         if found>=6 and to_version<=5:
@@ -146,7 +148,10 @@ def downgrade(db,to_version=3):
                                      %(len(rows),', '.join(r[0] for r in rows)))
         backup='%s.%s.bak'%(db,time.strftime('%Y%m%d%H%M%S'))
         shutil.copy2(db,backup)
-        if found==7:
+        if found==8:
+            conn.executescript('BEGIN; DROP TABLE IF EXISTS wanted_url; DROP TABLE IF EXISTS wanted_note; '
+                               'PRAGMA user_version=7; COMMIT;')
+        if found>=7 and to_version<=6:
             conn.executescript('BEGIN; DROP TABLE IF EXISTS doi_not_expected; PRAGMA user_version=6; COMMIT;')
         if found>=6 and to_version<=5:
             _to_5(conn)
@@ -260,6 +265,14 @@ class XLibrisDB(Database):
         'doi_not_expected': [('article_id','INTEGER NOT NULL'),
                              ('marked_at','TEXT NOT NULL'),
                              ('UNIQUE','(article_id)')],
+        # Where a paper held only as a placeholder may be downloaded, in the
+        # order given, and a note on why it is wanted (xlibris want)
+        'wanted_url': [('article_id','INTEGER NOT NULL'),
+                       ('url','TEXT NOT NULL'),
+                       ('UNIQUE','(article_id,url)')],
+        'wanted_note': [('article_id','INTEGER NOT NULL'),
+                        ('note','TEXT NOT NULL'),
+                        ('UNIQUE','(article_id)')],
         'tag': [('id','INTEGER PRIMARY KEY'),
                 ('name','TEXT UNIQUE')],
         'article_tag': [('article_id','INTEGER'),
@@ -325,6 +338,26 @@ class XLibrisDB(Database):
         return self._update('identifier',{'article_id':to_article_id},{'article_id':from_article_id})
     def del_identifiers(self,article_id):
         self._delete('identifier',{'article_id':article_id})
+
+#
+# Wanted Methods
+#
+    def add_wanted_url(self,article_id,url):
+        if url not in self.get_wanted_urls(article_id):
+            self._insert('wanted_url',[article_id,url])
+    def get_wanted_urls(self,article_id):
+        return [r['url'] for r in self._select('SELECT url FROM wanted_url WHERE article_id=? ORDER BY rowid',
+                                               ['url'],(article_id,))]
+    def set_wanted_note(self,article_id,note):
+        self._delete('wanted_note',{'article_id':article_id})
+        if note:
+            self._insert('wanted_note',[article_id,note])
+    def get_wanted_note(self,article_id):
+        row=self._get_row('wanted_note',equal={'article_id':article_id})
+        return row['note'] if row else None
+    def del_wanted(self,article_id):
+        self._delete('wanted_url',{'article_id':article_id})
+        self._delete('wanted_note',{'article_id':article_id})
 
 #
 # DOI Not Expected Methods
