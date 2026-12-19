@@ -435,7 +435,7 @@ Lint lists authors too (`--fix` never changes them): people who may be
 one person, each group with the `xlibris alias` command that would join
 them under the name of the one with an ORCID, if only one has, or else
 the most fully written name, to run once you have checked they are one;
-and papers placed with one of several people of a name by a guess.
+and papers whose author was placed with a person by a guess.
 Surnames are compared ignoring case and accents, with umlauts written
 out or not: `Rüpke` may be `Ruepke` or `Rupke`.  See below.
 
@@ -474,7 +474,15 @@ gives people the names their records give (below).
 Each paper's author is placed with a person by, in order: their ORCID;
 being the only person of the name; of several, the one who has published
 with the paper's other authors; otherwise a guess, the one with most
-papers, which lint lists.  Two authors of one paper are always different
+papers, which lint lists. For a name nobody has exactly, an import asks
+whether it is the one person who has it written differently, in case,
+accents or punctuation (`Van Der Lee, Suzan` and `van der Lee, Suzan`,
+`D.W.` and `D. W.`), or else the one person whose name it may be (the
+same surname, given names that agree, as `Brown, J.` and `Brown, Jed`)
+who alone has published with the paper's other authors; someone with
+another ORCID is never asked about. Yes places it with them, as the
+operator's decision; no, or no terminal to ask at (as for an agent),
+makes a new person, whom lint lists beside the other.  Two authors of one paper are always different
 people.  An author typed for an import without a DOI, whose name nobody
 in the library has exactly, is placed with the one person whose name it
 may be (the same surname, ignoring case and accents, with umlauts

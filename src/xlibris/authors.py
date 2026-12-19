@@ -119,6 +119,23 @@ def _parts_agree(pa, pb):
     return True
 
 
+def written_key(given, surname):
+    """
+    A name as it is written, without case, accents, or anything but
+    letters: 'Van Der Lee, Suzan' and 'van der Lee, Suzan', or 'D. W.' and
+    'D.W.', are one name written differently
+    """
+    return ''.join(fold(surname).split()), ''.join(fold(given).split())
+
+
+def papers_of(store, person_id, n=2):
+    """(how many papers a person has, the stored names of the first n)"""
+    ids = sorted({l['article_id'] for r in store.person_rows(person_id)
+                  for l in store.db.get_author_links(author_id=r)})
+    names = [a.filename for a in (store.get_article(i) for i in ids[:n]) if a is not None]
+    return len(ids), names
+
+
 def same_surname(a, b):
     return bool(surname_keys(a) & surname_keys(b))
 

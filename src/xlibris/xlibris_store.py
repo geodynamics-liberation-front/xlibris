@@ -729,8 +729,10 @@ class XLibrisStore(object):
         The row a paper's author is linked to, and how they were placed
         (authors.PLACED_BY): as before, when the name is unchanged; by their
         ORCID; as the only person of the name; as the one of several who has
-        published with the paper's other authors; or by a guess.  used: the
-        people already on the paper, who are different people.
+        published with the paper's other authors; or by a guess.  A name
+        nobody has exactly is a new person, unless the operator has said who
+        it is (proposed_people).  used: the people already on the paper, who
+        are different people.
         """
         given,surname=person.given_name or '',person.surname or ''
         orcid=xauthors.normalize_orcid(getattr(person,'orcid',None))
@@ -782,6 +784,78 @@ class XLibrisStore(object):
         if orcid and self.give_orcid(pid,orcid,source):
             placed='orcid' if placed=='name' else placed
         return self.row_for_spelling(pid,given,surname),placed
+
+    def proposed_people(self,article):
+        """
+        For an entry stored for the first time: [(person, person id, why)]
+        for each author or editor whom nobody in the library has the exact
+        name or ORCID of, but who may be one person there (why: 'written'
+        or 'similar', see _written_or_similar), for the operator to say.
+        Unasked, each would be a new person.  People already placed (as a
+        typed name is) are left alone.
+        """
+        if self.existing_row(article) is not None:
+            return []
+        found=[]
+        for people in (list(article.authors),list(article.editors)):
+            surnames=[p.surname for p in people]
+            used,pending=set(),[]
+            for p in people:
+                if getattr(p,'_store',None) is self and p.id is not None:
+                    used.add(self.person_id(p.id))
+                    continue
+                orcid=xauthors.normalize_orcid(getattr(p,'orcid',None))
+                row=self.db.get_author_by_orcid(orcid) if orcid else None
+                if row is not None:
+                    used.add(self.person_id(row['id']))
+                    continue
+                named={self.person_id(r['id']) for r in self.db.get_authors_by_name(p.given_name or '',p.surname or '')}
+                if named:
+                    used|=named if len(named)==1 else set()
+                    continue
+                pending.append((p,orcid))
+            for p,orcid in pending:
+                pid,why=self._written_or_similar(p.given_name or '',p.surname or '',orcid,used,surnames)
+                if pid is not None:
+                    used.add(pid)
+                    found.append((p,pid,why))
+        return found
+
+    def _written_or_similar(self,given,surname,orcid,used,surnames_on_paper):
+        """
+        For a name nobody in the library has exactly: (person, why) of the
+        one person who has it written differently, in case, accents or
+        punctuation ('written'), or else of the one person whose name it
+        may be (the same surname, given names that agree) who alone has
+        published with the paper's other authors ('similar'); (None, None)
+        otherwise.  Never someone already on the paper, nor someone with
+        another ORCID.
+        """
+        key=xauthors.written_key(given,surname)
+        written,similar=set(),set()
+        for row in self.db.get_all_author():
+            pid=self.person_id(row['id'])
+            if pid in used:
+                continue
+            if xauthors.written_key(row['given_name'],row['surname'])==key:
+                written.add(pid)
+            elif given and xauthors.same_surname(row['surname'],surname) \
+                    and xauthors.given_names_agree(given,row['given_name'] or ''):
+                similar.add(pid)
+        if orcid:
+            other=lambda pid: (self.db.get_author(pid)['orcid'] or orcid)!=orcid
+            written={p for p in written if not other(p)}
+            similar={p for p in similar if not other(p)}
+        if len(written)==1:
+            return written.pop(),'written'
+        if written:
+            pid=self._by_coauthors(sorted(written),surname,surnames_on_paper)
+            return (pid,'written') if pid is not None else (None,None)
+        if similar:
+            pid=self._by_coauthors(sorted(similar),surname,surnames_on_paper)
+            if pid is not None:
+                return pid,'similar'
+        return None,None
 
     def _by_coauthors(self,candidates,surname,surnames_on_paper):
         """Of several people of a name, the one alone in sharing most co-authors with the paper, or None"""

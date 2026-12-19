@@ -118,6 +118,28 @@ class TerminalInteraction(object):
     def read(self,s=''):
         return input(s)
 
+    def confirm(self,question):
+        """
+        True or False, from y or n typed after the question, asked again
+        until one is.  None when standard input isn't a terminal, as for an
+        agent, or at the end of input: nobody was there to say.
+        """
+        try:
+            terminal=sys.stdin.isatty()
+        except (AttributeError,ValueError):
+            terminal=False
+        if not terminal:
+            return None
+        while True:
+            try:
+                answer=self.read(question).strip().lower()
+            except EOFError:
+                return None
+            if answer in ('y','yes'):
+                return True
+            if answer in ('n','no'):
+                return False
+
     def read_key(self,s=''):
         """
         One key, as read_key gives it, after the prompt s.  When standard

@@ -54,6 +54,33 @@ class NameTests(unittest.TestCase):
             self.assertFalse(xauthors.given_names_agree(a, b), (a, b))
 
 
+class ConfirmTests(unittest.TestCase):
+    def confirm(self, answers, terminal=True):
+        asked = []
+        i = __import__('xlibris.interaction', fromlist=['TerminalInteraction']).TerminalInteraction(io.StringIO())
+
+        def read(q):
+            asked.append(q)
+            answer = answers.pop(0)
+            if isinstance(answer, type) and issubclass(answer, BaseException):
+                raise answer
+            return answer
+        i.read = read
+        with mock.patch('sys.stdin') as stdin:
+            stdin.isatty.return_value = terminal
+            return i.confirm('Same? '), len(asked)
+
+    def test_yes_no_and_asked_again(self):
+        self.assertEqual(self.confirm(['y']), (True, 1))
+        self.assertEqual(self.confirm([' YES ']), (True, 1))
+        self.assertEqual(self.confirm(['n']), (False, 1))
+        self.assertEqual(self.confirm(['', 'maybe', 'no']), (False, 3))
+
+    def test_nobody_to_ask(self):
+        self.assertEqual(self.confirm(['y'], terminal=False), (None, 0))
+        self.assertEqual(self.confirm([EOFError]), (None, 1))
+
+
 class StoreTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -157,6 +184,74 @@ class PlacementTests(StoreTest):
         self.assertEqual(self.links(paper)[0], (b, 'guess'))
         self.assertEqual([(p.filename, who) for p, who in xauthors.guesses(self.store)],
                          [(paper.filename, b)])
+
+    def proposed(self, *people):
+        """[(given, surname, person id, why)] proposed for a new paper by people"""
+        self.n += 1
+        article = xlstore.Article('10.9999/paper.%d' % self.n, 'Paper %d' % self.n, None,
+                                  'paper-%d.pdf' % self.n, 1, 2)
+        article.authors.extend(people)
+        return [(p.given_name, p.surname, pid, why) for p, pid, why in self.store.proposed_people(article)]
+
+    def test_a_name_nobody_has_exactly_is_a_new_person_unless_the_operator_says(self):
+        first = self.paper(person('Suzan', 'van der Lee'))
+        later = self.paper(person('Suzan', 'Van Der Lee'))
+        self.assertNotEqual(self.links(later)[0][0], self.links(first)[0][0])
+        self.assertEqual(self.links(later)[0][1], 'new')
+
+    def test_a_name_written_differently_is_proposed(self):
+        self.paper(person('Suzan', 'van der Lee'))
+        [suzan] = self.people('Suzan', 'van der Lee')
+        for given, surname in (('Suzan', 'Van Der Lee'), ('Suzan', 'van der Lée'), ('Suzan', 'van-der-Lee')):
+            self.assertEqual(self.proposed(person(given, surname)), [(given, surname, suzan, 'written')])
+        schmid = self.links(self.paper(person('D. W.', 'Schmid')))[0][0]
+        self.assertEqual(self.proposed(person('D.W.', 'Schmid')), [('D.W.', 'Schmid', schmid, 'written')])
+        # Nothing for a name someone has exactly, or an ORCID someone has
+        self.assertEqual(self.proposed(person('Suzan', 'van der Lee')), [])
+        self.paper(person('Ezra', 'Ashdown', ORCID_A))
+        self.assertEqual(self.proposed(person('Ezra', 'ASHDOWN', ORCID_A)), [])
+
+    def test_a_name_written_differently_with_another_orcid_is_not_proposed(self):
+        self.paper(person('Suzan', 'van der Lee', ORCID_A))
+        self.assertEqual(self.proposed(person('Suzan', 'Van Der Lee', ORCID_B)), [])
+
+    def test_a_name_written_differently_by_two_people_needs_coauthors(self):
+        a, b = self.two_danas()
+        self.assertEqual(self.proposed(person('Dana', 'QUILL'), person('Fern', 'Birch')),
+                         [('Dana', 'QUILL', b, 'written')])
+        self.assertEqual(self.proposed(person('Dana', 'QUILL'), person('Hal', 'Dunmore')), [])
+
+    def test_a_similar_name_with_coauthors_in_common_is_proposed(self):
+        jed, laetitia = [i for i, _ in self.links(self.paper(person('Jed', 'Brown'),
+                                                             person('Laetitia', 'Le Pourhiet')))]
+        # Each has published with the other
+        self.assertEqual(self.proposed(person('J.', 'Brown'), person('L.', 'Le Pourhiet')),
+                         [('J.', 'Brown', jed, 'similar'), ('L.', 'Le Pourhiet', laetitia, 'similar')])
+        # Without co-authors in common, or with a name that can't be theirs, nothing
+        self.assertEqual(self.proposed(person('J.', 'Brown'), person('Hal', 'Dunmore')), [])
+        self.assertEqual([x for x in self.proposed(person('Kim', 'Brown'), person('L.', 'Le Pourhiet'))
+                          if x[1] == 'Brown'], [])
+
+    def test_a_similar_name_is_not_proposed_with_another_orcid(self):
+        self.paper(person('Jed', 'Brown', ORCID_B), person('Laetitia', 'Le Pourhiet'))
+        self.assertEqual(self.proposed(person('J.', 'Brown', ORCID_A), person('Laetitia', 'Le Pourhiet')), [])
+
+    def test_a_similar_name_of_two_people_both_with_coauthors_is_not_proposed(self):
+        self.paper(person('Jed', 'Brown'), person('Laetitia', 'Le Pourhiet'))
+        self.paper(person('Jan', 'Brown'), person('Laetitia', 'Le Pourhiet'))
+        self.assertEqual(self.proposed(person('J.', 'Brown'), person('Laetitia', 'Le Pourhiet')), [])
+
+    def test_nobody_already_on_the_paper_is_proposed(self):
+        self.paper(person('Suzan', 'van der Lee'))
+        # Suzan is on the paper by her exact name, so the other spelling is someone else
+        self.assertEqual(self.proposed(person('Suzan', 'van der Lee'), person('Suzan', 'VAN DER LEE')), [])
+
+    def test_nothing_is_proposed_for_an_entry_saved_again(self):
+        paper = self.paper(person('Suzan', 'van der Lee'))
+        self.paper(person('Dana', 'Quill'))
+        again = xlstore.Article(paper.doi, paper.title, None, paper.filename, 1, 2)
+        again.authors.append(person('Dana', 'QUILL'))
+        self.assertEqual(self.store.proposed_people(again), [])
 
     def test_the_operators_assignment_is_kept_when_saved_again(self):
         a, b = self.two_danas()
@@ -559,6 +654,43 @@ class ScriptTests(AgentTest):
         with mock.patch.object(openalex, 'orcids_for', lambda article: asked.append(article.doi)):
             cmd.import_file(DuplicateTest.copy(self, mark='again'), PROXY_DOI)
         self.assertEqual(asked, [])
+
+    def import_with_a_name_written_differently(self, answer):
+        """Imports PROXY_DOI, whose first author is in the library already under another case"""
+        from .test_agent_import import PROXY_DOI
+        from .test_duplicates import DuplicateTest
+        store = self.settings.store
+        made = []
+
+        def differently(article):
+            first = article.authors[0]
+            made.append(store.db.add_author(first.given_name, first.surname))
+            first.surname = first.surname.upper()
+        cmd._interaction.asked = []
+        cmd._interaction.confirm = lambda q: cmd._interaction.asked.append(q) or answer
+        with mock.patch.object(openalex, 'orcids_for', differently):
+            cmd.import_file(DuplicateTest.copy(self), PROXY_DOI)
+        entry = store.get_article_by_doi(PROXY_DOI)
+        link = [l for l in store.db.get_article_links(entry.id) if l['author_position'] == 0][0]
+        return made[0], store.person_id(link['author_id']), link['placed_by'], cmd._interaction.out.getvalue()
+
+    def test_an_import_asks_and_yes_joins_the_person(self):
+        existing, placed, by, said = self.import_with_a_name_written_differently(True)
+        self.assertEqual((placed, by), (existing, 'operator'))
+        self.assertEqual(len(cmd._interaction.asked), 1)
+        self.assertIn('the same name written differently', said)
+        self.assertIn('is taken as #%d' % existing, said)
+
+    def test_an_import_asks_and_no_makes_a_new_person(self):
+        existing, placed, by, said = self.import_with_a_name_written_differently(False)
+        self.assertNotEqual(placed, existing)
+        self.assertEqual(by, 'new')
+        self.assertIn('is a new person; xlibris lint lists them beside', said)
+
+    def test_an_import_with_nobody_to_ask_makes_a_new_person(self):
+        existing, placed, by, said = self.import_with_a_name_written_differently(None)
+        self.assertNotEqual(placed, existing)
+        self.assertIn('(nobody at a terminal to ask)', said)
 
     def test_alias_different_and_lint(self):
         store = self.settings.store

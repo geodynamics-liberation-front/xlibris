@@ -25,6 +25,7 @@ from . import unpaywall
 from . import www
 import xlibris.tex as xtex
 from . import pdf as xpdf
+from . import authors as xauthors
 from . import xlibris_store as xlstore
 from io import StringIO
 from collections import defaultdict
@@ -504,6 +505,8 @@ def import_article(article,f,check_duplicate=True,import_published=True):
     if article.doi and getattr(settings.settings,'orcids_from_openalex',True) \
             and any(not getattr(a,'orcid',None) for a in article.authors):
         openalex.orcids_for(article)
+    for person,pid,why in store.proposed_people(article):
+        confirm_person(store,person,pid,why)
     ext=os.path.splitext(f)[1]
     filename=settings.settings.format_filename(xlstore.FilenameView(article))+ext
     LOG.debug("Formated filename: %s",filename)
@@ -528,6 +531,32 @@ def import_article(article,f,check_duplicate=True,import_published=True):
         import_published_version(article)
     _interaction.write("Import complete.\n\n\n")
     return article
+
+def confirm_person(store,person,pid,why):
+    """
+    Asks whether an author whom nobody in the library has the exact name or
+    ORCID of is the person pid, whose name it may be (XLibrisStore.
+    proposed_people).  Yes places them with that person, as the operator's
+    decision; no, or nobody at the terminal to say, makes a new person,
+    whom lint lists beside the other.
+    """
+    name='%s, %s'%(person.surname,person.given_name)
+    them=xauthors.handle(store,pid)
+    count,some=xauthors.papers_of(store,pid)
+    reason=('the same name written differently' if why=='written' else
+            'a similar name, and they have published with its other authors')
+    papers=('no papers' if not count else '%d paper%s: %s%s'%(count,'' if count==1 else 's',', '.join(some),
+                                                            ', ...' if count>len(some) else ''))
+    _interaction.write("%s on this paper may be %s, already in the library: %s.\n  %s has %s\n"
+                       %(name,them,reason,them,papers))
+    confirm=getattr(_interaction,'confirm',None)
+    answer=confirm("  Is %s %s? [y/n] "%(name,them)) if confirm else None
+    if answer:
+        person.id,person._store,person._placed_by=pid,store,'operator'
+        _interaction.write("  %s is taken as %s.\n"%(name,them))
+    else:
+        _interaction.write("  %s is a new person%s; xlibris lint lists them beside %s.\n"
+                           %(name,'' if answer is False else ' (nobody at a terminal to ask)',them))
 
 def import_published_version(version):
     """
